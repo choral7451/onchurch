@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ApiError, onchurchAuth, saveSessionChurch, saveTokens } from "@/lib/api-client";
 import { AddressPicker } from "@/components/address-picker";
+import { flushTrack, track } from "@/lib/landing-track";
 import { buildChurchSiteUrl } from "@/lib/site-host";
 
 declare global {
@@ -43,6 +44,12 @@ function formatPhone(raw: string) {
   if (d.length < 4) return d;
   if (d.length < 8) return `${d.slice(0, 3)}-${d.slice(3)}`;
   return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+}
+
+// 전환 분석용 오류 기록. 서버 메시지에는 입력값이 섞일 수 있어 정해진 이름과 오류 코드만 보낸다.
+function trackError(name: string, err?: unknown) {
+  const key = err instanceof ApiError ? `${name} (${err.code})` : name;
+  track({ name: "signup_error", key });
 }
 
 function digitsOnly(s: string) {
@@ -110,7 +117,23 @@ export function SignupForm() {
       step_id: SIGNUP_STEP_IDS[step] ?? String(step),
       step_index: step,
     });
+    track({
+      name: "signup_step",
+      key: SIGNUP_STEP_IDS[step] ?? String(step),
+      label: STEP_HEAD[step]?.title,
+      pos: step * 10,
+    });
   }, [step]);
+
+  // 전환 분석용: 직접 누르거나 입력한 칸의 '이름'만 기록한다(입력한 내용은 보내지 않는다).
+  // 자동 포커스는 방문자가 한 행동이 아니므로 focus 로 세지 않는다.
+  function trackField(e: React.SyntheticEvent<HTMLFormElement>) {
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement) || !formRef.current?.contains(el)) return;
+    const label = el.getAttribute("aria-label") || el.labels?.[0]?.textContent || el.placeholder;
+    const index = Array.from(formRef.current.querySelectorAll("input")).indexOf(el);
+    track({ name: "signup_field", key: el.id || label, label, pos: step * 100 + index });
+  }
 
   // 단계 전환 시 포커스는 advanceTo(flushSync + focus)가 탭 제스처 동기 흐름 안에서 처리한다.
   // step 0 첫 입력란만 초기 페이지 로드 시(데스크톱) 포커스되도록 autoFocus를 유지한다
@@ -125,7 +148,10 @@ export function SignupForm() {
       try {
         const res = await onchurchAuth.checkLoginId(s);
         slugCheckCacheRef.current.set(s, res.available);
-        if (!res.available) setSlugError("이미 사용 중인 서브도메인입니다.");
+        if (!res.available) {
+          setSlugError("이미 사용 중인 서브도메인입니다.");
+          trackError("이미 사용 중인 서브도메인");
+        }
       } catch {
         // 사전 확인 실패는 캐시하지 않는다 → goNext에서 다시 확인한다.
       }
@@ -157,10 +183,12 @@ export function SignupForm() {
     try {
       await onchurchAuth.sendVerification(phone);
       setPhoneStatus("code-sent");
+      track({ name: "signup_step", key: "code-sent", label: "인증번호 받음", pos: VERIFY_STEP * 10 + 1 });
       setSecondsLeft(CODE_TTL_SECONDS);
       setPhoneMsg({ kind: "info", text: "인증번호가 발송되었습니다. 5분 안에 입력해주세요." });
       setTimeout(() => codeInputRef.current?.focus(), 50);
     } catch (err) {
+      trackError("인증번호 발송 실패", err);
       setPhoneMsg({ kind: "error", text: err instanceof ApiError ? err.message : "인증번호 발송에 실패했습니다." });
     } finally {
       setPhoneSending(false);
@@ -173,6 +201,7 @@ export function SignupForm() {
       return;
     }
     if (secondsLeft <= 0) {
+      trackError("인증번호 만료");
       setPhoneMsg({ kind: "error", text: "인증번호가 만료되었습니다. 다시 발송해주세요." });
       return;
     }
@@ -181,9 +210,11 @@ export function SignupForm() {
     try {
       await onchurchAuth.verifyCode(phone, code);
       setPhoneStatus("verified");
+      track({ name: "signup_step", key: "verified", label: "휴대폰 인증 완료", pos: VERIFY_STEP * 10 + 2 });
       setPhoneMsg(null);
     } catch (err) {
       setPhoneStatus("code-sent");
+      trackError("인증번호 확인 실패", err);
       setPhoneMsg({ kind: "error", text: err instanceof ApiError ? err.message : "인증번호 검증에 실패했습니다." });
     }
   }
@@ -253,6 +284,7 @@ export function SignupForm() {
     const v = syncFromDom();
     const errs = stepErrors(step, v);
     if (errs.length) {
+      errs.forEach((msg) => trackError(msg));
       setValidationErrors(errs);
       return;
     }
@@ -287,6 +319,7 @@ export function SignupForm() {
   async function doSignup() {
     const errs = stepErrors(LAST_STEP, syncFromDom());
     if (errs.length) {
+      errs.forEach((msg) => trackError(msg));
       setValidationErrors(errs);
       return;
     }
@@ -306,6 +339,9 @@ export function SignupForm() {
         agree,
         referralCode: referralCode.trim() || null,
       });
+      // 로그인하면 더는 기록하지 않으므로 토큰을 저장하기 전에 남긴다.
+      track({ name: "signup_complete", key: "done" });
+      flushTrack();
       saveTokens(tokens);
       // 방금 만든 교회에 로그인된 상태로 세션 스코프를 지정한다(서브도메인 이동 후에도 로그인 유지).
       saveSessionChurch(slug);
@@ -316,6 +352,7 @@ export function SignupForm() {
       // ?welcome=1 — 첫 방문에서 "7일 무료 체험이 시작됐어요" 안내를 띄운다(components/shell/trial-welcome-modal.tsx).
       window.location.href = `${buildChurchSiteUrl(slug)}?welcome=1`;
     } catch (err) {
+      trackError("가입 실패", err);
       setStatus("error");
       setErrorMsg(err instanceof ApiError ? err.message : "가입에 실패했습니다.");
     }
@@ -336,7 +373,7 @@ export function SignupForm() {
   const mmss = `${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`;
 
   return (
-    <form className="auth-form" onSubmit={onFormSubmit} noValidate ref={formRef}>
+    <form className="auth-form" onSubmit={onFormSubmit} onClickCapture={trackField} onInputCapture={trackField} noValidate ref={formRef}>
       <div className="signup-head">
         <div className="signup-track" aria-hidden="true">
           {Array.from({ length: TOTAL_STEPS }).map((_, i) => (

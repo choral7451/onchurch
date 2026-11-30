@@ -782,6 +782,13 @@ export const onchurchMaster = {
     return request<MasterDashboard>(`/onchurch/master/dashboard?${query.toString()}`, { method: "GET", auth: true });
   },
 
+  // 랜딩 전환 분석. 빈 조건은 전체를 뜻한다.
+  getLandingStats: (params: LandingStatsParams) =>
+    request<{ report: LandingStats }>(`/onchurch/master/landing-stats?${new URLSearchParams(params).toString()}`, {
+      method: "GET",
+      auth: true,
+    }),
+
   // 온교회 앱(iOS·Android) 버전 관리 — 최소 버전보다 낮은 앱은 강제 업데이트, 최신 버전보다 낮으면 선택 안내.
   listAppVersions: () =>
     request<{ versions: MasterAppVersion[] }>("/onchurch/master/app-versions", { method: "GET", auth: true }),
@@ -809,6 +816,48 @@ export type MasterAppVersion = {
   // 앱에 실제로 내려가는 스토어 주소 (미등록 시 Android 는 기본 Play 주소, iOS 는 null)
   effectiveStoreUrl: string | null;
   updatedAt: string;
+};
+
+export type LandingStatsParams = { from: string; to: string; channel: string; environment: string; version: string };
+
+export type LandingBreakdown = {
+  dimension: string;
+  value: string;
+  visitors: number;
+  bounced: number;
+  clicked: number;
+  started: number;
+  completed: number;
+};
+
+export type LandingProgress = { key: string; label: string; visitors: number; stoppedHere: number };
+
+export type LandingStats = {
+  trackingSince: string | null;
+  options: {
+    channels: string[];
+    environments: string[];
+    versions: { version: string; headline: string; firstSeenAt: string }[];
+  };
+  summary: {
+    visitors: number;
+    clicked: number;
+    started: number;
+    completed: number;
+    medianSeconds: number | null;
+    medianLoadMs: number | null;
+    medianSecondsToClick: number | null;
+    medianSecondsToComplete: number | null;
+  };
+  direct: { visitors: number; completed: number };
+  outcomes: { outcome: string; visitors: number }[];
+  steps: LandingProgress[];
+  fields: LandingProgress[];
+  errors: { label: string; visitors: number; completed: number }[];
+  sections: { version: string; visitors: number; items: (LandingProgress & { avgSeconds: number })[] } | null;
+  clicks: { name: string; section: string | null; label: string; visitors: number; completed: number }[];
+  breakdowns: LandingBreakdown[];
+  daily: { date: string; visitors: number; started: number; completed: number }[];
 };
 
 export type MasterDashboard = {

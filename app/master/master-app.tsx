@@ -8,6 +8,7 @@ import { BulkEmailFeature } from "./features/bulk-email";
 import { BulkSmsFeature } from "./features/bulk-sms";
 import { ChurchesFeature } from "./features/churches";
 import { DashboardFeature } from "./features/dashboard";
+import { LandingStatsFeature } from "./features/landing-stats";
 import { LedgerFeature } from "./features/ledger";
 import { CalendarFeature } from "./features/calendar";
 import { AppVersionFeature } from "./features/app-version";
@@ -16,10 +17,11 @@ import { BibleTextFeature } from "./features/bible-text";
 import { SalesLeadsFeature } from "./features/sales-leads";
 
 // 사이드바 메뉴 + 렌더링할 화면. 새 기능은 여기 한 줄과 render()의 case만 추가하면 된다.
-type SectionKey = "dashboard" | "churches" | "calendar" | "ledger" | "bulk-email" | "bulk-sms" | "app-version" | "content-import" | "sales-leads" | "bible-text";
+type SectionKey = "dashboard" | "landing-stats" | "churches" | "calendar" | "ledger" | "bulk-email" | "bulk-sms" | "app-version" | "content-import" | "sales-leads" | "bible-text";
 
 const SECTIONS: { key: SectionKey; label: string; icon: (typeof Icon)[keyof typeof Icon] }[] = [
   { key: "dashboard", label: "대시보드", icon: Icon.building },
+  { key: "landing-stats", label: "전환 분석", icon: Icon.filter },
   { key: "churches", label: "교회 확인", icon: Icon.users },
   { key: "sales-leads", label: "영업 대상", icon: Icon.phone },
   { key: "calendar", label: "결제 달력", icon: Icon.calendar },
@@ -33,6 +35,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: (typeof Icon)[keyof type
 
 // 모바일 하단 바텀 네비에 노출할 섹션(대시보드는 상단 '온교회' 브랜드로 이동).
 const BOTTOM_NAV: { key: SectionKey; label: string; icon: (typeof Icon)[keyof typeof Icon] }[] = [
+  { key: "landing-stats", label: "전환분석", icon: Icon.filter },
   { key: "churches", label: "교회확인", icon: Icon.users },
   { key: "calendar", label: "결제달력", icon: Icon.calendar },
   { key: "ledger", label: "재무관리", icon: Icon.wallet },
@@ -170,6 +173,7 @@ export function MasterApp() {
         </header>
         <div className="p-4 pb-24 md:p-8">
           {section === "dashboard" && <DashboardFeature />}
+          {section === "landing-stats" && <LandingStatsFeature />}
           {section === "churches" && <ChurchesFeature />}
           {section === "calendar" && <CalendarFeature />}
           {section === "ledger" && <LedgerFeature />}

@@ -5,6 +5,7 @@ import { LandingFooter } from "@/components/marketing/landing-footer";
 import { HideWhenAuthed } from "@/components/marketing/hide-when-authed";
 import { ContactSticky } from "@/components/marketing/contact-sticky";
 import { SectionTracker } from "@/components/marketing/section-tracker";
+import { LandingTracker } from "@/components/marketing/landing-tracker";
 import { HeroPreview } from "@/components/marketing/hero-preview";
 import { Icon, type IconKey } from "@/components/icons";
 import { LightRays, Mesh, Rings } from "@/components/decorative";
@@ -476,6 +477,7 @@ export default async function LandingPage() {
       <LandingFooter />
       <ContactSticky />
       <SectionTracker />
+      <LandingTracker />
     </div>
   );
 }
