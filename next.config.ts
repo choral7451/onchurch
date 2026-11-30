@@ -11,6 +11,10 @@ const DOMAIN_REDIRECTS: { hosts: string[]; destination: string }[] = [
 ];
 
 const nextConfig: NextConfig = {
+  // 예배 PPT 에 로고를 넣을 때 쓴다(lib/worship-pptx.ts). 이미지 저장소(S3)가 CORS 를 허용하지 않아 /_next/image 를 거쳐 읽는다.
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "artinfo.s3.ap-northeast-2.amazonaws.com", pathname: "/prod/upload/**", search: "" }],
+  },
   async redirects() {
     return DOMAIN_REDIRECTS.flatMap(({ hosts, destination }) =>
       hosts.map((host) => ({

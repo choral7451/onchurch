@@ -1803,6 +1803,39 @@ export const onchurchBulletin = {
     request<Bulletin>("/onchurch/bulletins/me", { method: "PUT", auth: true, body: JSON.stringify(input) }),
 };
 
+// 주보에서 뽑은 예배 순서(예배 PPT 만들기).
+export type WorshipOrderItem = { item: string; detail: string | null; leader: string | null };
+export type WorshipOrderResult = {
+  churchName: string | null;
+  serviceDate: string | null;
+  services: { name: string; items: WorshipOrderItem[] }[];
+  remaining: number;
+};
+
+export const onchurchWorshipPpt = {
+  // 파일 업로드라 JSON 요청 함수(request)를 쓰지 않는다. 분석이 오래 걸리므로 만료된 토큰은 보내기 전에 갱신한다.
+  extract: async (file: File): Promise<WorshipOrderResult> => {
+    let accessToken = getAccessToken();
+    if (accessToken && isAccessTokenExpired()) {
+      const refreshed = await refreshTokens();
+      if (refreshed) accessToken = refreshed.accessToken;
+    }
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch(`${API_BASE}/onchurch/worship-ppt/extract`, {
+      method: "POST",
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      body: form,
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok || !body?.item) {
+      const raw = body?.message;
+      throw new ApiError(Array.isArray(raw) ? raw.join("\n") : raw ?? "주보를 읽지 못했어요. 잠시 후 다시 시도해 주세요.", body?.code ?? "ERROR", res.status);
+    }
+    return body.item as WorshipOrderResult;
+  },
+};
+
 export type SermonSeriesItem = {
   id: number;
   name: string;

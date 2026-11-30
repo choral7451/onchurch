@@ -48,6 +48,7 @@ import { HomeOrderEditor } from "./page-editors/home-order";
 import { SiteTemplateEditor } from "./page-editors/site-template";
 import { HomeDesignEditor } from "./page-editors/home-design";
 import { CustomPageEditor } from "./page-editors/custom-page";
+import { WorshipPptEditor } from "./page-editors/worship-ppt";
 import { QrCodesBlock } from "./page-editors/qr-codes";
 import { QUICK_LINK_DEFS, DEFAULT_QUICK_LINK_KEYS, isCustomLinkReady, type HomeCustomLink } from "@/lib/quick-links";
 // import { BulletinEditor } from "./page-editors/bulletin"; // 주보 만들기 - 임시 숨김
@@ -99,16 +100,18 @@ const BOARD_DESCRIPTIONS: Record<string, string> = {
   bible: "성경 통독 · QT 가이드",
 };
 
-type SectionKey = "home" | "site" | "logo" | "contact" | "directions" | "banners" | "home-order" | "bulletin" | "billing" | "members" | "saints-roster" | "visitations" | "attendance" | "settings" | `page:${string}` | "custom-page";
+type SectionKey = "home" | "site" | "logo" | "contact" | "directions" | "banners" | "home-order" | "bulletin" | "billing" | "members" | "saints-roster" | "visitations" | "attendance" | "worship-ppt" | "settings" | `page:${string}` | "custom-page";
 
 type NavGroup = "home" | "saints";
 
 // 테스트 교회 전용 3개 영역 사이드바(디자인 · 성도관리 · 결제). 기존 교회는 NavGroup 사이드바 그대로.
 // 페이지 내용(설교·공지·앨범…)과 교회 정보는 디자인 화면의 각 줄·'교회 정보' 카드에서 들어간다.
-type AreaKey = "design" | "saints" | "settings";
+type AreaKey = "design" | "saints" | "ppt" | "settings";
 const AREA_META: { key: AreaKey; label: string; icon: keyof typeof Icon }[] = [
   { key: "design", label: "홈페이지", icon: "home" },
   { key: "saints", label: "성도관리", icon: "users" },
+  // 시험 기능: 소유자가 테스트 계정인 교회에만 보인다(visibleAreas).
+  { key: "ppt", label: "예배 PPT", icon: "video" },
   { key: "settings", label: "결제", icon: "wallet" },
 ];
 // 영역별 하위 항목(본문 상단 탭 바). 콘텐츠 영역은 페이지 목록(initial.nav)으로 동적 구성한다.
@@ -119,6 +122,9 @@ const AREA_ITEMS: Partial<Record<AreaKey, { key: SectionKey; label: string }[]>>
     { key: "attendance", label: "출석체크" },
     { key: "members", label: "홈페이지 회원" },
   ],
+  ppt: [
+    { key: "worship-ppt", label: "주보로 만들기" },
+  ],
   // 설정 영역은 결제 정보 보기 전용. 기본 정보·연락처는 콘텐츠 영역 탭으로 옮겼다.
   settings: [
     { key: "billing", label: "결제 · 입금 계좌" },
@@ -128,6 +134,7 @@ function sectionArea(key: SectionKey): AreaKey {
   if (key === "home" || key === "home-order" || key === "logo") return "design";
   if (key.startsWith("page:") || key === "custom-page" || key === "bulletin" || key === "banners" || key === "site" || key === "contact" || key === "directions") return "design";
   if (key === "saints-roster" || key === "visitations" || key === "attendance" || key === "members") return "saints";
+  if (key === "worship-ppt") return "ppt";
   return "settings";
 }
 
@@ -316,7 +323,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
     setAreaV2(area);
     // 하위 항목은 본문 상단 탭 바에 있으므로 모바일도 바로 본문으로 들어간다.
     setMobileDetail(true);
-    const first: Record<AreaKey, SectionKey> = { design: "home-order", saints: "saints-roster", settings: "billing" };
+    const first: Record<AreaKey, SectionKey> = { design: "home-order", saints: "saints-roster", ppt: "worship-ppt", settings: "billing" };
     setActiveSection(first[area]);
   }
 
@@ -378,6 +385,9 @@ export function AdminApp({ initial }: { initial: Initial }) {
   // 새 관리자 화면(디자인·콘텐츠·성도관리·결제)을 모든 교회에 쓴다 (2026-11-23 전체 적용).
   // 원래 테스트 교회(소유자 is_test)에만 열던 분기라, 기존 화면 코드는 isTest 가 false 인 쪽에 남아 있다.
   const isTest = true;
+  // 실제 테스트 교회(소유자가 테스트 계정)인지. 시험 기능(예배 PPT)은 이 값이 true 일 때만 보인다.
+  const [isTestChurch, setIsTestChurch] = useState(false);
+  const visibleAreas = AREA_META.filter((a) => a.key !== "ppt" || isTestChurch);
   const [siteDesign, setSiteDesign] = useState<SiteDesign | null>(null);
   const [designSaving, setDesignSaving] = useState(false);
   // 메뉴 구성(페이지 온오프)이 서버에 저장될 때마다 올려 디자인 미리보기를 새로 불러오게 한다.
@@ -504,6 +514,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
       try {
         const res = await onchurchChurch.getMine();
         if (cancelled) return;
+        setIsTestChurch(!!res?.isTest);
         // 교회를 소유하지 않은 순수 성도(MEMBER)는 관리 콘솔 접근 불가.
         // (교회 소유자는 role과 무관하게 허용 — 기존 데이터 보호)
         if (!res?.church) {
@@ -1503,7 +1514,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
             )}
 
             <div className="admin-sidebar-group admin-sidebar-areas">
-              {AREA_META.map((a) => {
+              {visibleAreas.map((a) => {
                 const AreaIcon = Icon[a.icon];
                 return (
                   <button
@@ -2662,6 +2673,10 @@ export function AdminApp({ initial }: { initial: Initial }) {
                 </section>
               )}
 
+              {activeSection === "worship-ppt" && isTestChurch && (
+                <WorshipPptEditor churchName={name} logoUrl={savedLogo} colors={siteDesign?.colors ?? { main: "#1f3a5f", point: "#3b82c4" }} />
+              )}
+
               {/* 주보 만들기 - 임시 숨김
               {activeSection === "bulletin" && <BulletinEditor />}
               */}
@@ -2786,7 +2801,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
       {/* 모바일 전용 바텀 네비게이션. 데스크톱에서는 CSS로 숨김. */}
       {isTest && (
         <nav className="admin-bottom-nav admin-bottom-nav-v2" aria-label="모바일 메뉴">
-          {AREA_META.map((a) => {
+          {visibleAreas.map((a) => {
             const AreaIcon = Icon[a.icon];
             return (
               <button
