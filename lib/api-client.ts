@@ -855,7 +855,7 @@ export type LandingStats = {
   fields: LandingProgress[];
   errors: { label: string; visitors: number; completed: number }[];
   sections: { version: string; visitors: number; items: (LandingProgress & { avgSeconds: number })[] } | null;
-  clicks: { name: string; section: string | null; label: string; visitors: number; completed: number }[];
+  clicks: { name: string; section: string | null; label: string; visitors: number; started?: number; completed: number }[];
   breakdowns: LandingBreakdown[];
   daily: { date: string; visitors: number; started: number; completed: number }[];
 };

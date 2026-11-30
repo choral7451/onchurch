@@ -332,14 +332,15 @@ function Report({ data }: { data: LandingStats }) {
       </section>
 
       <section>
-        <Heading title="누른 버튼" note="같은 버튼을 여러 번 눌러도 1명" />
+        <Heading title="누른 버튼" note="같은 버튼은 방문당 한 번 집계하며, 가입은 같은 방문의 기록을 보여줍니다." />
         <Table
-          head={["버튼", "위치", "종류", "누른 사람", "그중 가입"]}
+          head={["버튼", "위치", "종류", "누른 사람", "그중 가입 화면 도달", "그중 가입 완료"]}
           rows={data.clicks.map((c) => [
             c.label,
             c.section ?? "-",
             CLICK_NAMES[c.name] ?? c.name,
             `${num(c.visitors)}명`,
+            c.started == null ? "-" : `${num(c.started)}명 (${pct(c.started, c.visitors)})`,
             `${num(c.completed)}명 (${pct(c.completed, c.visitors)})`,
           ])}
           empty="누른 버튼이 없습니다."

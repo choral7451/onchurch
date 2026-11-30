@@ -279,6 +279,13 @@ export default async function LandingPage() {
               ))}
             </div>
 
+            <div className="live-sites-cta">
+              <p>가입 후 교회 이름과 주소를 정해 홈페이지를 만들 수 있어요.</p>
+              <Link href="/signup" className="btn btn-primary btn-lg">
+                우리 교회 홈페이지 만들기
+              </Link>
+            </div>
+
             {members.length > 0 && (
               <div className="live-members">
                 <div className="live-members-scroll" role="region" aria-label="온교회와 함께하는 교회" tabIndex={0}>
