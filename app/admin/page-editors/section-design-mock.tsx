@@ -6,7 +6,7 @@ import type { SectionDesignId } from "@/lib/site-design";
 // 실제 공개 홈(components/templates/default·modern/home.tsx)의 배치를 단순한 도형으로 옮겼다. 배치가 바뀌면 함께 고친다.
 
 export const SECTION_DESIGN_DESCS: Record<HomeSectionKey, Partial<Record<SectionDesignId, string>>> = {
-  banner: { default: "여백을 둔 둥근 배너", modern: "화면을 꽉 채운 배너 + 예배·주소·전화 띠", carousel: "가운데 배너와 양옆 미리보기" },
+  banner: { default: "여백을 둔 둥근 배너", modern: "화면을 꽉 채운 배너 + 예배·주소·전화 띠", carousel: "넓은 16:9 배너와 양옆에 살짝 보이는 이웃 배너" },
   events: { default: "큰 일정 카드 + 옆에 목록", modern: "날짜 카드 3개를 나란히" },
   quick: { default: "아이콘이 있는 카드", modern: "선으로 나눈 글자 메뉴" },
   worship: { default: "큰 예배 카드 3개", modern: "작은 예배 카드를 한 줄로" },
@@ -52,9 +52,9 @@ function shapes(section: HomeSectionKey, v: SectionDesignId): ReactNode {
     case "banner":
       if (v === "carousel") return (
         <>
-          <Box x={-6} y={25} w={48} h={70} fill="#dce3ec" r={7} />
-          <Box x={35} y={12} w={130} h={96} fill={IMG} r={8} />
-          <Box x={158} y={25} w={48} h={70} fill="#dce3ec" r={7} />
+          {[-172, 10, 192].map((x) => (
+            <Box key={x} x={x} y={9.375} w={180} h={101.25} fill={x === 10 ? IMG : "#dce3ec"} r={6} />
+          ))}
           <Text x={68} y={53} w={64} h={5} fill="#fff" />
           <Text x={80} y={64} w={40} fill="#fff" />
         </>
