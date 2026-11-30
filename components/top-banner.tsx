@@ -37,6 +37,9 @@ export function TopBanner({ banners, layout = "standard" }: { banners: PublicBan
 
   if (!banners || total === 0) return null;
 
+  const repeatSingle = layout === "carousel" && total === 1;
+  const slides = repeatSingle ? [banners[0], banners[0], banners[0]] : banners;
+
   function goTo(i: number) {
     setIndex(((i % total) + total) % total);
   }
@@ -88,13 +91,14 @@ export function TopBanner({ banners, layout = "standard" }: { banners: PublicBan
           className={`top-banner-track ${layout === "carousel" ? "carousel-track" : ""}`}
           style={layout === "carousel" ? undefined : { transform: `translateX(-${index * 100}%)` }}
         >
-          {banners.map((b, i) => {
-            let offset = (i - index + total) % total;
-            if (offset > total / 2) offset -= total;
+          {slides.map((b, i) => {
+            let offset = (i - index + slides.length) % slides.length;
+            if (offset > slides.length / 2) offset -= slides.length;
             const visible = layout !== "carousel" || Math.abs(offset) <= 1;
             return <div
               className={`top-banner-slide ${layout === "carousel" ? "carousel-slide" : ""} ${offset === 0 ? "is-active" : ""}`}
-              key={b.id ?? `default-${i}`}
+              key={repeatSingle ? `single-${i}` : b.id ?? `default-${i}`}
+              inert={repeatSingle && offset !== 0}
               aria-hidden={!visible || i !== index}
               style={layout === "carousel" ? {
                 transform: `translateX(calc(-50% + ${offset * 82}%)) scale(${offset === 0 ? 1 : 0.82})`,
