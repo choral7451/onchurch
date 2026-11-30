@@ -80,7 +80,7 @@ export function TopBanner({ banners, layout = "standard" }: { banners: PublicBan
 
   return (
     <section
-      className="top-banner-section"
+      className={carousel ? "top-banner-section is-carousel" : "top-banner-section"}
       aria-label="홈 배너"
       onMouseEnter={() => { pausedRef.current = true; }}
       onMouseLeave={() => { pausedRef.current = false; }}
@@ -103,7 +103,7 @@ export function TopBanner({ banners, layout = "standard" }: { banners: PublicBan
               inert={carousel && offset !== 0}
               aria-hidden={!visible || i !== index}
               style={layout === "carousel" ? {
-                transform: `translateX(calc(${offset * 100 - 50}% + ${offset * 8}px))`,
+                transform: `translateX(calc(${offset * 100 - 50}% + ${offset} * var(--banner-gap)))`,
                 opacity: visible ? 1 : 0,
                 zIndex: offset === 0 ? 2 : 1,
                 pointerEvents: offset === 0 ? "auto" : "none",
