@@ -218,7 +218,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     >
       <div className="admin-section-head">
         <h2>주보로 예배 PPT 만들기</h2>
-        <p>주보를 올리면 예배 순서를 찾고, 개역개정 성경 본문까지 자동으로 넣어 PPT로 만들어요.</p>
+        <p>주보를 올리면 예배 순서를 찾고, 새찬송가 악보와 개역개정 성경 본문을 자동으로 넣어 PPT로 만들어요.</p>
       </div>
       <div className="admin-section-body">
         <input
@@ -251,14 +251,14 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
               ? "저장한 자료를 확인하는 중…"
               : loaded.length > 0
                 ? `이 브라우저에 있는 자료: ${loaded.join(", ")}`
-                : "성경 본문은 주보만 올리면 자동으로 들어가요."}
+                : "주보에 적힌 새찬송가 장 번호와 성경 장절로 자료를 찾아요."}
             {loaded.length > 0 && <button type="button" className="worship-ppt-clear" disabled={busy !== null} onClick={() => void onClear()}>자료 지우기</button>}
           </p>
           {notice && <p className="form-hint" role="status">{notice}</p>}
           <details className="form-hint">
-            <summary>찬송가 · 교독문 · 사도신경도 넣으려면</summary>
+            <summary>교회 악보 · 교독문 · 사도신경을 직접 넣으려면</summary>
             <ul>
-              <li>찬송가: 21.jpg, 여러 장이면 21-1.jpg, 21-2.jpg</li>
+              <li>찬송가: 직접 등록한 악보가 한국찬송가공회 악보보다 우선해요. 예: 21.jpg, 여러 장이면 21-1.jpg, 21-2.jpg</li>
               <li>교독문: 교독문 23.txt 또는 교독문 23.jpg</li>
               <li>사도신경: 사도신경.txt 또는 사도신경.jpg</li>
             </ul>

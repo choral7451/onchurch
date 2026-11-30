@@ -1,8 +1,9 @@
+import hymnSlideCounts from "./hymnal-slide-counts.json";
 import type { BibleRangeResult } from "@/lib/api-client";
 import { isValidRange, parseReferences, rangeLabel, type BibleRange } from "@/lib/bible-text";
 
 // 예배 PPT 에 넣을 자료. 성경 본문은 서버에서 필요한 구절만 받고,
-// 찬송가 악보·교독문·사도신경은 사용자가 고른 파일을 이 브라우저에만 두고(lib/worship-material-store.ts), 서버에 저장하거나 보내지 않는다.
+// 직접 등록한 자료는 브라우저에 보관하고, 찬송가 악보가 없으면 공회판을 사용한다.
 
 type Material = { text: string } | { images: File[] };
 
@@ -14,7 +15,7 @@ export type Materials = {
 
 export const EMPTY_MATERIALS: Materials = { hymns: new Map(), readings: new Map(), creed: null };
 
-export type ContentBlock = { title: string } & ({ paragraphs: string[]; source: string | null } | { images: File[] });
+export type ContentBlock = { title: string } & ({ paragraphs: string[]; source: string | null } | { images: File[] } | { hymn: number; pages: number });
 /** 서버에서 받은 구절(키는 rangeLabel). 아직 없으면 불러오는 중이다. */
 export type VerseEntry = ({ version: string } & BibleRangeResult) | { error: string };
 export type VerseLookup = Map<string, VerseEntry>;
@@ -134,13 +135,17 @@ export function findContent(row: { item: string; detail: string; text: string },
     return collect([fromMaterial(`교독문 ${n}번`, materials.readings.get(n), `파일 이름 예: 교독문 ${n}.txt`)]);
   }
   if (/사도신경|신앙\s*고백/.test(label)) return collect([fromMaterial("사도신경", materials.creed, "파일 이름 예: 사도신경.txt")]);
-  if (/찬송|송영/.test(label)) {
-    const marked = [...label.matchAll(/(\d{1,3})\s*장/g)].map((m) => Number(m[1]));
+  if (/찬송|송영/.test(label) || (/찬양/.test(row.item) && /^\s*\d+\s*장/.test(row.detail))) {
+    const marked = [...label.matchAll(/(?:^|[^\d])(\d{1,3})\s*장/g)].map((m) => Number(m[1]));
     const numbers = marked.length > 0 ? marked : [Number(row.detail.match(/^\D{0,6}(\d{1,3})(?!\d)/)?.[1] ?? 0)];
     const valid = [...new Set(numbers)].filter((n) => n >= 1 && n <= LAST_HYMN);
+    if (!valid.length) return { blocks: [], notes: [{ ok: false, text: "새찬송가 장 번호(1~645)를 확인해 주세요." }] };
     return collect(valid.map((n) => {
       const images = materials.hymns.get(n);
-      return fromMaterial(`찬송 ${n}장`, images ? { images } : null, `파일 이름 예: ${n}.jpg`);
+      const title = `새찬송가 ${n}장`;
+      if (images) return fromMaterial(title, { images }, "");
+      const pages = hymnSlideCounts[n - 1];
+      return { block: { title, hymn: n, pages }, note: { ok: true, text: `${title} 악보 ${pages}장` } };
     }));
   }
   const blocks: ContentBlock[] = [];
@@ -214,5 +219,8 @@ export function paginate(paragraphs: string[]): string[][] {
 }
 
 export function slideCount(blocks: ContentBlock[]): number {
-  return blocks.reduce((n, b) => n + ("images" in b ? b.images.length : paginate(b.paragraphs).length), 0);
+  return blocks.reduce((n, b) => {
+    if ("hymn" in b) return n + b.pages;
+    return n + ("images" in b ? b.images.length : paginate(b.paragraphs).length);
+  }, 0);
 }

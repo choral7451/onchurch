@@ -1,8 +1,8 @@
-import type { WorshipOrderItem } from "@/lib/api-client";
+import { onchurchWorshipPpt, type WorshipOrderItem } from "@/lib/api-client";
 import { paginate, type ContentBlock } from "@/lib/worship-materials";
 
 // 예배 순서 → PPT(.pptx). 브라우저에서 만들어 바로 내려받는다.
-// 악보·성경 본문 등은 온교회가 제공하지 않고, 사용자가 이 브라우저에서 고른 자료만 넣는다(lib/worship-materials.ts).
+
 
 export type WorshipPptInput = {
   churchName: string;
@@ -110,6 +110,17 @@ export async function downloadWorshipPptx(input: WorshipPptInput): Promise<void>
     if (leader) slide.addText(leader, { x: 0.7, y: 5.5, w: W - 1.4, h: 0.8, align: "center", valign: "middle", fontFace: FONT, fontSize: 28, color: "4A5568" });
 
     for (const block of blocks) {
+      if ("hymn" in block) {
+        for (let page = 1; page <= block.pages; page++) {
+          try {
+            const { data } = await onchurchWorshipPpt.hymnSlide(block.hymn, page);
+            pptx.addSlide().addImage({ data, x: 0, y: 0, w: W, h: H });
+          } catch {
+            throw new Error(`${block.title} 악보 ${page}쪽을 불러오지 못했어요. 연결 상태를 확인해 주세요.`);
+          }
+        }
+        continue;
+      }
       if ("images" in block) {
         for (const file of block.images) {
           const { data, ratio } = await imageData(file);
