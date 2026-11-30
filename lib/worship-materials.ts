@@ -1,7 +1,7 @@
 import { findVerses, MAX_VERSES, parseBible, parseReferences, rangeLabel, type Bible } from "@/lib/bible-text";
 
 // 예배 PPT 에 넣을 자료(성경·찬송가 악보·교독문·사도신경).
-// 사용자가 고른 파일을 이 브라우저의 메모리에만 두고, 서버에 저장하거나 보내지 않는다.
+// 사용자가 고른 파일을 이 브라우저에만 두고(lib/worship-material-store.ts), 서버에 저장하거나 보내지 않는다.
 
 type Material = { text: string } | { images: File[] };
 
@@ -20,6 +20,22 @@ export type ContentNote = { ok: boolean; text: string };
 const LAST_HYMN = 645;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
+// 찬송가 악보로 보는 파일 이름: 21.jpg, 021-1.png, 찬송가 21장.jpg, 21장 제목.jpg
+// '11월 29일.jpg', '2026-11-29.jpg' 같은 주보 사진은 해당하지 않는다.
+function hymnNumber(name: string): number {
+  const base = name.replace(/\.[^.]+$/, "").trim();
+  const n = Number(base.match(/^(?:새?찬송가?)?[\s_-]*0*(\d{1,3})(?!\d)(?:장.*|[\s_-]*\(?\d?\)?)$/)?.[1] ?? 0);
+  return n >= 1 && n <= LAST_HYMN ? n : 0;
+}
+
+/** 주보가 아니라 자료 파일인지. true 인 파일은 절대 서버(GPT)로 보내지 않는다. */
+export function isMaterialFile(file: File): boolean {
+  const name = file.name.normalize("NFC");
+  if (/\.txt$/i.test(name)) return true;
+  if (/주보/.test(name)) return false;
+  return /찬송|교독|사도신경|성경/.test(name) || (IMAGE_TYPES.includes(file.type) && hymnNumber(name) > 0);
+}
+
 async function readText(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
@@ -30,10 +46,12 @@ async function readText(file: File): Promise<string> {
   }
 }
 
-/** 고른 파일을 이름과 내용으로 나눠 기존 자료에 더한다. 알아볼 수 없는 파일 이름은 ignored 로 돌려준다. */
-export async function addMaterials(current: Materials, files: File[]): Promise<{ materials: Materials; ignored: string[] }> {
+/** 고른 파일을 이름과 내용으로 나눠 기존 자료에 더한다. groups 는 보관할 파일(자료별), ignored 는 알아볼 수 없는 파일 이름. */
+export async function addMaterials(current: Materials, files: File[]): Promise<{ materials: Materials; groups: Map<string, File[]>; ignored: string[] }> {
   const next: Materials = { ...current, hymns: new Map(current.hymns), readings: new Map(current.readings) };
   const ignored: string[] = [];
+  const groups = new Map<string, File[]>();
+  const keep = (key: string, file: File) => groups.set(key, [...(groups.get(key) ?? []), file]);
   const hymns = new Map<number, File[]>();
   const readings = new Map<number, File[]>();
   const creed: File[] = [];
@@ -47,18 +65,31 @@ export async function addMaterials(current: Materials, files: File[]): Promise<{
     const isReading = name.includes("교독") && number > 0;
     const isCreed = name.includes("사도신경");
     if (IMAGE_TYPES.includes(file.type)) {
-      if (isCreed) creed.push(file);
-      else if (isReading) push(readings, number, file);
-      else if (number >= 1 && number <= LAST_HYMN) push(hymns, number, file);
-      else ignored.push(name);
+      const hymn = hymnNumber(name);
+      if (isCreed) {
+        creed.push(file);
+        keep("creed", file);
+      } else if (isReading) {
+        push(readings, number, file);
+        keep(`reading:${number}`, file);
+      } else if (hymn) {
+        push(hymns, hymn, file);
+        keep(`hymn:${hymn}`, file);
+      } else ignored.push(name);
     } else if (/\.txt$/i.test(name)) {
       const text = await readText(file);
-      if (isCreed) next.creed = { text };
-      else if (isReading) next.readings.set(number, { text });
-      else {
+      if (isCreed) {
+        next.creed = { text };
+        keep("creed", file);
+      } else if (isReading) {
+        next.readings.set(number, { text });
+        keep(`reading:${number}`, file);
+      } else {
         const bible = parseBible(text);
-        if (bible.count > 0) next.bible = bible;
-        else ignored.push(name);
+        if (bible.count > 0) {
+          next.bible = bible;
+          groups.set("bible", [file]);
+        } else ignored.push(name);
       }
     } else {
       ignored.push(name);
@@ -67,7 +98,7 @@ export async function addMaterials(current: Materials, files: File[]): Promise<{
   hymns.forEach((images, n) => next.hymns.set(n, images));
   readings.forEach((images, n) => next.readings.set(n, { images }));
   if (creed.length > 0) next.creed = { images: creed };
-  return { materials: next, ignored };
+  return { materials: next, groups, ignored };
 }
 
 function textBlock(title: string, text: string): ContentBlock {
@@ -113,7 +144,7 @@ export function findContent(row: { item: string; detail: string; text: string },
   for (const range of parseReferences(label)) {
     const title = rangeLabel(range);
     if (!materials.bible) {
-      notes.push({ ok: false, text: `${title} — 성경 파일을 불러와 주세요` });
+      notes.push({ ok: false, text: `${title} — 성경 파일을 한 번 올려 주세요` });
       continue;
     }
     const { version } = materials.bible;

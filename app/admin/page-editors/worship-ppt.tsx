@@ -1,14 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, onchurchWorshipPpt, type WorshipOrderItem } from "@/lib/api-client";
-import { addMaterials, EMPTY_MATERIALS, findContent, slideCount, type Materials } from "@/lib/worship-materials";
+import { clearMaterialFiles, loadMaterialFiles, saveMaterialFiles } from "@/lib/worship-material-store";
+import { addMaterials, EMPTY_MATERIALS, findContent, isMaterialFile, slideCount, type Materials } from "@/lib/worship-materials";
 import { downloadWorshipPptx } from "@/lib/worship-pptx";
 
 // 주보(PDF·사진)를 올리면 AI 가 예배 순서를 찾아 주고, 확인·수정한 뒤 PPT 로 내려받는 화면.
 // 시험 기능이라 테스트 교회에만 보인다(서버도 같은 조건으로 막는다).
 
-const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
+const BULLETIN_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+const ACCEPT = [...BULLETIN_TYPES, ".txt"].join(",");
 const MAX_BYTES = 20 * 1024 * 1024;
 
 // include: 찾은 내용(악보·본문)을 PPT 에 넣을지, text: 직접 입력한 내용(있으면 자료 대신 쓴다)
@@ -16,15 +18,17 @@ type Row = { id: number; item: string; detail: string; leader: string; include: 
 type Service = { name: string; rows: Row[] };
 
 type Props = {
+  // 자료를 교회별로 나눠 저장하는 키(교회 주소)
+  churchKey: string;
   churchName: string;
   logoUrl: string | null;
   colors: { main: string; point: string };
 };
 
-export function WorshipPptEditor({ churchName, logoUrl, colors }: Props) {
+export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
-  const [busy, setBusy] = useState<"reading" | "making" | null>(null);
+  const [busy, setBusy] = useState<"loading" | "reading" | "making" | null>(null);
   const [error, setError] = useState("");
   const [fileName, setFileName] = useState("");
   const [remaining, setRemaining] = useState<number | null>(null);
@@ -32,23 +36,66 @@ export function WorshipPptEditor({ churchName, logoUrl, colors }: Props) {
   const [services, setServices] = useState<Service[]>([]);
   const [active, setActive] = useState(0);
   const service = services[active];
-  const materialRef = useRef<HTMLInputElement>(null);
   const [materials, setMaterials] = useState<Materials>(EMPTY_MATERIALS);
-  const [ignored, setIgnored] = useState<string[]>([]);
-  const [loadingMaterials, setLoadingMaterials] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [notice, setNotice] = useState("");
 
-  async function onMaterials(files: File[]) {
+  // 이 브라우저에 저장해 둔 자료를 불러온다. 저장소를 못 쓰는 환경이면 빈 상태로 시작한다.
+  useEffect(() => {
+    let cancelled = false;
+    loadMaterialFiles(churchKey)
+      .then((files) => addMaterials(EMPTY_MATERIALS, files))
+      .then((res) => { if (!cancelled) setMaterials(res.materials); })
+      .catch(() => { if (!cancelled) setNotice("저장한 자료를 불러오지 못했어요. 자료 파일을 다시 올려 주세요."); })
+      .finally(() => { if (!cancelled) setReady(true); });
+    return () => { cancelled = true; };
+  }, [churchKey]);
+
+  // 자료는 이 브라우저에만 저장하고, 주보 한 개만 서버(GPT)로 보낸다.
+  async function onFiles(files: File[]) {
     if (files.length === 0) return;
     setError("");
-    setLoadingMaterials(true);
+    setNotice("");
+    const materialFiles = files.filter(isMaterialFile);
+    const bulletins = files.filter((f) => !isMaterialFile(f));
+    if (materialFiles.length > 0) {
+      setBusy("loading");
+      try {
+        const res = await addMaterials(materials, materialFiles);
+        setMaterials(res.materials);
+        const messages: string[] = [];
+        if (res.ignored.length > 0) messages.push(`알아볼 수 없어 뺀 파일: ${res.ignored.slice(0, 5).join(", ")}${res.ignored.length > 5 ? ` 외 ${res.ignored.length - 5}개` : ""}`);
+        if (res.groups.size > 0) {
+          try {
+            await saveMaterialFiles(churchKey, res.groups);
+          } catch {
+            messages.push("이 브라우저에 자료를 저장하지 못했어요. 지금은 쓸 수 있지만 다음에는 다시 올려야 해요.");
+          }
+          if (bulletins.length === 0 && services.length === 0) messages.push("자료를 불러왔어요. 이제 주보를 올려 주세요.");
+        }
+        setNotice(messages.join(" "));
+      } catch {
+        setError("자료 파일을 읽지 못했어요. 파일을 확인해 주세요.");
+        return;
+      } finally {
+        setBusy(null);
+      }
+    }
+    if (bulletins.length > 1) {
+      setError(`주보는 한 개만 올릴 수 있어요. 주보로 보이는 파일이 ${bulletins.length}개예요: ${bulletins.slice(0, 5).map((f) => f.name.normalize("NFC")).join(", ")}`);
+      return;
+    }
+    await onFile(bulletins[0]);
+  }
+
+  async function onClear() {
+    if (!window.confirm("이 브라우저에 저장한 성경, 찬송가, 교독문, 사도신경 자료를 모두 지울까요?")) return;
     try {
-      const res = await addMaterials(materials, files);
-      setMaterials(res.materials);
-      setIgnored(res.ignored);
+      await clearMaterialFiles(churchKey);
+      setMaterials(EMPTY_MATERIALS);
+      setNotice("자료를 모두 지웠어요.");
     } catch {
-      setError("자료 파일을 읽지 못했어요. 파일을 확인해 주세요.");
-    } finally {
-      setLoadingMaterials(false);
+      setError("자료를 지우지 못했어요. 잠시 후 다시 시도해 주세요.");
     }
   }
 
@@ -59,8 +106,8 @@ export function WorshipPptEditor({ churchName, logoUrl, colors }: Props) {
   async function onFile(file: File | undefined) {
     if (!file) return;
     setError("");
-    if (!ACCEPT.split(",").includes(file.type)) {
-      setError("PDF, JPG, PNG, WEBP 파일만 올릴 수 있어요.");
+    if (!BULLETIN_TYPES.includes(file.type)) {
+      setError("주보는 PDF, JPG, PNG, WEBP 파일만 올릴 수 있어요.");
       return;
     }
     if (file.size > MAX_BYTES) {
@@ -138,23 +185,24 @@ export function WorshipPptEditor({ churchName, logoUrl, colors }: Props) {
     >
       <div className="admin-section-head">
         <h2>주보로 예배 PPT 만들기</h2>
-        <p>주보를 올리면 AI가 예배 순서를 찾아요. 내용을 확인하고 고친 뒤 PPT로 내려받으세요.</p>
+        <p>주보를 올리면 예배 순서를 찾고, 성경 본문까지 넣어 PPT로 만들어요.</p>
       </div>
       <div className="admin-section-body">
         <input
           ref={fileRef}
           type="file"
+          multiple
           accept={ACCEPT}
           hidden
           onChange={(e) => {
-            const file = e.target.files?.[0];
+            const files = Array.from(e.target.files ?? []);
             e.target.value = ""; // 같은 파일을 다시 골라도 동작하도록
-            void onFile(file);
+            void onFiles(files);
           }}
         />
         <div className="worship-ppt-upload">
-          <button type="button" className={`btn ${service ? "btn-secondary" : "btn-primary"}`} disabled={busy !== null} onClick={() => fileRef.current?.click()}>
-            {busy === "reading" ? "주보를 읽는 중…" : service ? "다른 주보 올리기" : "주보 올리기"}
+          <button type="button" className={`btn ${service ? "btn-secondary" : "btn-primary"}`} disabled={!ready || busy !== null} onClick={() => fileRef.current?.click()}>
+            {busy === "loading" ? "자료를 읽는 중…" : busy === "reading" ? "주보를 읽는 중…" : service ? "다른 주보 올리기" : "주보 올리기"}
           </button>
           <p className="form-hint" aria-live="polite">
             {busy === "reading"
@@ -162,37 +210,30 @@ export function WorshipPptEditor({ churchName, logoUrl, colors }: Props) {
               : `PDF, JPG, PNG, WEBP · 20MB 이하 · ${remaining === null ? "하루 20번까지" : `오늘 ${remaining}번 남음`}`}
           </p>
         </div>
-        <p className="form-hint">올린 파일은 분석을 위해 OpenAI(GPT)로 전송됩니다. 연락처나 헌금 명단처럼 개인정보가 있는 면은 빼고 예배 순서가 있는 면만 올려 주세요.</p>
+        <p className="form-hint">주보 파일은 분석을 위해 OpenAI(GPT)로 전송됩니다. PDF와 아래 자료 이름에 맞지 않는 이미지는 주보로 봅니다. 연락처나 헌금 명단처럼 개인정보가 있는 면은 빼고 예배 순서가 있는 면만 올려 주세요.</p>
 
         <div className="worship-ppt-materials">
-          <h3>찬송가 · 성경 · 교독문 · 사도신경</h3>
-          <p className="form-hint">가지고 있는 파일을 한꺼번에 고르면 주보의 번호와 장절에 맞춰 PPT에 들어가요.</p>
-          <ul className="form-hint">
-            <li>성경: ‘창1:1 본문’ 형식의 txt 파일</li>
-            <li>찬송가: 장 번호로 시작하는 이미지 (21.jpg, 여러 장이면 21-1.jpg, 21-2.jpg)</li>
-            <li>교독문: 교독문 23.txt 또는 교독문 23.jpg</li>
-            <li>사도신경: 사도신경.txt 또는 사도신경.jpg</li>
-          </ul>
-          <input
-            ref={materialRef}
-            type="file"
-            multiple
-            accept=".txt,image/jpeg,image/png,image/webp"
-            hidden
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? []);
-              e.target.value = "";
-              void onMaterials(files);
-            }}
-          />
-          <div className="worship-ppt-upload">
-            <button type="button" className="btn btn-secondary" disabled={loadingMaterials || busy !== null} onClick={() => materialRef.current?.click()}>
-              {loadingMaterials ? "자료를 읽는 중…" : "자료 불러오기"}
-            </button>
-            <p className="form-hint" aria-live="polite">{loaded.length > 0 ? `불러온 자료: ${loaded.join(", ")}` : "아직 불러온 자료가 없어요."}</p>
-          </div>
-          {ignored.length > 0 && <p className="form-hint" role="status">알아볼 수 없어 뺀 파일: {ignored.slice(0, 5).join(", ")}{ignored.length > 5 ? ` 외 ${ignored.length - 5}개` : ""}</p>}
-          <p className="form-hint">이 자료는 지금 이 브라우저에서만 쓰고 서버나 GPT로 보내지 않아요. 새로고침하거나 다른 메뉴로 가면 다시 불러와야 해요. 사용 권한이 있는 자료만 넣어 주세요.</p>
+          <p className="form-hint" aria-live="polite">
+            {!ready
+              ? "저장한 자료를 확인하는 중…"
+              : loaded.length > 0
+                ? `이 브라우저에 있는 자료: ${loaded.join(", ")}`
+                : "처음 한 번만 주보와 성경(개역개정) txt 파일을 함께 골라 주세요. 다음부터는 주보만 올려도 본문이 들어가요."}
+            {loaded.length > 0 && <button type="button" className="worship-ppt-clear" disabled={busy !== null} onClick={() => void onClear()}>자료 지우기</button>}
+          </p>
+          {loaded.length > 0 && !materials.bible && <p className="form-hint">성경 본문을 넣으려면 성경(개역개정) txt 파일을 한 번 올려 주세요.</p>}
+          {materials.bible && materials.bible.version !== "개역개정" && <p className="phone-msg phone-msg-error">불러온 성경이 개역개정이 아니에요. 개역개정 txt 파일을 다시 올려 주세요.</p>}
+          {notice && <p className="form-hint" role="status">{notice}</p>}
+          <details className="form-hint">
+            <summary>찬송가 · 교독문 · 사도신경도 넣으려면</summary>
+            <ul>
+              <li>성경: ‘창1:1 본문’ 형식의 txt 파일</li>
+              <li>찬송가: 21.jpg, 여러 장이면 21-1.jpg, 21-2.jpg</li>
+              <li>교독문: 교독문 23.txt 또는 교독문 23.jpg</li>
+              <li>사도신경: 사도신경.txt 또는 사도신경.jpg</li>
+            </ul>
+          </details>
+          <p className="form-hint">자료는 서버나 GPT로 보내지 않고 이 브라우저에만 저장해요. 여러 사람이 쓰는 컴퓨터라면 다 쓴 뒤 지워 주세요. 사용 권한이 있는 자료만 올려 주세요.</p>
         </div>
         {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
 
