@@ -230,13 +230,9 @@ export function GalleryView({ slug, categories, initialGroups, totalCount, pageS
                     backgroundSize: "cover",
                     backgroundPosition: "center",
                   }}
-                >
-                  {g.date && <span className="placeholder-img-tag">PHOTO · {g.date}</span>}
-                </div>
+                />
               ) : (
-                <div className={`placeholder-img ${g.grad ?? "ph-grad-1"}`}>
-                  {g.date && <span className="placeholder-img-tag">PHOTO · {g.date}</span>}
-                </div>
+                <div className={`placeholder-img ${g.grad ?? "ph-grad-1"}`} />
               )}
               {g.count > 1 && (
                 <span className="gallery-count-badge" aria-label={pick(lang, { ko: `사진 ${g.count}장`, en: `${g.count} photos` })}>
