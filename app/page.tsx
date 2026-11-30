@@ -280,30 +280,34 @@ export default async function LandingPage() {
 
             {members.length > 0 && (
               <div className="live-members">
-                <h4 className="live-members-title">온교회와 함께하는 교회</h4>
                 <div className="live-members-scroll" role="region" aria-label="온교회와 함께하는 교회" tabIndex={0}>
-                  <ul className="live-members-list">
-                    {members.map((c) => {
-                      // 영어 이름이 비었거나 주소(slug)를 그대로 넣은 교회는 한글 이름만 보여준다.
-                      const eng = c.eng?.trim();
-                      return (
-                        <li key={c.id} className="live-member">
-                          <span className="live-member-logo">
-                            {c.logoUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={c.logoUrl} alt="" loading="lazy" decoding="async" />
-                            ) : (
-                              <span className="live-card-logo-fallback">{c.name.slice(0, 1)}</span>
-                            )}
-                          </span>
-                          <span className="live-member-text">
-                            <span className="live-member-name">{c.name}</span>
-                            {eng && eng !== c.slug && <span className="live-member-eng">{eng}</span>}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  {/* 모바일에서 끊김 없이 흐르도록 같은 목록을 한 번 더 이어 붙인다(PC·동작 줄이기에서는 숨김) */}
+                  <div className="live-members-track" style={{ animationDuration: `${members.length * 3}s` }}>
+                    {[false, true].map((isCopy) => (
+                      <ul key={String(isCopy)} className="live-members-list" aria-hidden={isCopy || undefined}>
+                        {members.map((c) => {
+                          // 영어 이름이 비었거나 주소(slug)를 그대로 넣은 교회는 한글 이름만 보여준다.
+                          const eng = c.eng?.trim();
+                          return (
+                            <li key={c.id} className="live-member">
+                              <span className="live-member-logo">
+                                {c.logoUrl ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={c.logoUrl} alt="" loading="lazy" decoding="async" />
+                                ) : (
+                                  <span className="live-card-logo-fallback">{c.name.slice(0, 1)}</span>
+                                )}
+                              </span>
+                              <span className="live-member-text">
+                                <span className="live-member-name">{c.name}</span>
+                                {eng && eng !== c.slug && <span className="live-member-eng">{eng}</span>}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
