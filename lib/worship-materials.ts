@@ -1,0 +1,176 @@
+import { findVerses, MAX_VERSES, parseBible, parseReferences, rangeLabel, type Bible } from "@/lib/bible-text";
+
+// 예배 PPT 에 넣을 자료(성경·찬송가 악보·교독문·사도신경).
+// 사용자가 고른 파일을 이 브라우저의 메모리에만 두고, 서버에 저장하거나 보내지 않는다.
+
+type Material = { text: string } | { images: File[] };
+
+export type Materials = {
+  bible: Bible | null;
+  hymns: Map<number, File[]>;
+  readings: Map<number, Material>;
+  creed: Material | null;
+};
+
+export const EMPTY_MATERIALS: Materials = { bible: null, hymns: new Map(), readings: new Map(), creed: null };
+
+export type ContentBlock = { title: string } & ({ paragraphs: string[]; source: string | null } | { images: File[] });
+export type ContentNote = { ok: boolean; text: string };
+
+const LAST_HYMN = 645;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+async function readText(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("euc-kr").decode(bytes); // 브라우저의 euc-kr 은 CP949 까지 읽는다
+  }
+}
+
+/** 고른 파일을 이름과 내용으로 나눠 기존 자료에 더한다. 알아볼 수 없는 파일 이름은 ignored 로 돌려준다. */
+export async function addMaterials(current: Materials, files: File[]): Promise<{ materials: Materials; ignored: string[] }> {
+  const next: Materials = { ...current, hymns: new Map(current.hymns), readings: new Map(current.readings) };
+  const ignored: string[] = [];
+  const hymns = new Map<number, File[]>();
+  const readings = new Map<number, File[]>();
+  const creed: File[] = [];
+  const push = (map: Map<number, File[]>, key: number, file: File) => map.set(key, [...(map.get(key) ?? []), file]);
+  // 한 곡이 여러 장이면(021-1, 021-2 …) 파일 이름 순서대로 넣는다.
+  const sorted = files.slice().sort((a, b) => a.name.localeCompare(b.name, "ko", { numeric: true }));
+
+  for (const file of sorted) {
+    const name = file.name.normalize("NFC"); // 맥에서 만든 파일은 한글 자모가 나뉘어 있다
+    const number = Number(name.match(/\d+/)?.[0] ?? 0);
+    const isReading = name.includes("교독") && number > 0;
+    const isCreed = name.includes("사도신경");
+    if (IMAGE_TYPES.includes(file.type)) {
+      if (isCreed) creed.push(file);
+      else if (isReading) push(readings, number, file);
+      else if (number >= 1 && number <= LAST_HYMN) push(hymns, number, file);
+      else ignored.push(name);
+    } else if (/\.txt$/i.test(name)) {
+      const text = await readText(file);
+      if (isCreed) next.creed = { text };
+      else if (isReading) next.readings.set(number, { text });
+      else {
+        const bible = parseBible(text);
+        if (bible.count > 0) next.bible = bible;
+        else ignored.push(name);
+      }
+    } else {
+      ignored.push(name);
+    }
+  }
+  hymns.forEach((images, n) => next.hymns.set(n, images));
+  readings.forEach((images, n) => next.readings.set(n, { images }));
+  if (creed.length > 0) next.creed = { images: creed };
+  return { materials: next, ignored };
+}
+
+function textBlock(title: string, text: string): ContentBlock {
+  return { title, paragraphs: text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean), source: null };
+}
+
+function fromMaterial(title: string, material: Material | null | undefined, hint: string): { block: ContentBlock | null; note: ContentNote } {
+  if (!material) return { block: null, note: { ok: false, text: `${title} 자료가 없어요 (${hint})` } };
+  if ("images" in material) return { block: { title, images: material.images }, note: { ok: true, text: `${title} 이미지 ${material.images.length}장` } };
+  return { block: textBlock(title, material.text), note: { ok: true, text: `${title} 본문` } };
+}
+
+/** 순서 한 줄에 맞는 내용을 찾는다. 직접 입력한 내용이 있으면 그것만 쓴다. */
+export function findContent(row: { item: string; detail: string; text: string }, materials: Materials): { blocks: ContentBlock[]; notes: ContentNote[] } {
+  const label = `${row.item} ${row.detail}`.trim();
+  if (row.text.trim()) return { blocks: [textBlock(row.detail.trim() || row.item.trim(), row.text)], notes: [{ ok: true, text: "직접 입력한 내용" }] };
+
+  const collect = (found: { block: ContentBlock | null; note: ContentNote }[]) => ({
+    blocks: found.flatMap((f) => (f.block ? [f.block] : [])),
+    notes: found.map((f) => f.note),
+  });
+
+  if (/교독/.test(label)) {
+    const n = Number(label.match(/(\d{1,3})\s*번/)?.[1] ?? label.match(/\d{1,3}/)?.[0] ?? 0);
+    if (!n) return { blocks: [], notes: [{ ok: false, text: "교독문 번호를 적어 주세요" }] };
+    return collect([fromMaterial(`교독문 ${n}번`, materials.readings.get(n), `파일 이름 예: 교독문 ${n}.txt`)]);
+  }
+  if (/사도신경|신앙\s*고백/.test(label)) return collect([fromMaterial("사도신경", materials.creed, "파일 이름 예: 사도신경.txt")]);
+  if (/찬송|송영/.test(label)) {
+    const marked = [...label.matchAll(/(\d{1,3})\s*장/g)].map((m) => Number(m[1]));
+    const numbers = marked.length > 0 ? marked : [Number(row.detail.match(/^\D{0,6}(\d{1,3})(?!\d)/)?.[1] ?? 0)];
+    const valid = [...new Set(numbers)].filter((n) => n >= 1 && n <= LAST_HYMN);
+    return collect(valid.map((n) => {
+      const images = materials.hymns.get(n);
+      return fromMaterial(`찬송 ${n}장`, images ? { images } : null, `파일 이름 예: ${n}.jpg`);
+    }));
+  }
+  // 설교 제목 옆의 장절은 보통 성경봉독에서 이미 읽은 본문이라 다시 넣지 않는다.
+  if (/설교|말씀\s*선포/.test(row.item)) return { blocks: [], notes: [] };
+
+  const blocks: ContentBlock[] = [];
+  const notes: ContentNote[] = [];
+  for (const range of parseReferences(label)) {
+    const title = rangeLabel(range);
+    if (!materials.bible) {
+      notes.push({ ok: false, text: `${title} — 성경 파일을 불러와 주세요` });
+      continue;
+    }
+    const { version } = materials.bible;
+    const { paragraphs, missing, truncated } = findVerses(materials.bible, range);
+    if (paragraphs.length > 0) {
+      // 개역개정은 사용 허락 전 검토용이라는 점을 슬라이드에 남긴다.
+      const source = version === "개역개정" ? "성경전서 개역개정판 · 대한성서공회 · 기능 검토용" : version === "개역한글" ? "성경전서 개역한글판 · 대한성서공회" : null;
+      blocks.push({ title, paragraphs, source });
+      notes.push({ ok: true, text: `${title} 본문${version ? ` (${version})` : ""}` });
+    }
+    if (truncated) notes.push({ ok: false, text: `${title} — 앞부분 ${MAX_VERSES}절까지만 들어가요` });
+    if (missing.length > 0) notes.push({ ok: false, text: `파일에서 못 찾은 절: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? ` 외 ${missing.length - 5}곳` : ""}` });
+  }
+  return { blocks, notes };
+}
+
+// 본문 슬라이드 한 장에 들어가는 분량(34pt 기준). 한글 1칸, 공백·숫자·기호는 약 반 칸으로 센다.
+const LINE_WIDTH = 23;
+const MAX_LINES = 7;
+
+function lineCount(text: string): number {
+  let width = 0;
+  for (const ch of text) width += /[ᄀ-￿]/.test(ch) ? 1 : 0.55;
+  return Math.max(1, Math.ceil(width / LINE_WIDTH));
+}
+
+/** 문단을 슬라이드별로 나눈다. 한 장에 안 들어가는 긴 문단은 띄어쓰기에서 자른다. */
+export function paginate(paragraphs: string[]): string[][] {
+  const pieces = paragraphs.flatMap((p) => {
+    if (lineCount(p) <= MAX_LINES) return [p];
+    const parts: string[] = [];
+    let current = "";
+    // 띄어쓰기 없이 아주 긴 글도 넘치지 않게 글자 수로 한 번 더 자른다.
+    for (const word of p.split(" ").flatMap((w) => w.match(/.{1,100}/gu) ?? [])) {
+      const joined = current ? `${current} ${word}` : word;
+      if (current && lineCount(joined) > MAX_LINES) {
+        parts.push(current);
+        current = word;
+      } else current = joined;
+    }
+    return current ? [...parts, current] : parts;
+  });
+  const pages: string[][] = [];
+  let used = 0;
+  for (const piece of pieces) {
+    const lines = lineCount(piece);
+    if (pages.length === 0 || used + lines > MAX_LINES) {
+      pages.push([piece]);
+      used = lines;
+    } else {
+      pages[pages.length - 1].push(piece);
+      used += lines;
+    }
+  }
+  return pages;
+}
+
+export function slideCount(blocks: ContentBlock[]): number {
+  return blocks.reduce((n, b) => n + ("images" in b ? b.images.length : paginate(b.paragraphs).length), 0);
+}

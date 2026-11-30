@@ -1,14 +1,15 @@
 import type { WorshipOrderItem } from "@/lib/api-client";
+import { paginate, type ContentBlock } from "@/lib/worship-materials";
 
 // 예배 순서 → PPT(.pptx). 브라우저에서 만들어 바로 내려받는다.
-// 찬송 가사·성경 본문은 넣지 않고 제목과 장절만 넣는다(저작권 허락을 받은 뒤 추가).
+// 악보·성경 본문 등은 온교회가 제공하지 않고, 사용자가 이 브라우저에서 고른 자료만 넣는다(lib/worship-materials.ts).
 
 export type WorshipPptInput = {
   churchName: string;
   serviceName: string;
   // YYYY-MM-DD. 비어 있으면 표지에 날짜를 넣지 않는다.
   serviceDate: string;
-  items: WorshipOrderItem[];
+  items: (WorshipOrderItem & { blocks: ContentBlock[] })[];
   // "#rrggbb"
   colors: { main: string; point: string };
   logoUrl: string | null;
@@ -17,6 +18,7 @@ export type WorshipPptInput = {
 const FONT = "맑은 고딕";
 // 16:9 와이드(13.33 x 7.5 인치)
 const W = 13.33;
+const H = 7.5;
 
 // 긴 글이 슬라이드 밖으로 나가지 않도록 글자 수에 맞춰 크기를 줄인다.
 function fitSize(text: string, steps: [number, number][], min: number): number {
@@ -26,6 +28,30 @@ function fitSize(text: string, steps: [number, number][], min: number): number {
 function dateLabel(ymd: string): string {
   const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? `${m[1]}년 ${Number(m[2])}월 ${Number(m[3])}일` : "";
+}
+
+// 악보 이미지를 슬라이드에 맞는 크기의 JPG 로 바꾼다. 읽지 못하면 빠진 채로 만들지 않고 알려 준다.
+async function imageData(file: File): Promise<{ data: string; ratio: number }> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error(`‘${file.name.normalize("NFC")}’ 이미지를 읽지 못했어요. 파일을 확인해 주세요.`);
+  }
+  const scale = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    // 배경이 투명한 악보가 검게 나오지 않도록 흰색을 먼저 깐다.
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  }
+  const ratio = bitmap.width / bitmap.height;
+  bitmap.close();
+  return { data: canvas.toDataURL("image/jpeg", 0.9), ratio };
 }
 
 // 로고를 PNG 로 바꿔 담는다(PPT 는 webp 를 못 여는 경우가 있다). 불러오지 못하면 로고 없이 만든다.
@@ -71,7 +97,7 @@ export async function downloadWorshipPptx(input: WorshipPptInput): Promise<void>
   if (date) cover.addText(date, { x: 0.7, y: 4.3, w: W - 1.4, h: 0.7, align: "center", valign: "middle", fontFace: FONT, fontSize: 26, color: "FFFFFF" });
   if (input.churchName) cover.addText(input.churchName, { x: 0.7, y: 6.3, w: W - 1.4, h: 0.6, align: "center", valign: "middle", fontFace: FONT, fontSize: 22, color: "FFFFFF" });
 
-  for (const { item, detail, leader } of input.items) {
+  for (const { item, detail, leader, blocks } of input.items) {
     const slide = pptx.addSlide();
     slide.background = { color: "FFFFFF" };
     slide.addShape("rect", { x: 0, y: 0, w: W, h: 0.22, fill: { color: main } });
@@ -82,6 +108,28 @@ export async function downloadWorshipPptx(input: WorshipPptInput): Promise<void>
       slide.addText(item, { x: 0.7, y: 2, w: W - 1.4, h: 3, align: "center", valign: "middle", fontFace: FONT, fontSize: fitSize(item, [[12, 66], [24, 50]], 36), bold: true, color: main });
     }
     if (leader) slide.addText(leader, { x: 0.7, y: 5.5, w: W - 1.4, h: 0.8, align: "center", valign: "middle", fontFace: FONT, fontSize: 28, color: "4A5568" });
+
+    for (const block of blocks) {
+      if ("images" in block) {
+        for (const file of block.images) {
+          const { data, ratio } = await imageData(file);
+          const w = Math.min(W, H * ratio);
+          const h = w / ratio;
+          const sheet = pptx.addSlide();
+          sheet.background = { color: "FFFFFF" };
+          sheet.addImage({ data, x: (W - w) / 2, y: (H - h) / 2, w, h });
+        }
+        continue;
+      }
+      for (const page of paginate(block.paragraphs)) {
+        const body = pptx.addSlide();
+        body.background = { color: "FFFFFF" };
+        body.addShape("rect", { x: 0, y: 0, w: W, h: 0.22, fill: { color: main } });
+        body.addText(block.title, { x: 0.7, y: 0.4, w: W - 1.4, h: 0.7, valign: "middle", fontFace: FONT, fontSize: fitSize(block.title, [[30, 24]], 18), bold: true, color: point });
+        body.addText(page.join("\n"), { x: 0.7, y: 1.2, w: W - 1.4, h: 5.5, margin: 0, valign: "middle", fontFace: FONT, fontSize: 34, color: "1A202C" });
+        if (block.source) body.addText(block.source, { x: 0.7, y: 6.9, w: W - 1.4, h: 0.4, align: "right", valign: "middle", fontFace: FONT, fontSize: 12, color: "718096" });
+      }
+    }
   }
 
   const safeName = [input.serviceDate, input.serviceName].filter(Boolean).join(" ").replace(/[\\/:*?"<>|]/g, "").trim();

@@ -2607,6 +2607,17 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 /* 관리자 예배 PPT: 주보 올리기 → 순서 확인·수정 → PPT 내려받기 */
 .worship-ppt-upload { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 8px; }
 .worship-ppt-upload .form-hint { margin: 0; }
+.worship-ppt-materials { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+.worship-ppt-materials h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.worship-ppt-materials ul { margin: 6px 0 12px; padding-left: 18px; line-height: 1.7; }
+.worship-ppt-content { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--muted); }
+.worship-ppt-content .ok { color: var(--primary); font-weight: 600; }
+.worship-ppt-content .missing { color: oklch(0.5 0.13 50); }
+.worship-ppt-content label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.worship-ppt-fields.form-row .worship-ppt-content input[type="checkbox"] { width: auto; padding: 0; }
+.worship-ppt-content summary { cursor: pointer; }
+.worship-ppt-content details[open] { flex-basis: 100%; }
+.worship-ppt-content textarea { width: 100%; min-height: 96px; margin-top: 6px; }
 .worship-ppt-result { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
 .worship-ppt-check { margin: 0 0 14px; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); word-break: keep-all; overflow-wrap: anywhere; }
 .worship-ppt-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
