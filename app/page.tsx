@@ -156,14 +156,20 @@ const FAQ: { q: string; a: string }[] = [
   { q: "교회 앱은 따로 만들어야 하나요?", a: "아니요. 성도는 앱스토어나 구글 플레이에서 '온교회' 앱을 설치한 뒤 우리 교회를 검색해 가입하면 됩니다. 홈페이지에 올린 공지·설교·앨범이 앱에 그대로 보이고, 새 글이 올라오면 알림이 갑니다. 관리자 화면에 있는 앱 설치 QR을 주보에 넣어 안내해 보세요." },
 ];
 
+/** 테스트 계정이 운영하는 교회(ownerIsTest) — 랜딩의 교회 목록·교회 수에서 뺀다. 목록 API에는 이 값이 없어 주소로 거른다. */
+const TEST_CHURCH_SLUGS = ["onchurch", "yeheungchurch"];
+
 function churchUrl(slug: string): string {
   // ?from=landing → 데모로 넘어온 방문자에게만 교회 사이트에서 무료체험 스티키를 띄우기 위한 표시.
   return `https://${slug}.everychurch.co.kr?from=landing`;
 }
 
 export default async function LandingPage() {
-  const churches = await fetchPublicChurchList();
+  const churches = (await fetchPublicChurchList()).filter((c) => !TEST_CHURCH_SLUGS.includes(c.slug));
   const featured = churches[0] ?? null;
+  // 앞의 4곳은 눌러서 둘러보는 예시, 나머지는 로고·이름만 보여준다.
+  const examples = churches.slice(0, 4);
+  const members = churches.slice(4);
 
   return (
     <div className="landing">
@@ -250,7 +256,7 @@ export default async function LandingPage() {
               </p>
             </div>
             <div className="live-grid">
-              {churches.slice(0, 4).map((c) => (
+              {examples.map((c) => (
                 <a
                   key={c.id}
                   href={churchUrl(c.slug)}
@@ -271,6 +277,36 @@ export default async function LandingPage() {
                 </a>
               ))}
             </div>
+
+            {members.length > 0 && (
+              <div className="live-members">
+                <h4 className="live-members-title">온교회와 함께하는 교회</h4>
+                <div className="live-members-scroll" role="region" aria-label="온교회와 함께하는 교회" tabIndex={0}>
+                  <ul className="live-members-list">
+                    {members.map((c) => {
+                      // 영어 이름이 비었거나 주소(slug)를 그대로 넣은 교회는 한글 이름만 보여준다.
+                      const eng = c.eng?.trim();
+                      return (
+                        <li key={c.id} className="live-member">
+                          <span className="live-member-logo">
+                            {c.logoUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={c.logoUrl} alt="" loading="lazy" decoding="async" />
+                            ) : (
+                              <span className="live-card-logo-fallback">{c.name.slice(0, 1)}</span>
+                            )}
+                          </span>
+                          <span className="live-member-text">
+                            <span className="live-member-name">{c.name}</span>
+                            {eng && eng !== c.slug && <span className="live-member-eng">{eng}</span>}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
+            )}
           </div>
         </section>
       )}
