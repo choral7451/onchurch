@@ -134,9 +134,9 @@ function schedulePath(basePath: string, iso: string): string {
 
 // ------ Streaming sections ------
 
-async function TopBannerSection({ slug }: { slug: string }) {
+async function TopBannerSection({ slug, layout }: { slug: string; layout?: "standard" | "carousel" }) {
   const data = await fetchJson<{ banners: PublicBanner[] }>(`/onchurch/sites/${slug}/banners`, { banners: [] });
-  return <TopBanner banners={data.banners} />;
+  return <TopBanner banners={data.banners} layout={layout} />;
 }
 
 function pickUpcoming(events: PublicEvent[]): PublicEvent[] {
@@ -417,6 +417,7 @@ export type HomeSectionsInput = {
   lang: Lang;
   pathPrefix: string;
   initialLive: boolean;
+  bannerLayout?: "standard" | "carousel";
 };
 
 // 교회 소식(기본 디자인): 공지 카테고리별 최신 글을 카드로 묶어 보여준다. 카테고리 규칙은 모던 섹션과 같다.
@@ -517,7 +518,7 @@ async function HomeGallerySection({ slug, url, lang }: { slug: string; url: (p: 
   );
 }
 
-export function buildDefaultHomeSections({ church, tenant, lang, pathPrefix }: HomeSectionsInput): Partial<Record<HomeSectionKey, ReactNode>> {
+export function buildDefaultHomeSections({ church, tenant, lang, pathPrefix, bannerLayout }: HomeSectionsInput): Partial<Record<HomeSectionKey, ReactNode>> {
   const url = (path: string) => `${pathPrefix}${path}`;
   const slug = encodeURIComponent(tenant);
   const enabled = church.enabledPages ?? [];
@@ -552,7 +553,7 @@ export function buildDefaultHomeSections({ church, tenant, lang, pathPrefix }: H
   const sections: Partial<Record<HomeSectionKey, ReactNode>> = {
     banner: (
       <Suspense fallback={null}>
-        <TopBannerSection slug={slug} />
+        <TopBannerSection slug={slug} layout={bannerLayout} />
       </Suspense>
     ),
     events: showHomeEvents ? (

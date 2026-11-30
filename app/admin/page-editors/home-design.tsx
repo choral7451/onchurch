@@ -284,7 +284,7 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
             </div>
             <p className="form-hint" style={{ margin: "0 0 14px" }}>누르면 바로 미리보기에 적용됩니다. 그림은 대략적인 배치예요.</p>
             <div className="admin-pick-grid">
-              {SECTION_DESIGN_IDS.map((id) => (
+              {(pickKey === "banner" ? [...SECTION_DESIGN_IDS, "carousel" as const] : SECTION_DESIGN_IDS).map((id) => (
                 <button
                   key={id}
                   type="button"

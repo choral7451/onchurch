@@ -9,7 +9,7 @@ import { HOME_SECTION_LABELS, normalizeHomeSectionOrder, type HomeSectionKey } f
 // 미설정(null) 교회는 기존처럼 site_template(기본/모던) 홈을 통째로 렌더한다 — 기존 교회에 영향 없음.
 // 설정이 있는 교회만 섹션마다 기본/모던 구현을 골라 섞어 렌더한다(components/templates/mixed-home.tsx).
 
-export type SectionDesignId = "default" | "modern";
+export type SectionDesignId = "default" | "modern" | "carousel";
 
 export type SiteDesignColors = { main: string; point: string };
 
@@ -30,7 +30,7 @@ export type SiteDesignPreview = SiteDesign & { order?: string[]; site?: DesignPr
 export const SECTION_DESIGN_IDS: readonly SectionDesignId[] = ["default", "modern"] as const;
 
 // 섹션별로 고를 수 있는 디자인. 모든 섹션에 기본·모던 구현이 있다.
-export const SECTION_DESIGN_LABELS: Record<SectionDesignId, string> = { default: "기본", modern: "모던" };
+export const SECTION_DESIGN_LABELS: Record<SectionDesignId, string> = { default: "기본", modern: "모던", carousel: "갤러리" };
 
 export function sectionDesignLabel(_key: HomeSectionKey, id: SectionDesignId): string {
   return SECTION_DESIGN_LABELS[id];
@@ -59,7 +59,7 @@ export function normalizeSiteDesign(input: unknown): SiteDesign | null {
   if (raw.sections && typeof raw.sections === "object" && !Array.isArray(raw.sections)) {
     for (const [k, v] of Object.entries(raw.sections as Record<string, unknown>)) {
       if (!(k in HOME_SECTION_LABELS)) continue;
-      if (v !== "default" && v !== "modern") continue;
+      if (v !== "default" && v !== "modern" && !(k === "banner" && v === "carousel")) continue;
       sections[k as HomeSectionKey] = v;
     }
   }

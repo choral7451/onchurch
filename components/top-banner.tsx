@@ -14,7 +14,7 @@ type PublicBanner = {
 
 const AUTO_ADVANCE_MS = 5000;
 
-export function TopBanner({ banners }: { banners: PublicBanner[] }) {
+export function TopBanner({ banners, layout = "standard" }: { banners: PublicBanner[]; layout?: "standard" | "carousel" }) {
   const [index, setIndex] = useState(0);
   const total = banners?.length ?? 0;
   const hasSlider = total > 1;
@@ -83,16 +83,29 @@ export function TopBanner({ banners }: { banners: PublicBanner[] }) {
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
     >
-      <div className={`top-banner-slider ${hasSlider ? "" : "is-single"}`}>
+      <div className={`top-banner-slider ${hasSlider ? "" : "is-single"} ${layout === "carousel" ? "top-banner-carousel" : ""}`}>
         <div
-          className="top-banner-track"
-          style={{ transform: `translateX(-${index * 100}%)` }}
+          className={`top-banner-track ${layout === "carousel" ? "carousel-track" : ""}`}
+          style={layout === "carousel" ? undefined : { transform: `translateX(-${index * 100}%)` }}
         >
-          {banners.map((b, i) => (
-            <div className="top-banner-slide" key={b.id ?? `default-${i}`} aria-hidden={i !== index}>
+          {banners.map((b, i) => {
+            let offset = (i - index + total) % total;
+            if (offset > total / 2) offset -= total;
+            const visible = layout !== "carousel" || Math.abs(offset) <= 1;
+            return <div
+              className={`top-banner-slide ${layout === "carousel" ? "carousel-slide" : ""} ${offset === 0 ? "is-active" : ""}`}
+              key={b.id ?? `default-${i}`}
+              aria-hidden={!visible || i !== index}
+              style={layout === "carousel" ? {
+                transform: `translateX(calc(-50% + ${offset * 82}%)) scale(${offset === 0 ? 1 : 0.82})`,
+                opacity: visible ? (offset === 0 ? 1 : 0.66) : 0,
+                zIndex: offset === 0 ? 2 : 1,
+                pointerEvents: offset === 0 ? "auto" : "none",
+              } : undefined}
+            >
               <BannerCard banner={b} />
-            </div>
-          ))}
+            </div>;
+          })}
         </div>
 
         {hasSlider && (
