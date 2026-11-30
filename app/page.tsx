@@ -141,10 +141,11 @@ const PROBLEMS: { ic: IconKey; title: string; desc: string; solve: string }[] = 
   { ic: "search", title: "검색해도 안 나오고, 폰에선 깨져요", desc: "네이버·구글에 검색되지 않고, 오래된 홈페이지는 모바일에서 레이아웃이 깨집니다. 정작 성도·새가족은 폰으로 보는데 말이죠.", solve: "네이버·구글 검색 최적화(SEO)와 모바일 대응이 기본으로 적용됩니다." },
 ];
 
-const STEPS: { n: string; title: string; desc: string }[] = [
-  { n: "01", title: "교회 정보 입력", desc: "교회 이름·연락처 등 기본 정보만 순서대로 입력하면 됩니다. 약 5분이면 끝나요." },
-  { n: "02", title: "휴대폰 인증", desc: "본인 인증과 약관 동의만 하면 가입 완료. 아이디와 임시 비밀번호는 문자로 보내드립니다." },
-  { n: "03", title: "즉시 공개", desc: "가입과 동시에 홈페이지가 공개되고, 성도는 온교회 앱에서 우리 교회를 찾아 가입할 수 있어요." },
+/** 실제 가입 화면(app/signup/form.tsx) 순서와 맞춘다 */
+const STEPS: { title: string; desc: string }[] = [
+  { title: "교회 정보 입력", desc: "교회 이름과 홈페이지 주소, 연락처를 적어요." },
+  { title: "휴대폰 인증", desc: "문자로 받은 6자리 번호를 입력해요." },
+  { title: "홈페이지 오픈", desc: "가입을 마치면 바로 공개돼요." },
 ];
 
 const FAQ: { q: string; a: string }[] = [
@@ -221,8 +222,25 @@ export default async function LandingPage() {
         </div>
       </section>
 
+      <section className="open-steps" data-section="how" data-section-index={1}>
+        <div className="container">
+          <h2 className="open-steps-title">가입하고 오픈까지, 5분이면 돼요</h2>
+          <ol className="open-steps-list">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="open-step">
+                <span className="open-step-num" aria-hidden="true">{i + 1}</span>
+                <div>
+                  <h3 className="open-step-title">{s.title}</h3>
+                  <p className="open-step-desc">{s.desc}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
       {churches.length > 0 && (
-        <section id="demo" className="live-sites" data-section="demo" data-section-index={1}>
+        <section id="demo" className="live-sites" data-section="demo" data-section-index={2}>
           <div className="container">
             <div className="live-sites-head">
               <span className="eyebrow">Live Sites</span>
@@ -257,7 +275,7 @@ export default async function LandingPage() {
         </section>
       )}
 
-      <section id="features" className="section section-tinted bundle" data-section="features" data-section-index={2}>
+      <section id="features" className="section section-tinted bundle" data-section="features" data-section-index={3}>
         <div className="container">
           <div className="bundle-head">
             <h2>세 가지를 따로 준비하지 마세요</h2>
@@ -299,7 +317,7 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      <section className="section" data-section="problem" data-section-index={3}>
+      <section className="section" data-section="problem" data-section-index={4}>
         <div className="container">
           <div className="section-head" style={{ marginBottom: 56 }}>
             <div>
@@ -329,27 +347,7 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      <section className="section section-tinted" data-section="how" data-section-index={4}>
-        <div className="container">
-          <div className="section-head" style={{ marginBottom: 56 }}>
-            <div>
-              <span className="eyebrow">How It Works</span>
-              <h2>가입부터 공개까지, 딱 3단계</h2>
-            </div>
-          </div>
-          <div className="steps">
-            {STEPS.map((s) => (
-              <div key={s.n} className="step">
-                <div className="step-num">{s.n}</div>
-                <div className="step-title">{s.title}</div>
-                <div className="step-desc">{s.desc}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="pricing" className="section" data-section="pricing" data-section-index={5}>
+      <section id="pricing" className="section section-tinted" data-section="pricing" data-section-index={5}>
         <div className="container" style={{ maxWidth: 720 }}>
           <div className="section-head section-head-center" style={{ marginBottom: 40 }}>
             <div>
@@ -393,7 +391,7 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      <section className="section section-tinted" data-section="faq" data-section-index={6}>
+      <section className="section" data-section="faq" data-section-index={6}>
         <div className="container" style={{ maxWidth: 880 }}>
           <div className="section-head" style={{ marginBottom: 40 }}>
             <div>
