@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError, onchurchWorshipPpt, type WorshipOrderItem } from "@/lib/api-client";
+import { isValidRange, rangeLabel, type BibleRange } from "@/lib/bible-text";
 import { clearMaterialFiles, loadMaterialFiles, saveMaterialFiles } from "@/lib/worship-material-store";
-import { addMaterials, EMPTY_MATERIALS, findContent, isMaterialFile, slideCount, type Materials } from "@/lib/worship-materials";
+import { addMaterials, bibleRanges, EMPTY_MATERIALS, findContent, isMaterialFile, slideCount, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
 import { downloadWorshipPptx } from "@/lib/worship-pptx";
 
 // 주보(PDF·사진)를 올리면 AI 가 예배 순서를 찾아 주고, 확인·수정한 뒤 PPT 로 내려받는 화면.
@@ -12,6 +13,8 @@ import { downloadWorshipPptx } from "@/lib/worship-pptx";
 const BULLETIN_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 const ACCEPT = [...BULLETIN_TYPES, ".txt"].join(",");
 const MAX_BYTES = 20 * 1024 * 1024;
+// 서버가 한 번에 받는 성경 범위 수
+const RANGE_BATCH = 10;
 
 // include: 찾은 내용(악보·본문)을 PPT 에 넣을지, text: 직접 입력한 내용(있으면 자료 대신 쓴다)
 type Row = { id: number; item: string; detail: string; leader: string; include: boolean; text: string };
@@ -51,6 +54,37 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     return () => { cancelled = true; };
   }, [churchKey]);
 
+  // 주보에서 찾은(또는 고친) 장절의 본문을 서버에서 불러온다. 입력 중에는 잠깐 기다린다.
+  const [verses, setVerses] = useState<VerseLookup>(new Map());
+  const waiting = new Map<string, BibleRange>();
+  for (const row of service?.rows ?? []) {
+    for (const range of bibleRanges(row)) {
+      if (isValidRange(range) && !verses.has(rangeLabel(range))) waiting.set(rangeLabel(range), range);
+    }
+  }
+  const waitingKey = JSON.stringify([...waiting].slice(0, RANGE_BATCH));
+  useEffect(() => {
+    const batch = JSON.parse(waitingKey) as [string, BibleRange][];
+    if (batch.length === 0) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      let found: [string, VerseEntry][];
+      try {
+        const { version, results } = await onchurchWorshipPpt.findVerses(batch.map(([, range]) => range));
+        found = batch.map(([label], i) => [label, version && results[i] ? { version, ...results[i] } : { error: "등록된 성경 본문이 없어요" }]);
+      } catch (e) {
+        const message = e instanceof ApiError ? e.message : "본문을 불러오지 못했어요";
+        found = batch.map(([label]) => [label, { error: message }]);
+      }
+      if (!cancelled) setVerses((current) => new Map([...current, ...found]));
+    }, 600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [waitingKey]);
+  const verseFailed = [...verses.values()].some((v) => "error" in v);
+
   // 자료는 이 브라우저에만 저장하고, 주보 한 개만 서버(GPT)로 보낸다.
   async function onFiles(files: File[]) {
     if (files.length === 0) return;
@@ -89,7 +123,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
   }
 
   async function onClear() {
-    if (!window.confirm("이 브라우저에 저장한 성경, 찬송가, 교독문, 사도신경 자료를 모두 지울까요?")) return;
+    if (!window.confirm("이 브라우저에 저장한 찬송가, 교독문, 사도신경 자료를 모두 지울까요?")) return;
     try {
       await clearMaterialFiles(churchKey);
       setMaterials(EMPTY_MATERIALS);
@@ -146,7 +180,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     updateService({ rows });
   }
 
-  const contents = new Map((service?.rows ?? []).map((r) => [r.id, findContent(r, materials)]));
+  const contents = new Map((service?.rows ?? []).map((r) => [r.id, findContent(r, materials, verses)]));
   const items = (service?.rows ?? [])
     .filter((r) => r.item.trim())
     .map((r) => ({
@@ -157,7 +191,6 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     }));
   const totalSlides = 1 + items.reduce((n, it) => n + 1 + slideCount(it.blocks), 0);
   const loaded = [
-    materials.bible && `성경${materials.bible.version ? ` ${materials.bible.version}` : ""} ${materials.bible.books.filter((b) => b.length > 0).length}권`,
     materials.hymns.size > 0 && `찬송가 ${materials.hymns.size}곡`,
     materials.readings.size > 0 && `교독문 ${materials.readings.size}편`,
     materials.creed && "사도신경",
@@ -185,7 +218,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     >
       <div className="admin-section-head">
         <h2>주보로 예배 PPT 만들기</h2>
-        <p>주보를 올리면 예배 순서를 찾고, 성경 본문까지 넣어 PPT로 만들어요.</p>
+        <p>주보를 올리면 예배 순서를 찾고, 개역개정 성경 본문까지 자동으로 넣어 PPT로 만들어요.</p>
       </div>
       <div className="admin-section-body">
         <input
@@ -218,22 +251,19 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
               ? "저장한 자료를 확인하는 중…"
               : loaded.length > 0
                 ? `이 브라우저에 있는 자료: ${loaded.join(", ")}`
-                : "처음 한 번만 주보와 성경(개역개정) txt 파일을 함께 골라 주세요. 다음부터는 주보만 올려도 본문이 들어가요."}
+                : "성경 본문은 주보만 올리면 자동으로 들어가요."}
             {loaded.length > 0 && <button type="button" className="worship-ppt-clear" disabled={busy !== null} onClick={() => void onClear()}>자료 지우기</button>}
           </p>
-          {loaded.length > 0 && !materials.bible && <p className="form-hint">성경 본문을 넣으려면 성경(개역개정) txt 파일을 한 번 올려 주세요.</p>}
-          {materials.bible && materials.bible.version !== "개역개정" && <p className="phone-msg phone-msg-error">불러온 성경이 개역개정이 아니에요. 개역개정 txt 파일을 다시 올려 주세요.</p>}
           {notice && <p className="form-hint" role="status">{notice}</p>}
           <details className="form-hint">
             <summary>찬송가 · 교독문 · 사도신경도 넣으려면</summary>
             <ul>
-              <li>성경: ‘창1:1 본문’ 형식의 txt 파일</li>
               <li>찬송가: 21.jpg, 여러 장이면 21-1.jpg, 21-2.jpg</li>
               <li>교독문: 교독문 23.txt 또는 교독문 23.jpg</li>
               <li>사도신경: 사도신경.txt 또는 사도신경.jpg</li>
             </ul>
           </details>
-          <p className="form-hint">자료는 서버나 GPT로 보내지 않고 이 브라우저에만 저장해요. 여러 사람이 쓰는 컴퓨터라면 다 쓴 뒤 지워 주세요. 사용 권한이 있는 자료만 올려 주세요.</p>
+          <p className="form-hint">찬송가·교독문·사도신경 파일은 서버나 GPT로 보내지 않고 이 브라우저에만 저장해요. 여러 사람이 쓰는 컴퓨터라면 다 쓴 뒤 지워 주세요. 사용 권한이 있는 자료만 올려 주세요.</p>
         </div>
         {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
 
@@ -282,10 +312,16 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
                 </li>
               ))}
             </ol>
+            {verseFailed && (
+              <p className="form-hint" role="status">
+                불러오지 못한 성경 본문이 있어요.
+                <button type="button" className="worship-ppt-clear" onClick={() => setVerses((current) => new Map([...current].filter(([, v]) => !("error" in v))))}>다시 불러오기</button>
+              </p>
+            )}
             <div className="worship-ppt-foot">
               <button type="button" className="btn btn-secondary" onClick={() => updateService({ rows: [...service.rows, toRow({ item: "", detail: null, leader: null })] })}>순서 추가</button>
-              <button type="button" className="btn btn-primary" disabled={busy !== null || items.length === 0} onClick={() => void onDownload()}>
-                {busy === "making" ? "PPT 만드는 중…" : `PPT 내려받기 (${totalSlides}장)`}
+              <button type="button" className="btn btn-primary" disabled={busy !== null || items.length === 0 || waiting.size > 0} onClick={() => void onDownload()}>
+                {busy === "making" ? "PPT 만드는 중…" : waiting.size > 0 ? "성경 본문 불러오는 중…" : `PPT 내려받기 (${totalSlides}장)`}
               </button>
             </div>
           </div>

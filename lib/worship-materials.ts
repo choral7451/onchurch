@@ -1,20 +1,24 @@
-import { findVerses, MAX_VERSES, parseBible, parseReferences, rangeLabel, type Bible } from "@/lib/bible-text";
+import type { BibleRangeResult } from "@/lib/api-client";
+import { isValidRange, parseReferences, rangeLabel, type BibleRange } from "@/lib/bible-text";
 
-// 예배 PPT 에 넣을 자료(성경·찬송가 악보·교독문·사도신경).
-// 사용자가 고른 파일을 이 브라우저에만 두고(lib/worship-material-store.ts), 서버에 저장하거나 보내지 않는다.
+// 예배 PPT 에 넣을 자료. 성경 본문은 서버에서 필요한 구절만 받고,
+// 찬송가 악보·교독문·사도신경은 사용자가 고른 파일을 이 브라우저에만 두고(lib/worship-material-store.ts), 서버에 저장하거나 보내지 않는다.
 
 type Material = { text: string } | { images: File[] };
 
 export type Materials = {
-  bible: Bible | null;
   hymns: Map<number, File[]>;
   readings: Map<number, Material>;
   creed: Material | null;
 };
 
-export const EMPTY_MATERIALS: Materials = { bible: null, hymns: new Map(), readings: new Map(), creed: null };
+export const EMPTY_MATERIALS: Materials = { hymns: new Map(), readings: new Map(), creed: null };
 
 export type ContentBlock = { title: string } & ({ paragraphs: string[]; source: string | null } | { images: File[] });
+/** 서버에서 받은 구절(키는 rangeLabel). 아직 없으면 불러오는 중이다. */
+export type VerseEntry = ({ version: string } & BibleRangeResult) | { error: string };
+export type VerseLookup = Map<string, VerseEntry>;
+
 export type ContentNote = { ok: boolean; text: string };
 
 const LAST_HYMN = 645;
@@ -84,13 +88,7 @@ export async function addMaterials(current: Materials, files: File[]): Promise<{
       } else if (isReading) {
         next.readings.set(number, { text });
         keep(`reading:${number}`, file);
-      } else {
-        const bible = parseBible(text);
-        if (bible.count > 0) {
-          next.bible = bible;
-          groups.set("bible", [file]);
-        } else ignored.push(name);
-      }
+      } else ignored.push(name);
     } else {
       ignored.push(name);
     }
@@ -111,8 +109,17 @@ function fromMaterial(title: string, material: Material | null | undefined, hint
   return { block: textBlock(title, material.text), note: { ok: true, text: `${title} 본문` } };
 }
 
+/** 이 줄에 넣을 성경 장절. 직접 입력했거나 교독문·사도신경·찬송·설교 순서면 넣지 않는다. */
+export function bibleRanges(row: { item: string; detail: string; text: string }): BibleRange[] {
+  const label = `${row.item} ${row.detail}`.trim();
+  if (row.text.trim() || /교독|사도신경|신앙\s*고백|찬송|송영/.test(label)) return [];
+  // 설교 제목 옆의 장절은 보통 성경봉독에서 이미 읽은 본문이라 다시 넣지 않는다.
+  if (/설교|말씀\s*선포/.test(row.item)) return [];
+  return parseReferences(label);
+}
+
 /** 순서 한 줄에 맞는 내용을 찾는다. 직접 입력한 내용이 있으면 그것만 쓴다. */
-export function findContent(row: { item: string; detail: string; text: string }, materials: Materials): { blocks: ContentBlock[]; notes: ContentNote[] } {
+export function findContent(row: { item: string; detail: string; text: string }, materials: Materials, verses: VerseLookup): { blocks: ContentBlock[]; notes: ContentNote[] } {
   const label = `${row.item} ${row.detail}`.trim();
   if (row.text.trim()) return { blocks: [textBlock(row.detail.trim() || row.item.trim(), row.text)], notes: [{ ok: true, text: "직접 입력한 내용" }] };
 
@@ -136,27 +143,31 @@ export function findContent(row: { item: string; detail: string; text: string },
       return fromMaterial(`찬송 ${n}장`, images ? { images } : null, `파일 이름 예: ${n}.jpg`);
     }));
   }
-  // 설교 제목 옆의 장절은 보통 성경봉독에서 이미 읽은 본문이라 다시 넣지 않는다.
-  if (/설교|말씀\s*선포/.test(row.item)) return { blocks: [], notes: [] };
-
   const blocks: ContentBlock[] = [];
   const notes: ContentNote[] = [];
-  for (const range of parseReferences(label)) {
+  for (const range of bibleRanges(row)) {
     const title = rangeLabel(range);
-    if (!materials.bible) {
-      notes.push({ ok: false, text: `${title} — 성경 파일을 한 번 올려 주세요` });
+    if (!isValidRange(range)) {
+      notes.push({ ok: false, text: `${title} — 장절을 확인해 주세요` });
       continue;
     }
-    const { version } = materials.bible;
-    const { paragraphs, missing, truncated } = findVerses(materials.bible, range);
-    if (paragraphs.length > 0) {
-      // 개역개정은 사용 허락 전 검토용이라는 점을 슬라이드에 남긴다.
-      const source = version === "개역개정" ? "성경전서 개역개정판 · 대한성서공회 · 기능 검토용" : version === "개역한글" ? "성경전서 개역한글판 · 대한성서공회" : null;
-      blocks.push({ title, paragraphs, source });
-      notes.push({ ok: true, text: `${title} 본문${version ? ` (${version})` : ""}` });
+    const entry = verses.get(title);
+    if (!entry) {
+      notes.push({ ok: true, text: `${title} 본문을 불러오는 중…` });
+      continue;
     }
-    if (truncated) notes.push({ ok: false, text: `${title} — 앞부분 ${MAX_VERSES}절까지만 들어가요` });
-    if (missing.length > 0) notes.push({ ok: false, text: `파일에서 못 찾은 절: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? ` 외 ${missing.length - 5}곳` : ""}` });
+    if ("error" in entry) {
+      notes.push({ ok: false, text: `${title} — ${entry.error}` });
+      continue;
+    }
+    const { version, paragraphs, missing, truncated } = entry;
+    if (paragraphs.length > 0) {
+      // 사용 허락 전 기관 검토용이라는 점을 슬라이드에 남긴다.
+      blocks.push({ title, paragraphs, source: `성경전서 ${version}판 · 대한성서공회 · 기능 검토용` });
+      notes.push({ ok: true, text: `${title} 본문 (${version})` });
+    }
+    if (truncated) notes.push({ ok: false, text: `${title} — 앞부분 ${paragraphs.length}절까지만 들어가요` });
+    if (missing.length > 0) notes.push({ ok: false, text: `찾지 못한 절: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? ` 외 ${missing.length - 5}곳` : ""}` });
   }
   return { blocks, notes };
 }

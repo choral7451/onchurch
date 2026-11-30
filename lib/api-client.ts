@@ -1812,28 +1812,48 @@ export type WorshipOrderResult = {
   remaining: number;
 };
 
+// 성경 본문 장절 범위(예배 PPT). results 는 요청한 ranges 와 같은 순서다.
+export type BibleRangeResult = { paragraphs: string[]; missing: string[]; truncated: boolean };
+export type BibleStatus = { version: string | null; count: number };
+
+// 파일 업로드는 JSON 요청 함수(request)를 쓰지 않는다. 오래 걸릴 수 있어 만료된 토큰은 보내기 전에 갱신한다.
+async function postFile<T>(path: string, file: File, fallback: string): Promise<T> {
+  let accessToken = getAccessToken();
+  if (accessToken && isAccessTokenExpired()) {
+    const refreshed = await refreshTokens();
+    if (refreshed) accessToken = refreshed.accessToken;
+  }
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    body: form,
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body?.item) {
+    const raw = body?.message;
+    throw new ApiError(Array.isArray(raw) ? raw.join("\n") : raw ?? fallback, body?.code ?? "ERROR", res.status);
+  }
+  return body.item as T;
+}
+
 export const onchurchWorshipPpt = {
-  // 파일 업로드라 JSON 요청 함수(request)를 쓰지 않는다. 분석이 오래 걸리므로 만료된 토큰은 보내기 전에 갱신한다.
-  extract: async (file: File): Promise<WorshipOrderResult> => {
-    let accessToken = getAccessToken();
-    if (accessToken && isAccessTokenExpired()) {
-      const refreshed = await refreshTokens();
-      if (refreshed) accessToken = refreshed.accessToken;
-    }
-    const form = new FormData();
-    form.append("file", file);
-    const res = await fetch(`${API_BASE}/onchurch/worship-ppt/extract`, {
+  extract: (file: File) => postFile<WorshipOrderResult>("/onchurch/worship-ppt/extract", file, "주보를 읽지 못했어요. 잠시 후 다시 시도해 주세요."),
+  // 한 번에 10개 범위까지. 등록된 본문이 없으면 version 이 null.
+  findVerses: (ranges: { book: number; fromChapter: number; from: number; toChapter: number; to: number | null }[]) =>
+    request<{ version: string | null; results: BibleRangeResult[] }>("/onchurch/worship-ppt/verses", {
       method: "POST",
-      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-      body: form,
-    });
-    const body = await res.json().catch(() => null);
-    if (!res.ok || !body?.item) {
-      const raw = body?.message;
-      throw new ApiError(Array.isArray(raw) ? raw.join("\n") : raw ?? "주보를 읽지 못했어요. 잠시 후 다시 시도해 주세요.", body?.code ?? "ERROR", res.status);
-    }
-    return body.item as WorshipOrderResult;
-  },
+      auth: true,
+      body: JSON.stringify({ ranges }),
+    }),
+};
+
+// 마스터: 예배 PPT 성경 본문 등록·삭제
+export const onchurchMasterBible = {
+  getStatus: () => request<BibleStatus>("/onchurch/master/bible", { method: "GET", auth: true }),
+  upload: (file: File) => postFile<BibleStatus>("/onchurch/master/bible", file, "성경 본문을 등록하지 못했습니다."),
+  clear: () => request<BibleStatus>("/onchurch/master/bible/delete", { method: "POST", auth: true }),
 };
 
 export type SermonSeriesItem = {

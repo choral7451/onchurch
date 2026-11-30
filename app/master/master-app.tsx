@@ -12,10 +12,11 @@ import { LedgerFeature } from "./features/ledger";
 import { CalendarFeature } from "./features/calendar";
 import { AppVersionFeature } from "./features/app-version";
 import { ContentImportFeature } from "./features/content-import";
+import { BibleTextFeature } from "./features/bible-text";
 import { SalesLeadsFeature } from "./features/sales-leads";
 
 // 사이드바 메뉴 + 렌더링할 화면. 새 기능은 여기 한 줄과 render()의 case만 추가하면 된다.
-type SectionKey = "dashboard" | "churches" | "calendar" | "ledger" | "bulk-email" | "bulk-sms" | "app-version" | "content-import" | "sales-leads";
+type SectionKey = "dashboard" | "churches" | "calendar" | "ledger" | "bulk-email" | "bulk-sms" | "app-version" | "content-import" | "sales-leads" | "bible-text";
 
 const SECTIONS: { key: SectionKey; label: string; icon: (typeof Icon)[keyof typeof Icon] }[] = [
   { key: "dashboard", label: "대시보드", icon: Icon.building },
@@ -27,6 +28,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: (typeof Icon)[keyof type
   { key: "bulk-sms", label: "대량 문자 발송", icon: Icon.phone },
   { key: "app-version", label: "앱 버전", icon: Icon.download },
   { key: "content-import", label: "콘텐츠 가져오기", icon: Icon.download },
+  { key: "bible-text", label: "성경 본문", icon: Icon.bible },
 ];
 
 // 모바일 하단 바텀 네비에 노출할 섹션(대시보드는 상단 '온교회' 브랜드로 이동).
@@ -176,6 +178,7 @@ export function MasterApp() {
           {section === "app-version" && <AppVersionFeature />}
           {section === "content-import" && <ContentImportFeature />}
           {section === "sales-leads" && <SalesLeadsFeature />}
+          {section === "bible-text" && <BibleTextFeature />}
         </div>
       </main>
 
