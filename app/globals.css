@@ -760,7 +760,7 @@ main { flex: 1; }
 .live-card-slug { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 예시 4곳 외 가입 교회 — PC는 모두 펼치고, 모바일은 두 줄이 옆으로 흐른다(누르면 멈춤, 동작 줄이기면 직접 넘겨보기) */
-.live-members { margin-top: 36px; }
+.live-members { margin-top: 48px; }
 .live-members-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px 24px; }
 .live-members-list[aria-hidden] { display: none; }
 .live-member { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -770,7 +770,7 @@ main { flex: 1; }
 .live-member-name { font-size: 14.5px; font-weight: 600; line-height: 1.4; color: var(--primary-deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .live-member-eng { font-size: 12px; line-height: 1.4; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) {
-  .live-members { margin-top: 24px; }
+  .live-members { margin-top: 36px; }
   .live-members-scroll { margin: 0 -16px; padding: 0 16px; overflow-x: auto; scroll-padding-left: 16px; scroll-snap-type: x proximity; scrollbar-width: none; }
   .live-members-scroll::-webkit-scrollbar { display: none; }
   .live-members-list { width: max-content; grid-template-columns: none; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: 210px; gap: 16px; }
