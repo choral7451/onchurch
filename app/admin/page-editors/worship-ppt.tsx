@@ -258,7 +258,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
           <details className="form-hint">
             <summary>교회 악보 · 교독문 · 사도신경을 직접 넣으려면</summary>
             <ul>
-              <li>찬송가: 직접 등록한 악보가 한국찬송가공회 악보보다 우선해요. 예: 21.jpg, 여러 장이면 21-1.jpg, 21-2.jpg</li>
+              <li>찬송가: 직접 등록한 악보가 기본 악보보다 우선해요. 예: 21.jpg, 여러 장이면 21-1.jpg, 21-2.jpg</li>
               <li>교독문: 교독문 23.txt 또는 교독문 23.jpg</li>
               <li>사도신경: 사도신경.txt 또는 사도신경.jpg</li>
             </ul>

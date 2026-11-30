@@ -1889,7 +1889,7 @@ async function postFile<T>(path: string, file: File, fallback: string): Promise<
 
 export const onchurchWorshipPpt = {
   hymnSlide: (number: number, page: number) =>
-    request<{ data: string }>(`/onchurch/worship-ppt/hymns/2026-04-hy/${number}/${page}`, { auth: true, cache: "no-store" }),
+    request<{ data: string }>(`/onchurch/worship-ppt/hymns/getwater-background/${number}/${page}`, { auth: true, cache: "no-store" }),
   extract: (file: File) => postFile<WorshipOrderResult>("/onchurch/worship-ppt/extract", file, "주보를 읽지 못했어요. 잠시 후 다시 시도해 주세요."),
   // 한 번에 10개 범위까지. 등록된 본문이 없으면 version 이 null.
   findVerses: (ranges: { book: number; fromChapter: number; from: number; toChapter: number; to: number | null }[]) =>

@@ -3,7 +3,7 @@ import type { BibleRangeResult } from "@/lib/api-client";
 import { isValidRange, parseReferences, rangeLabel, type BibleRange } from "@/lib/bible-text";
 
 // 예배 PPT 에 넣을 자료. 성경 본문은 서버에서 필요한 구절만 받고,
-// 직접 등록한 자료는 브라우저에 보관하고, 찬송가 악보가 없으면 공회판을 사용한다.
+// 직접 등록한 자료는 브라우저에 보관하고, 찬송가 악보가 없으면 작은자료실의 배경 있는 자료를 사용한다.
 
 type Material = { text: string } | { images: File[] };
 
