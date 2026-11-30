@@ -1075,6 +1075,7 @@ main { flex: 1; }
 .top-banner-carousel .carousel-track { position: relative; display: block; width: 100%; aspect-ratio: 2.25 / 1; overflow: hidden; }
 .top-banner-carousel .carousel-slide { position: absolute; left: 50%; top: 0; width: 78%; height: 100%; min-width: 0; transition: transform 0.5s ease, opacity 0.5s ease; }
 .top-banner-carousel .carousel-slide .top-banner { height: 100%; aspect-ratio: auto; padding: 32px; }
+.top-banner-carousel .top-banner-link { height: 100%; }
 .top-banner-carousel .top-banner-nav { opacity: 1; }
 @media (max-width: 640px) {
   .top-banner-carousel .carousel-track { aspect-ratio: 1.35 / 1; }

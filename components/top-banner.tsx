@@ -37,8 +37,10 @@ export function TopBanner({ banners, layout = "standard" }: { banners: PublicBan
 
   if (!banners || total === 0) return null;
 
-  const repeatSingle = layout === "carousel" && total === 1;
-  const slides = repeatSingle ? [banners[0], banners[0], banners[0]] : banners;
+  const carousel = layout === "carousel";
+  const slides = carousel && total < 3
+    ? Array.from({ length: total === 1 ? 3 : 4 }, (_, i) => banners[i % total])
+    : banners;
 
   function goTo(i: number) {
     setIndex(((i % total) + total) % total);
@@ -97,12 +99,12 @@ export function TopBanner({ banners, layout = "standard" }: { banners: PublicBan
             const visible = layout !== "carousel" || Math.abs(offset) <= 1;
             return <div
               className={`top-banner-slide ${layout === "carousel" ? "carousel-slide" : ""} ${offset === 0 ? "is-active" : ""}`}
-              key={repeatSingle ? `single-${i}` : b.id ?? `default-${i}`}
-              inert={repeatSingle && offset !== 0}
+              key={`${b.id ?? "default"}-${i}`}
+              inert={carousel && offset !== 0}
               aria-hidden={!visible || i !== index}
               style={layout === "carousel" ? {
-                transform: `translateX(calc(-50% + ${offset * 82}%)) scale(${offset === 0 ? 1 : 0.82})`,
-                opacity: visible ? (offset === 0 ? 1 : 0.66) : 0,
+                transform: `translateX(calc(${offset * 100 - 50}% + ${offset * 8}px))`,
+                opacity: visible ? 1 : 0,
                 zIndex: offset === 0 ? 2 : 1,
                 pointerEvents: offset === 0 ? "auto" : "none",
               } : undefined}
