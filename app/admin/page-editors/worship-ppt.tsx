@@ -364,7 +364,11 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
           </p>
           {usage && (
             <p className="form-hint" aria-live="polite">
-              {usage.limit === null ? "주보 분석 무제한" : `이번 달 주보 분석 ${usage.remaining}회 남음 (교회당 월 ${usage.limit}회)`}
+              {usage.limit === null
+                ? usage.used === undefined
+                  ? "테스트 교회 · 주보 분석 한도 없음"
+                  : `이번 달 주보 분석 ${usage.used}회 사용 (테스트 교회 · 한도 없음)`
+                : `이번 달 주보 분석 ${usage.remaining}회 남음 (교회당 월 ${usage.limit}회)`}
             </p>
           )}
         </div>

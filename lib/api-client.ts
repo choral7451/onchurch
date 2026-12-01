@@ -1894,6 +1894,7 @@ export type WorshipMaterialCatalog = {
 };
 
 export type WorshipPptUsage = {
+  used?: number;
   limit: number | null;
   remaining: number | null;
 };
