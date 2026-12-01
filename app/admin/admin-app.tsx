@@ -110,7 +110,6 @@ type AreaKey = "design" | "saints" | "ppt" | "settings";
 const AREA_META: { key: AreaKey; label: string; icon: keyof typeof Icon }[] = [
   { key: "design", label: "홈페이지", icon: "home" },
   { key: "saints", label: "성도관리", icon: "users" },
-  // 시험 기능: 소유자가 테스트 계정인 교회에만 보인다(visibleAreas).
   { key: "ppt", label: "예배 PPT", icon: "video" },
   { key: "settings", label: "결제", icon: "wallet" },
 ];
@@ -385,9 +384,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
   // 새 관리자 화면(디자인·콘텐츠·성도관리·결제)을 모든 교회에 쓴다 (2026-11-23 전체 적용).
   // 원래 테스트 교회(소유자 is_test)에만 열던 분기라, 기존 화면 코드는 isTest 가 false 인 쪽에 남아 있다.
   const isTest = true;
-  // 실제 테스트 교회(소유자가 테스트 계정)인지. 시험 기능(예배 PPT)은 이 값이 true 일 때만 보인다.
-  const [isTestChurch, setIsTestChurch] = useState(false);
-  const visibleAreas = AREA_META.filter((a) => a.key !== "ppt" || isTestChurch);
   const [siteDesign, setSiteDesign] = useState<SiteDesign | null>(null);
   const [designSaving, setDesignSaving] = useState(false);
   // 메뉴 구성(페이지 온오프)이 서버에 저장될 때마다 올려 디자인 미리보기를 새로 불러오게 한다.
@@ -514,7 +510,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
       try {
         const res = await onchurchChurch.getMine();
         if (cancelled) return;
-        setIsTestChurch(!!res?.isTest);
         // 교회를 소유하지 않은 순수 성도(MEMBER)는 관리 콘솔 접근 불가.
         // (교회 소유자는 role과 무관하게 허용 — 기존 데이터 보호)
         if (!res?.church) {
@@ -1514,7 +1509,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
             )}
 
             <div className="admin-sidebar-group admin-sidebar-areas">
-              {visibleAreas.map((a) => {
+              {AREA_META.map((a) => {
                 const AreaIcon = Icon[a.icon];
                 return (
                   <button
@@ -2673,7 +2668,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
                 </section>
               )}
 
-              {activeSection === "worship-ppt" && isTestChurch && slug && (
+              {activeSection === "worship-ppt" && slug && (
                 <WorshipPptEditor key={slug} churchKey={slug} churchName={name} logoUrl={savedLogo} colors={siteDesign?.colors ?? { main: "#1f3a5f", point: "#3b82c4" }} />
               )}
 
@@ -2801,7 +2796,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
       {/* 모바일 전용 바텀 네비게이션. 데스크톱에서는 CSS로 숨김. */}
       {isTest && (
         <nav className="admin-bottom-nav admin-bottom-nav-v2" aria-label="모바일 메뉴">
-          {visibleAreas.map((a) => {
+          {AREA_META.map((a) => {
             const AreaIcon = Icon[a.icon];
             return (
               <button

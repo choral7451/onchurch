@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ApiError, onchurchWorshipPpt, type WorshipMaterialCatalog, type WorshipOrderItem } from "@/lib/api-client";
+import { ApiError, onchurchWorshipPpt, type WorshipMaterialCatalog, type WorshipOrderItem, type WorshipPptUsage } from "@/lib/api-client";
 import { isValidRange, rangeLabel, type BibleRange } from "@/lib/bible-text";
 import { clearMaterialFiles, deletePptHistory, loadMaterialFiles, loadPptHistory, MAX_HISTORY, saveMaterialFiles, savePptHistory, type WorshipPptHistory } from "@/lib/worship-material-store";
 import { addMaterials, bibleRanges, EMPTY_MATERIALS, findContent, isMaterialFile, readingNumber, READING_FOLDER_URL, slideCount, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
@@ -9,7 +9,6 @@ import { createWorshipPptx, downloadFile } from "@/lib/worship-pptx";
 import { DEFAULT_TEMPLATE_ID, SLIDE_H, SLIDE_W, worshipTemplates, type Decor, type WorshipTemplate } from "@/lib/worship-templates";
 
 // 주보(PDF·사진)를 올리면 AI 가 예배 순서를 찾아 주고, 확인·수정한 뒤 PPT 로 내려받는 화면.
-// 시험 기능이라 테스트 교회에만 보인다(서버도 같은 조건으로 막는다).
 
 const BULLETIN_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 const ACCEPT = [...BULLETIN_TYPES, ".txt"].join(",");
@@ -82,7 +81,17 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
   const [busy, setBusy] = useState<"loading" | "reading" | "making" | null>(null);
   const [error, setError] = useState("");
   const [fileName, setFileName] = useState("");
-  const [remaining, setRemaining] = useState<number | null>(null);
+  const [usage, setUsage] = useState<WorshipPptUsage | null>(null);
+  const [usageRevision, setUsageRevision] = useState(0);
+  // 소유자가 테스트 계정인 교회만 성경 본문을 자동으로 조회할 수 있다.
+  const canLoadBible = usage?.limit === null;
+  useEffect(() => {
+    let cancelled = false;
+    onchurchWorshipPpt.usage()
+      .then((result) => { if (!cancelled) setUsage(result); })
+      .catch(() => { if (!cancelled) setUsage(null); });
+    return () => { cancelled = true; };
+  }, [churchKey, usageRevision]);
   const [serviceDate, setServiceDate] = useState("");
   const [services, setServices] = useState<Service[]>([]);
   const [active, setActive] = useState(0);
@@ -122,7 +131,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
   // 주보에서 찾은(또는 고친) 장절의 본문을 서버에서 불러온다. 입력 중에는 잠깐 기다린다.
   const [verses, setVerses] = useState<VerseLookup>(new Map());
   const waiting = new Map<string, BibleRange>();
-  for (const row of service?.rows ?? []) {
+  for (const row of canLoadBible ? service?.rows ?? [] : []) {
     for (const range of bibleRanges(row)) {
       if (isValidRange(range) && !verses.has(rangeLabel(range))) waiting.set(rangeLabel(range), range);
     }
@@ -241,7 +250,6 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     setBusy("reading");
     try {
       const res = await onchurchWorshipPpt.extract(file);
-      setRemaining(res.remaining);
       if (res.services.length === 0) {
         setError("이 파일에서 예배 순서를 찾지 못했어요. 예배 순서가 있는 면을 선명하게 찍어 다시 올려 주세요.");
         return;
@@ -253,6 +261,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "주보를 읽지 못했어요. 잠시 후 다시 시도해 주세요.");
     } finally {
+      setUsageRevision((revision) => revision + 1);
       setBusy(null);
     }
   }
@@ -269,7 +278,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     updateService({ rows });
   }
 
-  const contents = new Map((service?.rows ?? []).map((r) => [r.id, findContent(r, materials, verses, catalog)]));
+  const contents = new Map((service?.rows ?? []).map((r) => [r.id, findContent(r, materials, verses, catalog, canLoadBible)]));
   const needsCatalog = service?.rows.some((row) =>
     row.item.trim() && row.include && contents.get(row.id)?.notes.some((note) => note.needsCatalog),
   );
@@ -351,8 +360,13 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
           <p className="form-hint" aria-live="polite">
             {busy === "reading"
               ? "최대 1분 정도 걸려요."
-              : `PDF · JPG · PNG · WEBP / 최대 20MB${remaining === null ? "" : ` · 오늘 ${remaining}번 남음`}`}
+              : `PDF · JPG · PNG · WEBP / 최대 20MB`}
           </p>
+          {usage && (
+            <p className="form-hint" aria-live="polite">
+              {usage.limit === null ? "주보 분석 무제한" : `이번 달 주보 분석 ${usage.remaining}회 남음 (교회당 월 ${usage.limit}회)`}
+            </p>
+          )}
         </div>
         {(notice || hasMaterials) && (
           <div className="worship-ppt-materials">

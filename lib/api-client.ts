@@ -1858,7 +1858,7 @@ export type WorshipOrderResult = {
   churchName: string | null;
   serviceDate: string | null;
   services: { name: string; items: WorshipOrderItem[] }[];
-  remaining: number;
+  remaining: number | null;
 };
 
 // 성경 본문 장절 범위(예배 PPT). results 는 요청한 ranges 와 같은 순서다.
@@ -1893,7 +1893,13 @@ export type WorshipMaterialCatalog = {
   creed: string[];
 };
 
+export type WorshipPptUsage = {
+  limit: number | null;
+  remaining: number | null;
+};
+
 export const onchurchWorshipPpt = {
+  usage: () => request<WorshipPptUsage>("/onchurch/worship-ppt/usage", { auth: true, cache: "no-store" }),
   materials: () =>
     request<WorshipMaterialCatalog>("/onchurch/worship-ppt/materials", { auth: true, cache: "no-store" }),
   hymnSlide: (number: number, page: number) =>

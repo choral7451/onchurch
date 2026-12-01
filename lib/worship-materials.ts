@@ -131,7 +131,7 @@ export function bibleRanges(row: { item: string; detail: string; text: string })
 }
 
 /** 순서 한 줄에 맞는 내용을 찾는다. 직접 입력한 내용이 있으면 그것만 쓴다. */
-export function findContent(row: { item: string; detail: string; text: string }, materials: Materials, verses: VerseLookup, catalog: WorshipMaterialCatalog | null): { blocks: ContentBlock[]; notes: ContentNote[] } {
+export function findContent(row: { item: string; detail: string; text: string }, materials: Materials, verses: VerseLookup, catalog: WorshipMaterialCatalog | null, canLoadBible = true): { blocks: ContentBlock[]; notes: ContentNote[] } {
   const label = `${row.item} ${row.detail}`.trim();
   if (row.text.trim()) return { blocks: [textBlock(row.detail.trim() || row.item.trim(), row.text)], notes: [{ ok: true, text: "직접 입력한 내용" }] };
 
@@ -185,6 +185,10 @@ export function findContent(row: { item: string; detail: string; text: string },
     const title = rangeLabel(range);
     if (!isValidRange(range)) {
       notes.push({ ok: false, text: `${title} — 장절을 확인해 주세요` });
+      continue;
+    }
+    if (!canLoadBible) {
+      notes.push({ ok: false, text: `${title} — 성경 본문은 직접 입력해 주세요.` });
       continue;
     }
     const entry = verses.get(title);
