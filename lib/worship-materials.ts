@@ -1,4 +1,5 @@
 import hymnSlideCounts from "./hymnal-slide-counts.json";
+import responsiveReadings from "./sinpyeon-responsive-readings.json";
 import type { BibleRangeResult } from "@/lib/api-client";
 import { isValidRange, parseReferences, rangeLabel, type BibleRange } from "@/lib/bible-text";
 
@@ -21,6 +22,28 @@ export type VerseEntry = ({ version: string } & BibleRangeResult) | { error: str
 export type VerseLookup = Map<string, VerseEntry>;
 
 export type ContentNote = { ok: boolean; text: string };
+
+// 조선예수교장로회총회 종교교육부 《신편찬송가》의 위키문헌 전사본.
+export const RESPONSIVE_READING_SOURCE_URL = "https://ko.wikisource.org/wiki/신편찬송가/성경교독";
+export const CREED_SOURCE_URL = "https://ko.wikisource.org/wiki/신편찬송가/사도신경";
+const SINPYEON_SOURCE = "조선예수교장로회총회 종교교육부 · 신편찬송가";
+const builtInReadings = new Map(responsiveReadings.map(({ title, paragraphs }) => [`신편찬송가 · ${title}`, paragraphs]));
+export const BUILT_IN_READING_TITLES = [...builtInReadings.keys()];
+
+// 같은 책의 사도신경을 현대 맞춤법과 띄어쓰기로 표기했다.
+const BUILT_IN_CREED = [
+  "전능하사 천지를 만드신 하느님 아버지를 내가 믿사오며,",
+  "그 외아들 우리 주 예수 그리스도를 믿사오니,",
+  "이는 성신으로 잉태하사 동정녀 마리아에게 나시고,",
+  "본디오 빌라도에게 고난을 받으사,",
+  "십자가에 못 박혀 죽으시고,",
+  "장사한 지 사흘 만에 죽은 자 가운데서 다시 살아나시며,",
+  "하늘에 오르사 전능하신 하느님 우편에 앉아 계시다가,",
+  "저리로서 산 자와 죽은 자를 심판하러 오시리라.",
+  "성신을 믿사오며, 거룩한 공회와 성도가 서로 교통하는 것과,",
+  "죄를 사하여 주시는 것과, 몸이 다시 사는 것과, 영원히 사는 것을 믿삽나이다.",
+  "아멘",
+];
 
 const LAST_HYMN = 645;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -130,11 +153,25 @@ export function findContent(row: { item: string; detail: string; text: string },
   });
 
   if (/교독/.test(label)) {
+    const reading = row.detail.trim();
+    const paragraphs = builtInReadings.get(reading);
+    if (paragraphs) {
+      return collect([{
+        block: { title: reading, paragraphs, source: SINPYEON_SOURCE },
+        note: { ok: true, text: reading },
+      }]);
+    }
     const n = Number(label.match(/(\d{1,3})\s*번/)?.[1] ?? label.match(/\d{1,3}/)?.[0] ?? 0);
-    if (!n) return { blocks: [], notes: [{ ok: false, text: "교독문 번호를 적어 주세요" }] };
+    if (!n) return { blocks: [], notes: [{ ok: false, text: "기본 교독문을 선택하거나 등록한 교독문 번호를 적어 주세요" }] };
     return collect([fromMaterial(`교독문 ${n}번`, materials.readings.get(n), `파일 이름 예: 교독문 ${n}.txt`)]);
   }
-  if (/사도신경|신앙\s*고백/.test(label)) return collect([fromMaterial("사도신경", materials.creed, "파일 이름 예: 사도신경.txt")]);
+  if (/사도신경|신앙\s*고백/.test(label)) {
+    if (materials.creed) return collect([fromMaterial("사도신경", materials.creed, "")]);
+    return collect([{
+      block: { title: "사도신경", paragraphs: BUILT_IN_CREED, source: SINPYEON_SOURCE },
+      note: { ok: true, text: "신편찬송가 · 사도신경" },
+    }]);
+  }
   if (/찬송|송영/.test(label) || (/찬양/.test(row.item) && /^\s*\d+\s*장/.test(row.detail))) {
     const marked = [...label.matchAll(/(?:^|[^\d])(\d{1,3})\s*장/g)].map((m) => Number(m[1]));
     const numbers = marked.length > 0 ? marked : [Number(row.detail.match(/^\D{0,6}(\d{1,3})(?!\d)/)?.[1] ?? 0)];

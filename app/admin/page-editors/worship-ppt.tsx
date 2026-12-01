@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, onchurchWorshipPpt, type WorshipOrderItem } from "@/lib/api-client";
 import { isValidRange, rangeLabel, type BibleRange } from "@/lib/bible-text";
 import { clearMaterialFiles, loadMaterialFiles, saveMaterialFiles } from "@/lib/worship-material-store";
-import { addMaterials, bibleRanges, EMPTY_MATERIALS, findContent, isMaterialFile, slideCount, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
+import { addMaterials, bibleRanges, BUILT_IN_READING_TITLES, CREED_SOURCE_URL, EMPTY_MATERIALS, findContent, isMaterialFile, RESPONSIVE_READING_SOURCE_URL, slideCount, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
 import { downloadWorshipPptx } from "@/lib/worship-pptx";
 
 // 주보(PDF·사진)를 올리면 AI 가 예배 순서를 찾아 주고, 확인·수정한 뒤 PPT 로 내려받는 화면.
@@ -245,6 +245,11 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
             {hasMaterials && <button type="button" className="worship-ppt-clear" disabled={busy !== null} onClick={() => void onClear()}>저장한 자료 지우기</button>}
           </div>
         )}
+        <p className="form-hint">
+          기본 자료는 신편찬송가에서 가져옵니다.{" "}
+          <a href={RESPONSIVE_READING_SOURCE_URL} target="_blank" rel="noreferrer">교독문 25편 원문</a>{" · "}
+          <a href={CREED_SOURCE_URL} target="_blank" rel="noreferrer">사도신경 원문</a>
+        </p>
         {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
 
         {service && (
@@ -274,6 +279,16 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
                     <input aria-label={`${i + 1}번 내용`} placeholder="내용 (예: 21장, 시편 23:1-6)" maxLength={120} value={r.detail} onChange={(e) => updateRow(r.id, { detail: e.target.value })} />
                     <input aria-label={`${i + 1}번 맡은 사람`} placeholder="맡은 사람" maxLength={40} value={r.leader} onChange={(e) => updateRow(r.id, { leader: e.target.value })} />
                     <div className="worship-ppt-content">
+                      {/교독/.test(`${r.item} ${r.detail}`) && (
+                        <select
+                          aria-label={`${i + 1}번 순서 기본 교독문`}
+                          value={BUILT_IN_READING_TITLES.includes(r.detail) ? r.detail : ""}
+                          onChange={(e) => updateRow(r.id, { detail: e.target.value })}
+                        >
+                          <option value="">기본 교독문 선택</option>
+                          {BUILT_IN_READING_TITLES.map((title) => <option key={title}>{title}</option>)}
+                        </select>
+                      )}
                       {contents.get(r.id)?.notes.filter((n) => !n.ok).map((n, k) => <span key={k} className="missing">{n.text}</span>)}
                       {(contents.get(r.id)?.blocks.length ?? 0) > 0 && (
                         <label><input type="checkbox" checked={r.include} onChange={(e) => updateRow(r.id, { include: e.target.checked })} /> 자료 포함</label>
