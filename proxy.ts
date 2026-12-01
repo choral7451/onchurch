@@ -1,6 +1,7 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { KNOWN_TENANT_SLUGS } from "@/lib/tenants";
 import { matchCustomDomain } from "@/lib/custom-domains";
+import { HANDOFF_PATH } from "@/lib/auth-handoff-hosts";
 import { ORIGINAL_PATH_HEADER, normalizeHostname } from "@/lib/host";
 
 const RESERVED = new Set(["www", "app"]);
@@ -62,6 +63,8 @@ export async function proxy(req: NextRequest, event: NextFetchEvent) {
         308,
       );
     }
+    // 로그인 연결 페이지는 교회 화면이 아니라 관리자 페이지와 함께 쓰는 공용 페이지다.
+    if (req.nextUrl.pathname === HANDOFF_PATH) return NextResponse.next();
     return rewriteToTenant(req, custom.slug);
   }
 

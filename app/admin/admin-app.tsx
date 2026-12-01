@@ -50,6 +50,7 @@ import { HomeDesignEditor } from "./page-editors/home-design";
 import { CustomPageEditor } from "./page-editors/custom-page";
 import { WorshipPptEditor } from "./page-editors/worship-ppt";
 import { QrCodesBlock } from "./page-editors/qr-codes";
+import { handoffToChurchUrl, markHandoff } from "@/lib/auth-handoff";
 import { QUICK_LINK_DEFS, DEFAULT_QUICK_LINK_KEYS, isCustomLinkReady, type HomeCustomLink } from "@/lib/quick-links";
 // import { BulletinEditor } from "./page-editors/bulletin"; // 주보 만들기 - 임시 숨김
 import { MODERN_HOME_SECTION_KEYS, normalizeHomeSectionOrder, type HomeSectionKey } from "@/lib/home-sections";
@@ -599,8 +600,9 @@ export function AdminApp({ initial }: { initial: Initial }) {
   const previewSlug = slug || initial.slug;
   const [previewHref, setPreviewHref] = useState(`/${previewSlug}`);
   useEffect(() => {
-    setPreviewHref(buildPreviewUrl(previewSlug));
-  }, [previewSlug]);
+    // 자체 도메인은 로그인 쿠키를 함께 쓸 수 없어 로그인을 이어 주는 주소로 연다.
+    setPreviewHref(handoffToChurchUrl(customDomain) ?? buildPreviewUrl(previewSlug));
+  }, [previewSlug, customDomain]);
 
   const [slugCheck, setSlugCheck] = useState<"idle" | "checking" | "available" | "taken">("idle");
   const trimmedSlug = slug.trim();
@@ -1166,7 +1168,10 @@ export function AdminApp({ initial }: { initial: Initial }) {
       if (mobile) { setActiveSection("settings"); setMobileDetail(false); }
       return;
     }
-    if (slug.trim()) saveSessionChurch(slug.trim());
+    if (slug.trim()) {
+      saveSessionChurch(slug.trim());
+      markHandoff(slug.trim());
+    }
   }
 
   // 공개/비공개 토글. 처리 후 최종 공개 여부를 반환한다.

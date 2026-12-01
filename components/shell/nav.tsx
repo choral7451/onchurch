@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 import { type Brand, type NavItem, isCustomNavId } from "@/lib/types";
 import { type Lang, pick, SHELL } from "@/lib/i18n";
 import { AUTH_CHANGE_EVENT, clearTokens, isLoggedInForChurch, onchurchChurch } from "@/lib/api-client";
+import { handoffToAdminUrl, markHandoff } from "@/lib/auth-handoff";
 import { buildAdminUrl } from "@/lib/site-host";
 import { decodeDesignPreview, type DesignPreviewSite } from "@/lib/site-design";
 
@@ -191,7 +192,7 @@ export function Nav({ tenant, brand, nav, pathPrefix, enabledPages, lang = "ko" 
         </div>
         {isManager && (
           <div className="nav-cta">
-            <a href={buildAdminUrl()} className="btn btn-primary" data-preview-block>
+            <a href={handoffToAdminUrl(tenant) ?? buildAdminUrl()} onClick={() => markHandoff(tenant)} className="btn btn-primary" data-preview-block>
               <Icon.gear style={{ width: 16, height: 16 }} />
               {pick(lang, SHELL.adminPage)}
             </a>
@@ -256,7 +257,7 @@ export function Nav({ tenant, brand, nav, pathPrefix, enabledPages, lang = "ko" 
           )}
           {isManager && (
             <div className="nav-drawer-cta">
-              <a href={buildAdminUrl()} className="btn btn-primary" data-preview-block>
+              <a href={handoffToAdminUrl(tenant) ?? buildAdminUrl()} onClick={() => markHandoff(tenant)} className="btn btn-primary" data-preview-block>
                 <Icon.gear style={{ width: 16, height: 16 }} />
                 {pick(lang, SHELL.adminPage)}
               </a>

@@ -132,3 +132,12 @@ export async function matchCustomDomain(
   const index = await refresh();
   return index.get(hostname) ?? null;
 }
+
+/** 교회에 연결된 자체 도메인의 대표 호스트. 없으면 null. 도메인이 막 바뀌었을 수 있어 오래된 값이면 조회를 기다린다. */
+export async function findCustomHost(slug: string): Promise<string | null> {
+  const index = isStale() ? await refresh() : cachedIndex;
+  for (const entry of index.values()) {
+    if (entry.slug === slug && !entry.isAlias) return entry.primaryHost;
+  }
+  return null;
+}

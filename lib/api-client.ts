@@ -523,6 +523,11 @@ export const onchurchAuth = {
       method: "PUT",
       body: JSON.stringify({ loginId, phone, newPassword, churchSlug: churchSlug ?? null }),
     }),
+  // 관리자 페이지 ↔ 교회 자체 도메인 로그인 연결(lib/auth-handoff.ts). 코드는 60초 동안 한 번만 쓸 수 있다.
+  issueHandoff: (input: { churchSlug: string; target: "church" | "admin"; challenge: string; refreshToken: string }) =>
+    request<{ code: string }>("/onchurch/auths/handoffs", { method: "POST", auth: true, body: JSON.stringify(input) }),
+  redeemHandoff: (input: { code: string; verifier: string }) =>
+    request<AuthTokens>("/onchurch/auths/handoffs/redeem", { method: "POST", body: JSON.stringify(input) }),
   refresh: (accessToken: string, refreshToken: string) =>
     request<AuthTokens>("/onchurch/auths/refresh", {
       method: "POST",

@@ -562,7 +562,7 @@ export function CommunityBoard({ slug, initialPosts, totalCount, pageSize, categ
             {t.write}
           </button>
         ) : (
-          <Link href={loginHref} className="btn btn-primary">
+          <Link href={`${loginHref}?next=${encodeURIComponent("/community")}`} className="btn btn-primary">
             {t.loginWrite}
           </Link>
         )}
@@ -905,7 +905,7 @@ export function CommunityBoard({ slug, initialPosts, totalCount, pageSize, categ
                 postId={active.id}
                 loggedIn={loggedIn}
                 myId={myId}
-                loginHref={loginHref}
+                loginHref={`${loginHref}?next=${encodeURIComponent(`/community?post=${active.id}`)}`}
                 lang={lang}
                 onCountChange={(count) => updateCommentCount(active.id, count)}
                 blockedIds={blockedIds}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AUTH_CHANGE_EVENT, clearTokens, isLoggedInForChurch, onchurchChurch } from "@/lib/api-client";
+import { handoffToAdminUrl, markHandoff } from "@/lib/auth-handoff";
 import { buildAdminUrl } from "@/lib/site-host";
 import { type Lang, pick, SHELL } from "@/lib/i18n";
 
@@ -111,7 +112,7 @@ export function UtilBar({ tagline, pathPrefix, slug, lang = "ko" }: Props) {
                   }}
                 >
                   {isAdmin && (
-                    <a href={buildAdminUrl()} className="utilbar-menu-item" role="menuitem" data-preview-block style={menuItemStyle}>{pick(lang, SHELL.adminPage)}</a>
+                    <a href={handoffToAdminUrl(slug) ?? buildAdminUrl()} onClick={() => markHandoff(slug)} className="utilbar-menu-item" role="menuitem" data-preview-block style={menuItemStyle}>{pick(lang, SHELL.adminPage)}</a>
                   )}
                   <Link href={mypageHref} className="utilbar-menu-item" role="menuitem" style={menuItemStyle} onClick={() => setMenuOpen(false)}>{pick(lang, SHELL.myPage)}</Link>
                   <button type="button" className="utilbar-menu-item" role="menuitem" data-preview-block style={{ ...menuItemStyle, textAlign: "left", width: "100%" }} onClick={logout}>{pick(lang, SHELL.logout)}</button>
