@@ -1,8 +1,8 @@
 import { onchurchWorshipPpt, type WorshipOrderItem } from "@/lib/api-client";
-import { paginate, type ContentBlock } from "@/lib/worship-materials";
+import { BODY_TEXT, isCongregation, layoutText, type ContentBlock } from "@/lib/worship-materials";
+import { BODY_FONT, SLIDE_H as H, SLIDE_W as W, type Decor, type WorshipTemplate } from "@/lib/worship-templates";
 
 // 예배 순서 → PPT(.pptx). 브라우저에서 만들어 바로 내려받는다.
-
 
 export type WorshipPptInput = {
   churchName: string;
@@ -10,15 +10,14 @@ export type WorshipPptInput = {
   // YYYY-MM-DD. 비어 있으면 표지에 날짜를 넣지 않는다.
   serviceDate: string;
   items: (WorshipOrderItem & { blocks: ContentBlock[] })[];
-  // "#rrggbb"
-  colors: { main: string; point: string };
+  template: WorshipTemplate;
   logoUrl: string | null;
 };
 
-const FONT = "맑은 고딕";
-// 16:9 와이드(13.33 x 7.5 인치)
-const W = 13.33;
-const H = 7.5;
+const PT = 72; // 1인치 = 72pt
+// 본문 영역(인치)
+const BODY_Y = 1.4;
+const BODY_H = BODY_TEXT.height / PT;
 
 // 긴 글이 슬라이드 밖으로 나가지 않도록 글자 수에 맞춰 크기를 줄인다.
 function fitSize(text: string, steps: [number, number][], min: number): number {
@@ -77,37 +76,47 @@ export async function downloadWorshipPptx(input: WorshipPptInput): Promise<void>
     import("pptxgenjs"),
     input.logoUrl ? loadLogo(input.logoUrl) : Promise.resolve(null),
   ]);
-  const main = input.colors.main.replace("#", "");
-  const point = input.colors.point.replace("#", "");
+  const { cover: coverStyle, page: pageStyle, titleFont, align, left } = input.template;
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE";
   pptx.title = `${input.churchName} ${input.serviceName}`.trim();
 
-  const cover = pptx.addSlide();
-  cover.background = { color: main };
+  const addSlide = (style: { bg: string; decor: Decor[] }) => {
+    const slide = pptx.addSlide();
+    slide.background = { color: style.bg };
+    for (const d of style.decor) {
+      const box = { x: d.x, y: d.y, w: d.w, h: d.h };
+      if ("fill" in d) slide.addShape("rect", { ...box, fill: { color: d.fill } });
+      else slide.addShape("rect", { ...box, line: { color: d.line, width: d.width } });
+    }
+    return slide;
+  };
+  // 표지와 순서 제목에 공통으로 쓰는 글 상자
+  const heading = { x: left, w: W - left - 0.8, margin: 0, align, valign: "middle", fontFace: titleFont } as const;
+
+  const cover = addSlide(coverStyle);
   if (logo) {
     // 어두운 배경에서도 로고가 보이도록 흰 판 위에 올린다.
     const h = logo.ratio > 3 ? 3 / logo.ratio : 1;
     const w = h * logo.ratio;
-    cover.addShape("roundRect", { x: (W - w) / 2 - 0.2, y: 0.8, w: w + 0.4, h: h + 0.4, fill: { color: "FFFFFF" }, rectRadius: 0.12 });
-    cover.addImage({ data: logo.data, x: (W - w) / 2, y: 1, w, h });
+    const x = align === "left" ? left + 0.2 : (W - w) / 2;
+    cover.addShape("roundRect", { x: x - 0.2, y: 0.8, w: w + 0.4, h: h + 0.4, fill: { color: "FFFFFF" }, rectRadius: 0.12 });
+    cover.addImage({ data: logo.data, x, y: 1, w, h });
   }
-  cover.addText(input.serviceName, { x: 0.7, y: 2.7, w: W - 1.4, h: 1.5, align: "center", valign: "middle", fontFace: FONT, fontSize: fitSize(input.serviceName, [[14, 60], [24, 48]], 36), bold: true, color: "FFFFFF" });
+  cover.addText(input.serviceName, { ...heading, y: 2.7, h: 1.5, fontSize: fitSize(input.serviceName, [[14, 60], [24, 48]], 36), bold: true, color: coverStyle.title });
   const date = dateLabel(input.serviceDate);
-  if (date) cover.addText(date, { x: 0.7, y: 4.3, w: W - 1.4, h: 0.7, align: "center", valign: "middle", fontFace: FONT, fontSize: 26, color: "FFFFFF" });
-  if (input.churchName) cover.addText(input.churchName, { x: 0.7, y: 6.3, w: W - 1.4, h: 0.6, align: "center", valign: "middle", fontFace: FONT, fontSize: 22, color: "FFFFFF" });
+  if (date) cover.addText(date, { ...heading, y: 4.3, h: 0.7, fontSize: 26, color: coverStyle.sub });
+  if (input.churchName) cover.addText(input.churchName, { ...heading, y: 6.1, h: 0.6, fontSize: 22, color: coverStyle.sub });
 
   for (const { item, detail, leader, blocks } of input.items) {
-    const slide = pptx.addSlide();
-    slide.background = { color: "FFFFFF" };
-    slide.addShape("rect", { x: 0, y: 0, w: W, h: 0.22, fill: { color: main } });
+    const slide = addSlide(pageStyle);
     if (detail) {
-      slide.addText(item, { x: 0.7, y: 1.2, w: W - 1.4, h: 0.9, align: "center", valign: "middle", fontFace: FONT, fontSize: fitSize(item, [[20, 34]], 26), bold: true, color: point });
-      slide.addText(detail, { x: 0.7, y: 2.2, w: W - 1.4, h: 3, align: "center", valign: "middle", fontFace: FONT, fontSize: fitSize(detail, [[14, 60], [28, 48], [60, 36]], 28), bold: true, color: main });
+      slide.addText(item, { ...heading, y: 1.2, h: 0.9, fontSize: fitSize(item, [[20, 34]], 26), bold: true, color: pageStyle.label });
+      slide.addText(detail, { ...heading, y: 2.2, h: 3, fontSize: fitSize(detail, [[14, 60], [28, 48], [60, 36]], 28), bold: true, color: pageStyle.title });
     } else {
-      slide.addText(item, { x: 0.7, y: 2, w: W - 1.4, h: 3, align: "center", valign: "middle", fontFace: FONT, fontSize: fitSize(item, [[12, 66], [24, 50]], 36), bold: true, color: main });
+      slide.addText(item, { ...heading, y: 2, h: 3, fontSize: fitSize(item, [[12, 66], [24, 50]], 36), bold: true, color: pageStyle.title });
     }
-    if (leader) slide.addText(leader, { x: 0.7, y: 5.5, w: W - 1.4, h: 0.8, align: "center", valign: "middle", fontFace: FONT, fontSize: 28, color: "4A5568" });
+    if (leader) slide.addText(leader, { ...heading, y: 5.5, h: 0.8, fontSize: 28, color: pageStyle.muted });
 
     for (const block of blocks) {
       if ("hymn" in block) {
@@ -132,13 +141,42 @@ export async function downloadWorshipPptx(input: WorshipPptInput): Promise<void>
         }
         continue;
       }
-      for (const page of paginate(block.paragraphs)) {
-        const body = pptx.addSlide();
-        body.background = { color: "FFFFFF" };
-        body.addShape("rect", { x: 0, y: 0, w: W, h: 0.22, fill: { color: main } });
-        body.addText(block.title, { x: 0.7, y: 0.4, w: W - 1.4, h: 0.7, valign: "middle", fontFace: FONT, fontSize: fitSize(block.title, [[30, 24]], 18), bold: true, color: point });
-        body.addText(page.join("\n"), { x: 0.7, y: 1.2, w: W - 1.4, h: 5.5, margin: 0, valign: "middle", fontFace: FONT, fontSize: 34, color: "1A202C" });
-        if (block.source) body.addText(block.source, { x: 0.7, y: 6.9, w: W - 1.4, h: 0.4, align: "right", valign: "middle", fontFace: FONT, fontSize: 12, color: "718096" });
+      const { labeled, centered, pages } = layoutText(block);
+      // 줄마다 문단을 나눈다. pptxgenjs 의 softBreakBefore 는 잘못된 XML 을 만들어 PowerPoint 가 파일을 복구하려 하므로 쓰지 않는다.
+      const textStyle = { fontFace: BODY_FONT, fontSize: BODY_TEXT.size, lineSpacing: BODY_TEXT.line, color: pageStyle.text };
+      const longestLabel = Math.max(0, ...pages.flat().map((r) => r.label.length));
+      const labelW = !block.verses || longestLabel > 3 ? 1.4 : 0.9;
+      for (const page of pages) {
+        const body = addSlide(pageStyle);
+        body.addText(block.title, { x: 0.8, y: 0.5, w: W - 1.6, h: 0.65, margin: 0, align: centered ? "center" : "left", valign: "middle", fontFace: titleFont, fontSize: fitSize(block.title, [[30, 24]], 18), bold: true, color: pageStyle.label });
+        if (labeled) {
+          // 둘째 줄부터도 글 시작 위치가 맞도록 번호·역할과 본문을 표의 두 칸에 나눠 넣는다.
+          body.addTable(
+            page.map((row) => {
+              const bold = isCongregation(row.label);
+              return [
+                { text: row.label, options: { fontFace: BODY_FONT, fontSize: 22, lineSpacing: BODY_TEXT.line, bold: true, color: pageStyle.label } },
+                { text: row.lines.join("\n"), options: { ...textStyle, bold } },
+              ];
+            }),
+            {
+              x: 0.8, y: BODY_Y, w: W - 1.6, colW: [labelW, W - 1.6 - labelW],
+              rowH: page.map((row, i) => (row.lines.length * BODY_TEXT.line + (i < page.length - 1 ? BODY_TEXT.gap : 0)) / PT),
+              margin: 0, valign: "top", border: { type: "none" },
+            },
+          );
+        } else {
+          body.addText(
+            page.flatMap((row, i) =>
+              row.lines.map((text, k) => {
+                const rowEnd = k === row.lines.length - 1 && i < page.length - 1;
+                return { text, options: { breakLine: true, paraSpaceAfter: rowEnd ? BODY_TEXT.gap : 0 } };
+              }),
+            ),
+            { ...textStyle, x: 0.8, y: BODY_Y, w: W - 1.6, h: BODY_H, margin: 0, align: centered ? "center" : "left", valign: centered ? "middle" : "top" },
+          );
+        }
+        if (block.source) body.addText(block.source, { x: 0.8, y: 6.82, w: W - 1.6, h: 0.35, margin: 0, align: centered ? "center" : "right", valign: "middle", fontFace: BODY_FONT, fontSize: 12, color: pageStyle.muted });
       }
     }
   }

@@ -2684,6 +2684,18 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 .worship-ppt-meta { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 16px; }
 .worship-ppt-meta label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
 .worship-ppt-meta input { min-width: 0; font-weight: 400; }
+.worship-ppt-templates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
+.worship-ppt-templates legend { margin-bottom: 8px; padding: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.worship-ppt-template { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.worship-ppt-template input { position: absolute; opacity: 0; pointer-events: none; }
+.worship-ppt-template:hover { border-color: var(--muted); }
+.worship-ppt-template:has(input:checked) { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.worship-ppt-template:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 3px; }
+.worship-ppt-template-slides { flex: 0 0 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.worship-ppt-template-slides svg { display: block; width: 100%; border-radius: 3px; outline: 1px solid var(--line); }
+.worship-ppt-template-name { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.worship-ppt-template:has(input:checked) .worship-ppt-template-name { color: var(--primary); }
+.worship-ppt-template-hint { font-size: 12.5px; color: var(--muted); }
 .worship-ppt-rows { list-style: none; margin: 0; padding: 0; }
 .worship-ppt-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
 .worship-ppt-num { width: 22px; flex-shrink: 0; text-align: center; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -2696,6 +2708,7 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 .worship-ppt-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 @media (max-width: 768px) {
   .worship-ppt-meta { grid-template-columns: 1fr; }
+  .worship-ppt-templates { grid-template-columns: 1fr; }
   .worship-ppt-row { align-items: flex-start; gap: 6px; }
   .worship-ppt-num { padding-top: 10px; }
   .worship-ppt-fields.form-row { grid-template-columns: 1fr; }

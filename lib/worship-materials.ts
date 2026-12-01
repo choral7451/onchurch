@@ -16,7 +16,7 @@ export type Materials = {
 
 export const EMPTY_MATERIALS: Materials = { hymns: new Map(), readings: new Map(), creed: null };
 
-export type ContentBlock = { title: string } & ({ paragraphs: string[]; source: string | null } | { images: File[] } | { hymn: number; pages: number });
+export type ContentBlock = { title: string } & ({ paragraphs: string[]; source: string | null; verses?: boolean } | { images: File[] } | { hymn: number; pages: number });
 /** 서버에서 받은 구절(키는 rangeLabel). 아직 없으면 불러오는 중이다. */
 export type VerseEntry = ({ version: string } & BibleRangeResult) | { error: string };
 export type VerseLookup = Map<string, VerseEntry>;
@@ -24,24 +24,23 @@ export type VerseLookup = Map<string, VerseEntry>;
 export type ContentNote = { ok: boolean; text: string };
 
 // 조선예수교장로회총회 종교교육부 《신편찬송가》의 위키문헌 전사본.
-export const RESPONSIVE_READING_SOURCE_URL = "https://ko.wikisource.org/wiki/신편찬송가/성경교독";
-export const CREED_SOURCE_URL = "https://ko.wikisource.org/wiki/신편찬송가/사도신경";
+// https://ko.wikisource.org/wiki/신편찬송가/성경교독 · https://ko.wikisource.org/wiki/신편찬송가/사도신경
 const SINPYEON_SOURCE = "조선예수교장로회총회 종교교육부 · 신편찬송가";
 const builtInReadings = new Map(responsiveReadings.map(({ title, paragraphs }) => [`신편찬송가 · ${title}`, paragraphs]));
 export const BUILT_IN_READING_TITLES = [...builtInReadings.keys()];
 
-// 같은 책의 사도신경을 현대 맞춤법과 띄어쓰기로 표기했다.
+// 같은 책의 사도신경을 현대 맞춤법과 띄어쓰기로 표기했다. \n 은 읽기 좋은 곳에서 줄을 바꾸는 자리다.
 const BUILT_IN_CREED = [
-  "전능하사 천지를 만드신 하느님 아버지를 내가 믿사오며,",
-  "그 외아들 우리 주 예수 그리스도를 믿사오니,",
-  "이는 성신으로 잉태하사 동정녀 마리아에게 나시고,",
+  "전능하사 천지를 만드신\n하느님 아버지를 내가 믿사오며,",
+  "그 외아들 우리 주\n예수 그리스도를 믿사오니,",
+  "이는 성신으로 잉태하사\n동정녀 마리아에게 나시고,",
   "본디오 빌라도에게 고난을 받으사,",
   "십자가에 못 박혀 죽으시고,",
-  "장사한 지 사흘 만에 죽은 자 가운데서 다시 살아나시며,",
-  "하늘에 오르사 전능하신 하느님 우편에 앉아 계시다가,",
-  "저리로서 산 자와 죽은 자를 심판하러 오시리라.",
-  "성신을 믿사오며, 거룩한 공회와 성도가 서로 교통하는 것과,",
-  "죄를 사하여 주시는 것과, 몸이 다시 사는 것과, 영원히 사는 것을 믿삽나이다.",
+  "장사한 지 사흘 만에\n죽은 자 가운데서 다시 살아나시며,",
+  "하늘에 오르사 전능하신\n하느님 우편에 앉아 계시다가,",
+  "저리로서 산 자와\n죽은 자를 심판하러 오시리라.",
+  "성신을 믿사오며, 거룩한 공회와\n성도가 서로 교통하는 것과,",
+  "죄를 사하여 주시는 것과,\n몸이 다시 사는 것과,\n영원히 사는 것을 믿삽나이다.",
   "아멘",
 ];
 
@@ -205,7 +204,7 @@ export function findContent(row: { item: string; detail: string; text: string },
     const { version, paragraphs, missing, truncated } = entry;
     if (paragraphs.length > 0) {
       // 사용 허락 전 기관 검토용이라는 점을 슬라이드에 남긴다.
-      blocks.push({ title, paragraphs, source: `성경전서 ${version}판 · 대한성서공회 · 기능 검토용` });
+      blocks.push({ title, paragraphs, verses: true, source: `성경전서 ${version}판 · 대한성서공회 · 기능 검토용` });
       notes.push({ ok: true, text: `${title} 본문 (${version})` });
     }
     if (truncated) notes.push({ ok: false, text: `${title} — 앞부분 ${paragraphs.length}절까지만 들어가요` });
@@ -214,50 +213,99 @@ export function findContent(row: { item: string; detail: string; text: string },
   return { blocks, notes };
 }
 
-// 본문 슬라이드 한 장에 들어가는 분량(34pt 기준). 한글 1칸, 공백·숫자·기호는 약 반 칸으로 센다.
-const LINE_WIDTH = 23;
-const MAX_LINES = 7;
+// 본문 글자 배치(pt). 줄 간격을 고정값으로 넣어 글꼴이 바뀌어도 한 장에 들어가는 분량이 같다.
+export const BODY_TEXT = { size: 34, line: 48, gap: 18, height: 384 };
+// 한 줄 너비. 한글 1칸, 공백·숫자·기호는 약 반 칸으로 센다.
+const LINE_WIDTH = 22;
+const MAX_LINES = Math.floor(BODY_TEXT.height / BODY_TEXT.line);
 
-function lineCount(text: string): number {
-  let width = 0;
-  for (const ch of text) width += /[ᄀ-￿]/.test(ch) ? 1 : 0.55;
-  return Math.max(1, Math.ceil(width / LINE_WIDTH));
+/** 본문 한 문단. label 은 왼쪽 칸에 따로 넣는 절 번호나 교독 역할(없으면 빈 문자열). */
+export type TextRow = { label: string; lines: string[] };
+export type TextLayout = {
+  // 왼쪽 칸(절 번호·교독 역할)이 있는지
+  labeled: boolean;
+  // 모든 줄이 짧아 가운데 정렬이 어울리는지(사도신경 등)
+  centered: boolean;
+  pages: TextRow[][];
+};
+
+const VERSE_LABEL = /^((?:\d+:)?\d+(?:-\d+)?)\s+(?=\S)/;
+const SPEAKER_LABEL = /^(인도자|사회자|회중|성도|다\s?같이|다\s?함께)\s*[·:：]\s*(?=\S)/;
+
+/** 함께 읽는 줄(굵게 표시) */
+export function isCongregation(label: string): boolean {
+  return /^(회중|성도|다)/.test(label);
 }
 
-/** 문단을 슬라이드별로 나눈다. 한 장에 안 들어가는 긴 문단은 띄어쓰기에서 자른다. */
-export function paginate(paragraphs: string[]): string[][] {
-  const pieces = paragraphs.flatMap((p) => {
-    if (lineCount(p) <= MAX_LINES) return [p];
-    const parts: string[] = [];
-    let current = "";
-    // 띄어쓰기 없이 아주 긴 글도 넘치지 않게 글자 수로 한 번 더 자른다.
-    for (const word of p.split(" ").flatMap((w) => w.match(/.{1,100}/gu) ?? [])) {
-      const joined = current ? `${current} ${word}` : word;
-      if (current && lineCount(joined) > MAX_LINES) {
-        parts.push(current);
-        current = word;
-      } else current = joined;
-    }
-    return current ? [...parts, current] : parts;
-  });
-  const pages: string[][] = [];
-  let used = 0;
-  for (const piece of pieces) {
-    const lines = lineCount(piece);
-    if (pages.length === 0 || used + lines > MAX_LINES) {
-      pages.push([piece]);
-      used = lines;
-    } else {
-      pages[pages.length - 1].push(piece);
-      used += lines;
-    }
+function textWidth(text: string): number {
+  let width = 0;
+  for (const ch of text) width += /[ᄀ-￿]/.test(ch) ? 1 : 0.55;
+  return width;
+}
+
+// 낱말 중간에서 끊기지 않게 띄어쓰기에서 줄을 바꾼다. 한 줄보다 긴 낱말만 글자 수로 자른다.
+function wrap(text: string): string[] {
+  const lines: string[] = [];
+  let current = "";
+  for (const word of text.split(/\s+/).flatMap((w) => (textWidth(w) > LINE_WIDTH ? w.match(new RegExp(`.{1,${LINE_WIDTH}}`, "gu")) ?? [] : [w]))) {
+    const joined = current ? `${current} ${word}` : word;
+    if (current && textWidth(joined) > LINE_WIDTH) {
+      lines.push(current);
+      current = word;
+    } else current = joined;
+  }
+  return current ? [...lines, current] : lines;
+}
+
+function rowsHeight(rows: TextRow[]): number {
+  return rows.reduce((sum, r) => sum + r.lines.length * BODY_TEXT.line, 0) + Math.max(0, rows.length - 1) * BODY_TEXT.gap;
+}
+
+function fillPages(groups: TextRow[][], height: number): TextRow[][] {
+  const pages: TextRow[][] = [];
+  for (const group of groups) {
+    const last = pages[pages.length - 1];
+    if (last && rowsHeight([...last, ...group]) <= height) last.push(...group);
+    else pages.push([...group]);
   }
   return pages;
+}
+
+/** 본문을 줄과 슬라이드로 나눈다. 교독의 인도자·회중은 되도록 같은 장에 둔다. */
+export function layoutText(block: { paragraphs: string[]; verses?: boolean }): TextLayout {
+  const parsed = block.paragraphs.map((paragraph) => {
+    const match = paragraph.match(block.verses ? VERSE_LABEL : SPEAKER_LABEL);
+    const text = match ? paragraph.slice(match[0].length) : paragraph;
+    const phrases = text.split("\n");
+    return { label: match?.[1] ?? "", lines: phrases.flatMap(wrap), short: phrases.every((p) => textWidth(p) <= LINE_WIDTH) };
+  });
+  const labeled = parsed.some((r) => r.label);
+
+  const groups: TextRow[][] = [];
+  for (const { label, lines } of parsed) {
+    // 한 장보다 긴 문단은 나눠 담고, 이어지는 장에는 번호를 다시 쓰지 않는다.
+    for (let i = 0; i < lines.length; i += MAX_LINES) {
+      const row = { label: i === 0 ? label : "", lines: lines.slice(i, i + MAX_LINES) };
+      const last = groups[groups.length - 1];
+      const answers = i === 0 && isCongregation(label) && last?.length === 1 && /^(인도자|사회자)$/.test(last[0].label);
+      if (answers && rowsHeight([...last, row]) <= BODY_TEXT.height) last.push(row);
+      else groups.push([row]);
+    }
+  }
+  // 장수를 늘리지 않으면서 분량을 고르게 나눠, 마지막 장에 한 줄만 남는 일을 줄인다.
+  let pages = fillPages(groups, BODY_TEXT.height);
+  const count = pages.length;
+  for (let height = BODY_TEXT.height - 6; height > 0; height -= 6) {
+    const next = fillPages(groups, height);
+    if (next.length > count) break;
+    pages = next;
+  }
+  return { labeled, centered: !labeled && parsed.every((r) => r.short), pages };
 }
 
 export function slideCount(blocks: ContentBlock[]): number {
   return blocks.reduce((n, b) => {
     if ("hymn" in b) return n + b.pages;
-    return n + ("images" in b ? b.images.length : paginate(b.paragraphs).length);
+    return n + ("images" in b ? b.images.length : layoutText(b).pages.length);
   }, 0);
 }

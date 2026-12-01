@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, onchurchWorshipPpt, type WorshipOrderItem } from "@/lib/api-client";
 import { isValidRange, rangeLabel, type BibleRange } from "@/lib/bible-text";
 import { clearMaterialFiles, loadMaterialFiles, saveMaterialFiles } from "@/lib/worship-material-store";
-import { addMaterials, bibleRanges, BUILT_IN_READING_TITLES, CREED_SOURCE_URL, EMPTY_MATERIALS, findContent, isMaterialFile, RESPONSIVE_READING_SOURCE_URL, slideCount, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
+import { addMaterials, bibleRanges, BUILT_IN_READING_TITLES, EMPTY_MATERIALS, findContent, isMaterialFile, slideCount, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
 import { downloadWorshipPptx } from "@/lib/worship-pptx";
+import { DEFAULT_TEMPLATE_ID, SLIDE_H, SLIDE_W, worshipTemplates, type Decor, type WorshipTemplate } from "@/lib/worship-templates";
 
 // 주보(PDF·사진)를 올리면 AI 가 예배 순서를 찾아 주고, 확인·수정한 뒤 PPT 로 내려받는 화면.
 // 시험 기능이라 테스트 교회에만 보인다(서버도 같은 조건으로 막는다).
@@ -28,6 +29,53 @@ type Props = {
   colors: { main: string; point: string };
 };
 
+// 고른 템플릿은 다음에도 쓰도록 이 브라우저에 기억한다.
+const templateKey = (churchKey: string) => `onchurch-worship-template:${churchKey}`;
+
+function readTemplateId(churchKey: string): string | null {
+  try {
+    return window.localStorage.getItem(templateKey(churchKey));
+  } catch {
+    return null;
+  }
+}
+
+function DecorShapes({ decor }: { decor: Decor[] }) {
+  return decor.map((d, i) => {
+    const box = { x: d.x, y: d.y, width: d.w, height: d.h };
+    return "fill" in d
+      ? <rect key={i} {...box} fill={`#${d.fill}`} />
+      : <rect key={i} {...box} fill="none" stroke={`#${d.line}`} strokeWidth={d.width / 72} />;
+  });
+}
+
+// 표지와 본문 슬라이드를 나란히 보여 준다. 좌표는 PPT 와 같은 인치 단위다.
+function TemplatePreview({ template, serviceName }: { template: WorshipTemplate; serviceName: string }) {
+  const { cover, page, align, left, titleFont } = template;
+  const titleX = align === "left" ? left : left + (SLIDE_W - left - 0.8) / 2;
+  const anchor = align === "left" ? "start" : "middle";
+  const family = titleFont === "바탕" ? "Batang, AppleMyungjo, 'Noto Serif KR', serif" : undefined;
+  const viewBox = `0 0 ${SLIDE_W} ${SLIDE_H}`;
+  return (
+    <span className="worship-ppt-template-slides" aria-hidden="true">
+      <svg viewBox={viewBox}>
+        <rect width={SLIDE_W} height={SLIDE_H} fill={`#${cover.bg}`} />
+        <DecorShapes decor={cover.decor} />
+        <text x={titleX} y={3.9} textAnchor={anchor} fontSize={serviceName.length > 8 ? 0.85 : 1.2} fontWeight={700} fontFamily={family} fill={`#${cover.title}`}>{serviceName.length > 13 ? `${serviceName.slice(0, 12)}…` : serviceName}</text>
+      </svg>
+      <svg viewBox={viewBox}>
+        <rect width={SLIDE_W} height={SLIDE_H} fill={`#${page.bg}`} />
+        <DecorShapes decor={page.decor} />
+        <text x={0.8} y={1.5} fontSize={0.8} fontWeight={700} fontFamily={family} fill={`#${page.label}`}>교독문</text>
+        <text x={0.8} y={3.5} fontSize={0.6} fontWeight={700} fill={`#${page.label}`}>인도자</text>
+        <text x={3.4} y={3.5} fontSize={0.85} fill={`#${page.text}`}>여호와 우리 주여</text>
+        <text x={0.8} y={5.3} fontSize={0.6} fontWeight={700} fill={`#${page.label}`}>회중</text>
+        <text x={3.4} y={5.3} fontSize={0.85} fontWeight={700} fill={`#${page.text}`}>주의 이름이 온 땅에</text>
+      </svg>
+    </span>
+  );
+}
+
 export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
@@ -42,6 +90,9 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
   const [materials, setMaterials] = useState<Materials>(EMPTY_MATERIALS);
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState("");
+  const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE_ID);
+  const templates = worshipTemplates(colors);
+  const template = templates.find((t) => t.id === templateId) ?? templates[0];
 
   // 이 브라우저에 저장해 둔 자료를 불러온다. 저장소를 못 쓰는 환경이면 빈 상태로 시작한다.
   useEffect(() => {
@@ -50,7 +101,11 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
       .then((files) => addMaterials(EMPTY_MATERIALS, files))
       .then((res) => { if (!cancelled) setMaterials(res.materials); })
       .catch(() => { if (!cancelled) setNotice("저장한 자료를 불러오지 못했어요. 자료 파일을 다시 올려 주세요."); })
-      .finally(() => { if (!cancelled) setReady(true); });
+      .finally(() => {
+        if (cancelled) return;
+        setTemplateId(readTemplateId(churchKey) ?? DEFAULT_TEMPLATE_ID);
+        setReady(true);
+      });
     return () => { cancelled = true; };
   }, [churchKey]);
 
@@ -120,6 +175,15 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
       return;
     }
     await onFile(bulletins[0]);
+  }
+
+  function onTemplate(id: string) {
+    setTemplateId(id);
+    try {
+      window.localStorage.setItem(templateKey(churchKey), id);
+    } catch {
+      // 저장하지 못해도 이번 PPT 에는 고른 템플릿을 쓴다.
+    }
   }
 
   async function onClear() {
@@ -196,7 +260,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     setError("");
     setBusy("making");
     try {
-      await downloadWorshipPptx({ churchName, serviceName: service.name.trim() || "예배", serviceDate, items, colors, logoUrl });
+      await downloadWorshipPptx({ churchName, serviceName: service.name.trim() || "예배", serviceDate, items, template, logoUrl });
     } catch (e) {
       setError(e instanceof Error && e.message.endsWith("확인해 주세요.") ? e.message : "PPT를 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
     } finally {
@@ -245,11 +309,6 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
             {hasMaterials && <button type="button" className="worship-ppt-clear" disabled={busy !== null} onClick={() => void onClear()}>저장한 자료 지우기</button>}
           </div>
         )}
-        <p className="form-hint">
-          기본 자료는 신편찬송가에서 가져옵니다.{" "}
-          <a href={RESPONSIVE_READING_SOURCE_URL} target="_blank" rel="noreferrer">교독문 25편 원문</a>{" · "}
-          <a href={CREED_SOURCE_URL} target="_blank" rel="noreferrer">사도신경 원문</a>
-        </p>
         {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
 
         {service && (
@@ -270,6 +329,17 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
                 <input type="date" value={serviceDate} onChange={(e) => setServiceDate(e.target.value)} />
               </label>
             </div>
+            <fieldset className="worship-ppt-templates">
+              <legend>템플릿</legend>
+              {templates.map((t) => (
+                <label key={t.id} className="worship-ppt-template">
+                  <input type="radio" name="worship-ppt-template" value={t.id} checked={t.id === template.id} onChange={() => onTemplate(t.id)} />
+                  <TemplatePreview template={t} serviceName={service.name.trim() || "예배"} />
+                  <span className="worship-ppt-template-name">{t.name}</span>
+                  <span className="worship-ppt-template-hint">{t.hint}</span>
+                </label>
+              ))}
+            </fieldset>
             <ol className="worship-ppt-rows">
               {service.rows.map((r, i) => (
                 <li key={r.id} className="worship-ppt-row">
