@@ -16,7 +16,7 @@ export type Materials = {
 
 export const EMPTY_MATERIALS: Materials = { hymns: new Map(), readings: new Map(), creed: null };
 
-export type ContentBlock = { title: string } & ({ paragraphs: string[]; source: string | null; verses?: boolean } | { images: File[] } | { hymn: number; pages: number });
+export type ContentBlock = { title: string } & ({ paragraphs: string[]; verses?: boolean } | { images: File[] } | { hymn: number; pages: number });
 /** 서버에서 받은 구절(키는 rangeLabel). 아직 없으면 불러오는 중이다. */
 export type VerseEntry = ({ version: string } & BibleRangeResult) | { error: string };
 export type VerseLookup = Map<string, VerseEntry>;
@@ -25,9 +25,13 @@ export type ContentNote = { ok: boolean; text: string };
 
 // 조선예수교장로회총회 종교교육부 《신편찬송가》의 위키문헌 전사본.
 // https://ko.wikisource.org/wiki/신편찬송가/성경교독 · https://ko.wikisource.org/wiki/신편찬송가/사도신경
-const SINPYEON_SOURCE = "조선예수교장로회총회 종교교육부 · 신편찬송가";
 const builtInReadings = new Map(responsiveReadings.map(({ title, paragraphs }) => [`신편찬송가 · ${title}`, paragraphs]));
 export const BUILT_IN_READING_TITLES = [...builtInReadings.keys()];
+
+/** 슬라이드에 쓸 순서 내용. 기본 교독문은 고를 때만 쓰는 책 이름을 빼고 제목만 남긴다. */
+export function slideDetail(detail: string): string {
+  return builtInReadings.has(detail) ? detail.replace("신편찬송가 · ", "") : detail;
+}
 
 // 같은 책의 사도신경을 현대 맞춤법과 띄어쓰기로 표기했다. \n 은 읽기 좋은 곳에서 줄을 바꾸는 자리다.
 const BUILT_IN_CREED = [
@@ -123,7 +127,7 @@ export async function addMaterials(current: Materials, files: File[]): Promise<{
 }
 
 function textBlock(title: string, text: string): ContentBlock {
-  return { title, paragraphs: text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean), source: null };
+  return { title, paragraphs: text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean) };
 }
 
 function fromMaterial(title: string, material: Material | null | undefined, hint: string): { block: ContentBlock | null; note: ContentNote } {
@@ -156,7 +160,7 @@ export function findContent(row: { item: string; detail: string; text: string },
     const paragraphs = builtInReadings.get(reading);
     if (paragraphs) {
       return collect([{
-        block: { title: reading, paragraphs, source: SINPYEON_SOURCE },
+        block: { title: slideDetail(reading), paragraphs },
         note: { ok: true, text: reading },
       }]);
     }
@@ -167,7 +171,7 @@ export function findContent(row: { item: string; detail: string; text: string },
   if (/사도신경|신앙\s*고백/.test(label)) {
     if (materials.creed) return collect([fromMaterial("사도신경", materials.creed, "")]);
     return collect([{
-      block: { title: "사도신경", paragraphs: BUILT_IN_CREED, source: SINPYEON_SOURCE },
+      block: { title: "사도신경", paragraphs: BUILT_IN_CREED },
       note: { ok: true, text: "신편찬송가 · 사도신경" },
     }]);
   }
@@ -203,8 +207,7 @@ export function findContent(row: { item: string; detail: string; text: string },
     }
     const { version, paragraphs, missing, truncated } = entry;
     if (paragraphs.length > 0) {
-      // 사용 허락 전 기관 검토용이라는 점을 슬라이드에 남긴다.
-      blocks.push({ title, paragraphs, verses: true, source: `성경전서 ${version}판 · 대한성서공회 · 기능 검토용` });
+      blocks.push({ title, paragraphs, verses: true });
       notes.push({ ok: true, text: `${title} 본문 (${version})` });
     }
     if (truncated) notes.push({ ok: false, text: `${title} — 앞부분 ${paragraphs.length}절까지만 들어가요` });

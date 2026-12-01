@@ -176,7 +176,6 @@ export async function downloadWorshipPptx(input: WorshipPptInput): Promise<void>
             { ...textStyle, x: 0.8, y: BODY_Y, w: W - 1.6, h: BODY_H, margin: 0, align: centered ? "center" : "left", valign: centered ? "middle" : "top" },
           );
         }
-        if (block.source) body.addText(block.source, { x: 0.8, y: 6.82, w: W - 1.6, h: 0.35, margin: 0, align: centered ? "center" : "right", valign: "middle", fontFace: BODY_FONT, fontSize: 12, color: pageStyle.muted });
       }
     }
   }

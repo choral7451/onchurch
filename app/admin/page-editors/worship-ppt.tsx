@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, onchurchWorshipPpt, type WorshipOrderItem } from "@/lib/api-client";
 import { isValidRange, rangeLabel, type BibleRange } from "@/lib/bible-text";
 import { clearMaterialFiles, loadMaterialFiles, saveMaterialFiles } from "@/lib/worship-material-store";
-import { addMaterials, bibleRanges, BUILT_IN_READING_TITLES, EMPTY_MATERIALS, findContent, isMaterialFile, slideCount, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
+import { addMaterials, bibleRanges, BUILT_IN_READING_TITLES, EMPTY_MATERIALS, findContent, isMaterialFile, slideCount, slideDetail, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
 import { downloadWorshipPptx } from "@/lib/worship-pptx";
 import { DEFAULT_TEMPLATE_ID, SLIDE_H, SLIDE_W, worshipTemplates, type Decor, type WorshipTemplate } from "@/lib/worship-templates";
 
@@ -249,7 +249,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     .filter((r) => r.item.trim())
     .map((r) => ({
       item: r.item.trim(),
-      detail: r.detail.trim() || null,
+      detail: slideDetail(r.detail.trim()) || null,
       leader: r.leader.trim() || null,
       blocks: r.include ? contents.get(r.id)?.blocks ?? [] : [],
     }));
