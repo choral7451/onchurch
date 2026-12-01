@@ -385,6 +385,8 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
       const { file, fileName: pptName } = await createWorshipPptx({ churchName, serviceName: service.name.trim() || "예배", serviceDate, items, template, logoUrl });
       downloadFile(file, pptName);
       setExportedName(pptName);
+      // 마스터 사용 현황에 쓰는 횟수. 기록하지 못해도 PPT 는 그대로 쓸 수 있다.
+      void onchurchWorshipPpt.recordCreated().catch(() => {});
       try {
         await savePptHistory(churchKey, { fileName: pptName, templateName: template.name, slides: totalSlides, file });
         setHistory(await loadPptHistory(churchKey));

@@ -14,10 +14,11 @@ import { CalendarFeature } from "./features/calendar";
 import { AppVersionFeature } from "./features/app-version";
 import { ContentImportFeature } from "./features/content-import";
 import { BibleTextFeature } from "./features/bible-text";
+import { WorshipPptUsageFeature } from "./features/worship-ppt-usage";
 import { SalesLeadsFeature } from "./features/sales-leads";
 
 // 사이드바 메뉴 + 렌더링할 화면. 새 기능은 여기 한 줄과 render()의 case만 추가하면 된다.
-type SectionKey = "dashboard" | "landing-stats" | "churches" | "calendar" | "ledger" | "bulk-email" | "bulk-sms" | "app-version" | "content-import" | "sales-leads" | "bible-text";
+type SectionKey = "dashboard" | "landing-stats" | "churches" | "calendar" | "ledger" | "bulk-email" | "bulk-sms" | "app-version" | "content-import" | "sales-leads" | "bible-text" | "worship-ppt-usage";
 
 const SECTIONS: { key: SectionKey; label: string; icon: (typeof Icon)[keyof typeof Icon] }[] = [
   { key: "dashboard", label: "대시보드", icon: Icon.building },
@@ -31,6 +32,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: (typeof Icon)[keyof type
   { key: "app-version", label: "앱 버전", icon: Icon.download },
   { key: "content-import", label: "콘텐츠 가져오기", icon: Icon.download },
   { key: "bible-text", label: "성경 본문", icon: Icon.bible },
+  { key: "worship-ppt-usage", label: "PPT 사용 현황", icon: Icon.clock },
 ];
 
 // 모바일 하단 바텀 네비에 노출할 섹션(대시보드는 상단 '온교회' 브랜드로 이동).
@@ -183,6 +185,7 @@ export function MasterApp() {
           {section === "content-import" && <ContentImportFeature />}
           {section === "sales-leads" && <SalesLeadsFeature />}
           {section === "bible-text" && <BibleTextFeature />}
+          {section === "worship-ppt-usage" && <WorshipPptUsageFeature />}
         </div>
       </main>
 

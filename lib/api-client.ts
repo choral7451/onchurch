@@ -1913,6 +1913,26 @@ export const onchurchWorshipPpt = {
       auth: true,
       body: JSON.stringify({ ranges }),
     }),
+  // 만든 횟수만 기록한다. PPT 내용은 보내지 않는다.
+  recordCreated: () => request<unknown>("/onchurch/worship-ppt/created", { method: "POST", auth: true }),
+};
+
+export type WorshipPptChurchUsage = {
+  churchId: number;
+  // 지워진 교회면 null
+  churchName: string | null;
+  slug: string | null;
+  isTest: boolean;
+  createdThisMonth: number;
+  createdTotal: number;
+  analyzedThisMonth: number;
+  analyzedTotal: number;
+  lastUsedAt: string;
+};
+
+// 마스터: 교회별 예배 PPT 사용 횟수
+export const onchurchMasterWorshipPpt = {
+  listUsage: () => request<{ items: WorshipPptChurchUsage[] }>("/onchurch/master/worship-ppt-usage", { auth: true, cache: "no-store" }),
 };
 
 // 마스터: 예배 PPT 성경 본문 등록·삭제
