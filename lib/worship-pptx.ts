@@ -30,12 +30,13 @@ function dateLabel(ymd: string): string {
 }
 
 // 악보 이미지를 슬라이드에 맞는 크기의 JPG 로 바꾼다. 읽지 못하면 빠진 채로 만들지 않고 알려 준다.
-async function imageData(file: File): Promise<{ data: string; ratio: number }> {
+async function imageData(file: Blob): Promise<{ data: string; ratio: number }> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    throw new Error(`‘${file.name.normalize("NFC")}’ 이미지를 읽지 못했어요. 파일을 확인해 주세요.`);
+    const name = file instanceof File ? `‘${file.name.normalize("NFC")}’ ` : "";
+    throw new Error(`${name}이미지를 읽지 못했어요. 파일을 확인해 주세요.`);
   }
   const scale = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
@@ -51,6 +52,19 @@ async function imageData(file: File): Promise<{ data: string; ratio: number }> {
   const ratio = bitmap.width / bitmap.height;
   bitmap.close();
   return { data: canvas.toDataURL("image/jpeg", 0.9), ratio };
+}
+
+async function loadReadingImage(id: string, title: string, page: number) {
+  try {
+    const res = await fetch(`https://drive.usercontent.google.com/download?id=${id}&export=download`, {
+      referrerPolicy: "no-referrer",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok || res.headers.get("content-type")?.split(";")[0] !== "image/jpeg") throw new Error();
+    return await imageData(await res.blob());
+  } catch {
+    throw new Error(`${title} 이미지 ${page}쪽을 불러오지 못했어요. 공유 폴더와 연결 상태를 확인해 주세요.`);
+  }
 }
 
 // 로고를 PNG 로 바꿔 담는다(PPT 는 webp 를 못 여는 경우가 있다). 불러오지 못하면 로고 없이 만든다.
@@ -142,9 +156,12 @@ export async function createWorshipPptx(input: WorshipPptInput): Promise<{ file:
         }
         continue;
       }
-      if ("images" in block) {
-        for (const file of block.images) {
-          const { data, ratio } = await imageData(file);
+      if ("images" in block || "driveImageIds" in block) {
+        const count = "images" in block ? block.images.length : block.driveImageIds.length;
+        for (let index = 0; index < count; index++) {
+          const { data, ratio } = "images" in block
+            ? await imageData(block.images[index])
+            : await loadReadingImage(block.driveImageIds[index], block.title, index + 1);
           const w = Math.min(W, H * ratio);
           const h = w / ratio;
           const sheet = pptx.addSlide();

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, onchurchWorshipPpt, type WorshipOrderItem } from "@/lib/api-client";
 import { isValidRange, rangeLabel, type BibleRange } from "@/lib/bible-text";
 import { clearMaterialFiles, deletePptHistory, loadMaterialFiles, loadPptHistory, MAX_HISTORY, saveMaterialFiles, savePptHistory, type WorshipPptHistory } from "@/lib/worship-material-store";
-import { addMaterials, bibleRanges, BUILT_IN_READING_TITLES, EMPTY_MATERIALS, findContent, isMaterialFile, slideCount, slideDetail, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
+import { addMaterials, bibleRanges, BUILT_IN_READING_NUMBERS, EMPTY_MATERIALS, findContent, isMaterialFile, readingNumber, READING_FOLDER_URL, slideCount, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
 import { createWorshipPptx, downloadFile } from "@/lib/worship-pptx";
 import { DEFAULT_TEMPLATE_ID, SLIDE_H, SLIDE_W, worshipTemplates, type Decor, type WorshipTemplate } from "@/lib/worship-templates";
 
@@ -259,7 +259,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     .filter((r) => r.item.trim())
     .map((r) => ({
       item: r.item.trim(),
-      detail: slideDetail(r.detail.trim()) || null,
+      detail: r.detail.trim() || null,
       leader: r.leader.trim() || null,
       blocks: r.include ? contents.get(r.id)?.blocks ?? [] : [],
     }));
@@ -342,7 +342,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
 
         {service && (
           <div className="worship-ppt-result">
-            <p className="worship-ppt-check"><strong>{fileName}</strong> · 순서와 장 번호를 확인해 주세요.</p>
+            <p className="worship-ppt-check"><strong>{fileName}</strong> · 순서와 장 번호를 확인해 주세요. · <a href={READING_FOLDER_URL} target="_blank" rel="noreferrer">교독문 원본</a></p>
             {services.length > 1 && (
               <div className="worship-ppt-tabs" role="group" aria-label="PPT로 만들 예배">
                 {services.map((s, i) => (
@@ -381,11 +381,11 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
                       {/교독/.test(`${r.item} ${r.detail}`) && (
                         <select
                           aria-label={`${i + 1}번 순서 기본 교독문`}
-                          value={BUILT_IN_READING_TITLES.includes(r.detail) ? r.detail : ""}
-                          onChange={(e) => updateRow(r.id, { detail: e.target.value })}
+                          value={BUILT_IN_READING_NUMBERS.includes(readingNumber(r)) ? readingNumber(r) : ""}
+                          onChange={(e) => updateRow(r.id, { item: "교독문", detail: `${e.target.value}번` })}
                         >
-                          <option value="">기본 교독문 선택</option>
-                          {BUILT_IN_READING_TITLES.map((title) => <option key={title}>{title}</option>)}
+                          <option value="" disabled>기본 교독문 선택</option>
+                          {BUILT_IN_READING_NUMBERS.map((number) => <option key={number} value={number}>{number}번</option>)}
                         </select>
                       )}
                       {contents.get(r.id)?.notes.filter((n) => !n.ok).map((n, k) => <span key={k} className="missing">{n.text}</span>)}

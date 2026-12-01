@@ -1,5 +1,5 @@
 import hymnSlideCounts from "./hymnal-slide-counts.json";
-import responsiveReadings from "./sinpyeon-responsive-readings.json";
+import driveReadingSlides from "./drive-responsive-reading-slides.json";
 import type { BibleRangeResult } from "@/lib/api-client";
 import { isValidRange, parseReferences, rangeLabel, type BibleRange } from "@/lib/bible-text";
 
@@ -16,24 +16,28 @@ export type Materials = {
 
 export const EMPTY_MATERIALS: Materials = { hymns: new Map(), readings: new Map(), creed: null };
 
-export type ContentBlock = { title: string } & ({ paragraphs: string[]; verses?: boolean } | { images: File[] } | { hymn: number; pages: number });
+export type ContentBlock = { title: string } & ({ paragraphs: string[]; verses?: boolean } | { images: File[] } | { hymn: number; pages: number } | { driveImageIds: string[] });
 /** 서버에서 받은 구절(키는 rangeLabel). 아직 없으면 불러오는 중이다. */
 export type VerseEntry = ({ version: string } & BibleRangeResult) | { error: string };
 export type VerseLookup = Map<string, VerseEntry>;
 
 export type ContentNote = { ok: boolean; text: string };
 
-// 조선예수교장로회총회 종교교육부 《신편찬송가》의 위키문헌 전사본.
-// https://ko.wikisource.org/wiki/신편찬송가/성경교독 · https://ko.wikisource.org/wiki/신편찬송가/사도신경
-const builtInReadings = new Map(responsiveReadings.map(({ title, paragraphs }) => [`신편찬송가 · ${title}`, paragraphs]));
-export const BUILT_IN_READING_TITLES = [...builtInReadings.keys()];
+export const READING_FOLDER_URL = "https://drive.google.com/drive/folders/1PD8o9YUkprPGBmGD1B6QVXfix7BesdpT";
+const builtInReadings = new Map(Object.entries(driveReadingSlides).map(([number, slides]) => [Number(number), slides]));
+export const BUILT_IN_READING_NUMBERS = [...builtInReadings.keys()];
 
-/** 슬라이드에 쓸 순서 내용. 기본 교독문은 고를 때만 쓰는 책 이름을 빼고 제목만 남긴다. */
-export function slideDetail(detail: string): string {
-  return builtInReadings.has(detail) ? detail.replace("신편찬송가 · ", "") : detail;
+export function readingNumber(row: { item: string; detail: string }): number {
+  const label = `${row.item} ${row.detail}`;
+  return Number(
+    row.detail.match(/^\s*(?:교독문?\s*)?(?:제\s*)?(\d{1,3})(?!\d)/)?.[1] ??
+    label.match(/교독문?\s*[:：]?\s*(?:제\s*)?(\d{1,3})(?!\d)/)?.[1] ??
+    0,
+  );
 }
 
-// 같은 책의 사도신경을 현대 맞춤법과 띄어쓰기로 표기했다. \n 은 읽기 좋은 곳에서 줄을 바꾸는 자리다.
+// 《신편찬송가》의 사도신경을 현대 맞춤법과 띄어쓰기로 표기했다.
+// https://ko.wikisource.org/wiki/신편찬송가/사도신경
 const BUILT_IN_CREED = [
   "전능하사 천지를 만드신\n하느님 아버지를 내가 믿사오며,",
   "그 외아들 우리 주\n예수 그리스도를 믿사오니,",
@@ -156,17 +160,19 @@ export function findContent(row: { item: string; detail: string; text: string },
   });
 
   if (/교독/.test(label)) {
-    const reading = row.detail.trim();
-    const paragraphs = builtInReadings.get(reading);
-    if (paragraphs) {
-      return collect([{
-        block: { title: slideDetail(reading), paragraphs },
-        note: { ok: true, text: reading },
-      }]);
+    const n = readingNumber(row);
+    if (!n) return { blocks: [], notes: [{ ok: false, text: "교독문 번호를 입력하거나 선택해 주세요" }] };
+    const title = `교독문 ${n}번`;
+    const uploaded = materials.readings.get(n);
+    if (uploaded) return collect([fromMaterial(title, uploaded, "")]);
+    const driveImageIds = builtInReadings.get(n);
+    if (!driveImageIds) {
+      return collect([fromMaterial(title, undefined, `공유 폴더에 없음 · 등록 파일 예: 교독문 ${n}.txt`)]);
     }
-    const n = Number(label.match(/(\d{1,3})\s*번/)?.[1] ?? label.match(/\d{1,3}/)?.[0] ?? 0);
-    if (!n) return { blocks: [], notes: [{ ok: false, text: "기본 교독문을 선택하거나 등록한 교독문 번호를 적어 주세요" }] };
-    return collect([fromMaterial(`교독문 ${n}번`, materials.readings.get(n), `파일 이름 예: 교독문 ${n}.txt`)]);
+    return collect([{
+      block: { title, driveImageIds },
+      note: { ok: true, text: `${title} 이미지 ${driveImageIds.length}장` },
+    }]);
   }
   if (/사도신경|신앙\s*고백/.test(label)) {
     if (materials.creed) return collect([fromMaterial("사도신경", materials.creed, "")]);
@@ -316,6 +322,7 @@ export function layoutText(block: { title: string; paragraphs: string[]; verses?
 export function slideCount(blocks: ContentBlock[]): number {
   return blocks.reduce((n, b) => {
     if ("hymn" in b) return n + b.pages;
+    if ("driveImageIds" in b) return n + b.driveImageIds.length;
     return n + ("images" in b ? b.images.length : layoutText(b).pages.length);
   }, 0);
 }
