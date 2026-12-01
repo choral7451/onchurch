@@ -141,9 +141,9 @@ export async function downloadWorshipPptx(input: WorshipPptInput): Promise<void>
         }
         continue;
       }
-      const { labeled, centered, pages } = layoutText(block);
+      const { labeled, centered, spacing, pages } = layoutText(block);
       // 줄마다 문단을 나눈다. pptxgenjs 의 softBreakBefore 는 잘못된 XML 을 만들어 PowerPoint 가 파일을 복구하려 하므로 쓰지 않는다.
-      const textStyle = { fontFace: BODY_FONT, fontSize: BODY_TEXT.size, lineSpacing: BODY_TEXT.line, color: pageStyle.text };
+      const textStyle = { fontFace: BODY_FONT, fontSize: BODY_TEXT.size, lineSpacing: spacing.line, color: pageStyle.text };
       const longestLabel = Math.max(0, ...pages.flat().map((r) => r.label.length));
       const labelW = !block.verses || longestLabel > 3 ? 1.4 : 0.9;
       for (const page of pages) {
@@ -155,13 +155,13 @@ export async function downloadWorshipPptx(input: WorshipPptInput): Promise<void>
             page.map((row) => {
               const bold = isCongregation(row.label);
               return [
-                { text: row.label, options: { fontFace: BODY_FONT, fontSize: 22, lineSpacing: BODY_TEXT.line, bold: true, color: pageStyle.label } },
+                { text: row.label, options: { fontFace: BODY_FONT, fontSize: 22, lineSpacing: spacing.line, bold: true, color: pageStyle.label } },
                 { text: row.lines.join("\n"), options: { ...textStyle, bold } },
               ];
             }),
             {
               x: 0.8, y: BODY_Y, w: W - 1.6, colW: [labelW, W - 1.6 - labelW],
-              rowH: page.map((row, i) => (row.lines.length * BODY_TEXT.line + (i < page.length - 1 ? BODY_TEXT.gap : 0)) / PT),
+              rowH: page.map((row, i) => (row.lines.length * spacing.line + (i < page.length - 1 ? spacing.gap : 0)) / PT),
               margin: 0, valign: "top", border: { type: "none" },
             },
           );
@@ -170,7 +170,7 @@ export async function downloadWorshipPptx(input: WorshipPptInput): Promise<void>
             page.flatMap((row, i) =>
               row.lines.map((text, k) => {
                 const rowEnd = k === row.lines.length - 1 && i < page.length - 1;
-                return { text, options: { breakLine: true, paraSpaceAfter: rowEnd ? BODY_TEXT.gap : 0 } };
+                return { text, options: { breakLine: true, paraSpaceAfter: rowEnd ? spacing.gap : 0 } };
               }),
             ),
             { ...textStyle, x: 0.8, y: BODY_Y, w: W - 1.6, h: BODY_H, margin: 0, align: centered ? "center" : "left", valign: centered ? "middle" : "top" },

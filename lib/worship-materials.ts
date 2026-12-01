@@ -217,18 +217,22 @@ export function findContent(row: { item: string; detail: string; text: string },
 }
 
 // 본문 글자 배치(pt). 줄 간격을 고정값으로 넣어 글꼴이 바뀌어도 한 장에 들어가는 분량이 같다.
-export const BODY_TEXT = { size: 34, line: 48, gap: 18, height: 384 };
+export const BODY_TEXT = { size: 34, height: 396 };
+type Spacing = { line: number; gap: number };
+const LEFT_SPACING: Spacing = { line: 48, gap: 18 };
+// 사도신경처럼 짧은 줄을 가운데에 놓을 때는 줄 사이를 더 벌린다.
+const CENTER_SPACING: Spacing = { line: 58, gap: 24 };
 // 한 줄 너비. 한글 1칸, 공백·숫자·기호는 약 반 칸으로 센다.
 const LINE_WIDTH = 22;
-const MAX_LINES = Math.floor(BODY_TEXT.height / BODY_TEXT.line);
 
 /** 본문 한 문단. label 은 왼쪽 칸에 따로 넣는 절 번호나 교독 역할(없으면 빈 문자열). */
 export type TextRow = { label: string; lines: string[] };
 export type TextLayout = {
   // 왼쪽 칸(절 번호·교독 역할)이 있는지
   labeled: boolean;
-  // 모든 줄이 짧아 가운데 정렬이 어울리는지(사도신경 등)
+  // 사도신경이거나 모든 줄이 짧으면 가운데 정렬한다.
   centered: boolean;
+  spacing: Spacing;
   pages: TextRow[][];
 };
 
@@ -260,22 +264,22 @@ function wrap(text: string): string[] {
   return current ? [...lines, current] : lines;
 }
 
-function rowsHeight(rows: TextRow[]): number {
-  return rows.reduce((sum, r) => sum + r.lines.length * BODY_TEXT.line, 0) + Math.max(0, rows.length - 1) * BODY_TEXT.gap;
+function rowsHeight(rows: TextRow[], { line, gap }: Spacing): number {
+  return rows.reduce((sum, r) => sum + r.lines.length * line, 0) + Math.max(0, rows.length - 1) * gap;
 }
 
-function fillPages(groups: TextRow[][], height: number): TextRow[][] {
+function fillPages(groups: TextRow[][], height: number, spacing: Spacing): TextRow[][] {
   const pages: TextRow[][] = [];
   for (const group of groups) {
     const last = pages[pages.length - 1];
-    if (last && rowsHeight([...last, ...group]) <= height) last.push(...group);
+    if (last && rowsHeight([...last, ...group], spacing) <= height) last.push(...group);
     else pages.push([...group]);
   }
   return pages;
 }
 
 /** 본문을 줄과 슬라이드로 나눈다. 교독의 인도자·회중은 되도록 같은 장에 둔다. */
-export function layoutText(block: { paragraphs: string[]; verses?: boolean }): TextLayout {
+export function layoutText(block: { title: string; paragraphs: string[]; verses?: boolean }): TextLayout {
   const parsed = block.paragraphs.map((paragraph) => {
     const match = paragraph.match(block.verses ? VERSE_LABEL : SPEAKER_LABEL);
     const text = match ? paragraph.slice(match[0].length) : paragraph;
@@ -283,27 +287,30 @@ export function layoutText(block: { paragraphs: string[]; verses?: boolean }): T
     return { label: match?.[1] ?? "", lines: phrases.flatMap(wrap), short: phrases.every((p) => textWidth(p) <= LINE_WIDTH) };
   });
   const labeled = parsed.some((r) => r.label);
+  const centered = !labeled && (/사도신경|신앙\s*고백/.test(block.title) || parsed.every((r) => r.short));
+  const spacing = centered ? CENTER_SPACING : LEFT_SPACING;
+  const maxLines = Math.floor(BODY_TEXT.height / spacing.line);
 
   const groups: TextRow[][] = [];
   for (const { label, lines } of parsed) {
     // 한 장보다 긴 문단은 나눠 담고, 이어지는 장에는 번호를 다시 쓰지 않는다.
-    for (let i = 0; i < lines.length; i += MAX_LINES) {
-      const row = { label: i === 0 ? label : "", lines: lines.slice(i, i + MAX_LINES) };
+    for (let i = 0; i < lines.length; i += maxLines) {
+      const row = { label: i === 0 ? label : "", lines: lines.slice(i, i + maxLines) };
       const last = groups[groups.length - 1];
       const answers = i === 0 && isCongregation(label) && last?.length === 1 && /^(인도자|사회자)$/.test(last[0].label);
-      if (answers && rowsHeight([...last, row]) <= BODY_TEXT.height) last.push(row);
+      if (answers && rowsHeight([...last, row], spacing) <= BODY_TEXT.height) last.push(row);
       else groups.push([row]);
     }
   }
   // 장수를 늘리지 않으면서 분량을 고르게 나눠, 마지막 장에 한 줄만 남는 일을 줄인다.
-  let pages = fillPages(groups, BODY_TEXT.height);
+  let pages = fillPages(groups, BODY_TEXT.height, spacing);
   const count = pages.length;
   for (let height = BODY_TEXT.height - 6; height > 0; height -= 6) {
-    const next = fillPages(groups, height);
+    const next = fillPages(groups, height, spacing);
     if (next.length > count) break;
     pages = next;
   }
-  return { labeled, centered: !labeled && parsed.every((r) => r.short), pages };
+  return { labeled, centered, spacing, pages };
 }
 
 export function slideCount(blocks: ContentBlock[]): number {
