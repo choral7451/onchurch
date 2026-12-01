@@ -219,7 +219,7 @@ export function findContent(row: { item: string; detail: string; text: string },
 // 본문 글자 배치(pt). 줄 간격을 고정값으로 넣어 글꼴이 바뀌어도 한 장에 들어가는 분량이 같다.
 export const BODY_TEXT = { size: 34, height: 396 };
 type Spacing = { line: number; gap: number };
-const LEFT_SPACING: Spacing = { line: 48, gap: 18 };
+const LEFT_SPACING: Spacing = { line: 48, gap: 26 };
 // 사도신경처럼 짧은 줄을 가운데에 놓을 때는 줄 사이를 더 벌린다.
 const CENTER_SPACING: Spacing = { line: 58, gap: 24 };
 // 한 줄 너비. 한글 1칸, 공백·숫자·기호는 약 반 칸으로 센다.

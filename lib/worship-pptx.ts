@@ -149,33 +149,28 @@ export async function downloadWorshipPptx(input: WorshipPptInput): Promise<void>
       for (const page of pages) {
         const body = addSlide(pageStyle);
         body.addText(block.title, { x: 0.8, y: 0.5, w: W - 1.6, h: 0.65, margin: 0, align: centered ? "center" : "left", valign: "middle", fontFace: titleFont, fontSize: fitSize(block.title, [[30, 24]], 18), bold: true, color: pageStyle.label });
+        const textX = labeled ? 0.8 + labelW : 0.8;
+        // 간격은 문단 간격으로 넣는다. 표의 행 높이로 만들면 이를 무시하는 프로그램에서 절이 붙어 보인다.
+        const gapAfter = (i: number) => (i < page.length - 1 ? spacing.gap : 0);
         if (labeled) {
-          // 둘째 줄부터도 글 시작 위치가 맞도록 번호·역할과 본문을 표의 두 칸에 나눠 넣는다.
-          body.addTable(
-            page.map((row) => {
-              const bold = isCongregation(row.label);
-              return [
-                { text: row.label, options: { fontFace: BODY_FONT, fontSize: 22, lineSpacing: spacing.line, bold: true, color: pageStyle.label } },
-                { text: row.lines.join("\n"), options: { ...textStyle, bold } },
-              ];
-            }),
-            {
-              x: 0.8, y: BODY_Y, w: W - 1.6, colW: [labelW, W - 1.6 - labelW],
-              rowH: page.map((row, i) => (row.lines.length * spacing.line + (i < page.length - 1 ? spacing.gap : 0)) / PT),
-              margin: 0, valign: "top", border: { type: "none" },
-            },
-          );
-        } else {
+          // 번호·역할은 왼쪽 상자에 따로 넣고, 본문 줄 수만큼 아래를 띄워 다음 절의 첫 줄과 높이를 맞춘다.
           body.addText(
-            page.flatMap((row, i) =>
-              row.lines.map((text, k) => {
-                const rowEnd = k === row.lines.length - 1 && i < page.length - 1;
-                return { text, options: { breakLine: true, paraSpaceAfter: rowEnd ? spacing.gap : 0 } };
-              }),
-            ),
-            { ...textStyle, x: 0.8, y: BODY_Y, w: W - 1.6, h: BODY_H, margin: 0, align: centered ? "center" : "left", valign: centered ? "middle" : "top" },
+            page.map((row, i) => ({
+              text: row.label || "\u00a0",
+              options: { breakLine: true, paraSpaceAfter: (row.lines.length - 1) * spacing.line + gapAfter(i) },
+            })),
+            { x: 0.8, y: BODY_Y, w: labelW, h: BODY_H, margin: 0, align: "left", valign: "top", fontFace: BODY_FONT, fontSize: 22, lineSpacing: spacing.line, bold: true, color: pageStyle.label },
           );
         }
+        body.addText(
+          page.flatMap((row, i) =>
+            row.lines.map((text, k) => ({
+              text,
+              options: { breakLine: true, bold: isCongregation(row.label), paraSpaceAfter: k === row.lines.length - 1 ? gapAfter(i) : 0 },
+            })),
+          ),
+          { ...textStyle, x: textX, y: BODY_Y, w: W - 0.8 - textX, h: BODY_H, margin: 0, align: centered ? "center" : "left", valign: centered ? "middle" : "top" },
+        );
       }
     }
   }
