@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, onchurchWorshipPpt, type WorshipOrderItem } from "@/lib/api-client";
 import { isValidRange, rangeLabel, type BibleRange } from "@/lib/bible-text";
 import { clearMaterialFiles, deletePptHistory, loadMaterialFiles, loadPptHistory, MAX_HISTORY, saveMaterialFiles, savePptHistory, type WorshipPptHistory } from "@/lib/worship-material-store";
-import { addMaterials, bibleRanges, BUILT_IN_READING_NUMBERS, EMPTY_MATERIALS, findContent, isMaterialFile, readingNumber, READING_FOLDER_URL, slideCount, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
+import { addMaterials, bibleRanges, BUILT_IN_READING_NUMBERS, EMPTY_MATERIALS, findContent, isMaterialFile, readingNumber, READING_FOLDER_URL, slideCount, SUPPLEMENTAL_READING_FOLDER_URL, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
 import { createWorshipPptx, downloadFile } from "@/lib/worship-pptx";
 import { DEFAULT_TEMPLATE_ID, SLIDE_H, SLIDE_W, worshipTemplates, type Decor, type WorshipTemplate } from "@/lib/worship-templates";
 
@@ -342,7 +342,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
 
         {service && (
           <div className="worship-ppt-result">
-            <p className="worship-ppt-check"><strong>{fileName}</strong> · 순서와 장 번호를 확인해 주세요. · <a href={READING_FOLDER_URL} target="_blank" rel="noreferrer">교독문 원본</a></p>
+            <p className="worship-ppt-check"><strong>{fileName}</strong> · 순서와 장 번호를 확인해 주세요. · <a href={READING_FOLDER_URL} target="_blank" rel="noreferrer">교독문 JPG 원본</a> · <a href={SUPPLEMENTAL_READING_FOLDER_URL} target="_blank" rel="noreferrer">보충 교독문 PPTX 원본</a></p>
             {services.length > 1 && (
               <div className="worship-ppt-tabs" role="group" aria-label="PPT로 만들 예배">
                 {services.map((s, i) => (

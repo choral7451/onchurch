@@ -1,5 +1,6 @@
 import hymnSlideCounts from "./hymnal-slide-counts.json";
 import driveReadingSlides from "./drive-responsive-reading-slides.json";
+import supplementalReadingPages from "./supplemental-responsive-reading-pages.json";
 import type { BibleRangeResult } from "@/lib/api-client";
 import { isValidRange, parseReferences, rangeLabel, type BibleRange } from "@/lib/bible-text";
 
@@ -16,7 +17,7 @@ export type Materials = {
 
 export const EMPTY_MATERIALS: Materials = { hymns: new Map(), readings: new Map(), creed: null };
 
-export type ContentBlock = { title: string } & ({ paragraphs: string[]; verses?: boolean } | { images: File[] } | { hymn: number; pages: number } | { driveImageIds: string[] });
+export type ContentBlock = { title: string } & ({ paragraphs: string[]; verses?: boolean } | { images: File[] } | { hymn: number; pages: number } | { readingImageUrls: string[] });
 /** 서버에서 받은 구절(키는 rangeLabel). 아직 없으면 불러오는 중이다. */
 export type VerseEntry = ({ version: string } & BibleRangeResult) | { error: string };
 export type VerseLookup = Map<string, VerseEntry>;
@@ -24,8 +25,19 @@ export type VerseLookup = Map<string, VerseEntry>;
 export type ContentNote = { ok: boolean; text: string };
 
 export const READING_FOLDER_URL = "https://drive.google.com/drive/folders/1PD8o9YUkprPGBmGD1B6QVXfix7BesdpT";
-const builtInReadings = new Map(Object.entries(driveReadingSlides).map(([number, slides]) => [Number(number), slides]));
-export const BUILT_IN_READING_NUMBERS = [...builtInReadings.keys()];
+export const SUPPLEMENTAL_READING_FOLDER_URL = "https://drive.google.com/drive/folders/1-WKnF_vQ5aiCAmwEs5rls83No6jDyzRw";
+const builtInReadings = new Map<number, string[]>(
+  Object.entries(driveReadingSlides).map(([number, ids]) => [
+    Number(number),
+    ids.map((id) => `https://drive.usercontent.google.com/download?id=${id}&export=download`),
+  ]),
+);
+for (const [number, pages] of Object.entries(supplementalReadingPages)) {
+  builtInReadings.set(Number(number), Array.from({ length: pages }, (_, index) =>
+    `/worship-reading-slides/${number}/${index + 1}.jpg`,
+  ));
+}
+export const BUILT_IN_READING_NUMBERS = [...builtInReadings.keys()].sort((a, b) => a - b);
 
 export function readingNumber(row: { item: string; detail: string }): number {
   const label = `${row.item} ${row.detail}`;
@@ -165,13 +177,13 @@ export function findContent(row: { item: string; detail: string; text: string },
     const title = `교독문 ${n}번`;
     const uploaded = materials.readings.get(n);
     if (uploaded) return collect([fromMaterial(title, uploaded, "")]);
-    const driveImageIds = builtInReadings.get(n);
-    if (!driveImageIds) {
-      return collect([fromMaterial(title, undefined, `공유 폴더에 없음 · 등록 파일 예: 교독문 ${n}.txt`)]);
+    const readingImageUrls = builtInReadings.get(n);
+    if (!readingImageUrls) {
+      return collect([fromMaterial(title, undefined, `기본 교독문에 없음 · 등록 파일 예: 교독문 ${n}.txt`)]);
     }
     return collect([{
-      block: { title, driveImageIds },
-      note: { ok: true, text: `${title} 이미지 ${driveImageIds.length}장` },
+      block: { title, readingImageUrls },
+      note: { ok: true, text: `${title} 이미지 ${readingImageUrls.length}장` },
     }]);
   }
   if (/사도신경|신앙\s*고백/.test(label)) {
@@ -322,7 +334,7 @@ export function layoutText(block: { title: string; paragraphs: string[]; verses?
 export function slideCount(blocks: ContentBlock[]): number {
   return blocks.reduce((n, b) => {
     if ("hymn" in b) return n + b.pages;
-    if ("driveImageIds" in b) return n + b.driveImageIds.length;
+    if ("readingImageUrls" in b) return n + b.readingImageUrls.length;
     return n + ("images" in b ? b.images.length : layoutText(b).pages.length);
   }, 0);
 }
