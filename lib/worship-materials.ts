@@ -13,7 +13,7 @@ export type Materials = {
 
 export const EMPTY_MATERIALS: Materials = { hymns: new Map(), readings: new Map(), creed: null };
 
-export type ContentBlock = { title: string } & ({ paragraphs: string[]; verses?: boolean } | { images: File[] } | { hymn: number; pages: number } | { reading: number; pages: number });
+export type ContentBlock = { title: string } & ({ paragraphs: string[]; verses?: boolean } | { images: File[] } | { hymn: number; pages: number });
 /** 서버에서 받은 구절(키는 rangeLabel). 아직 없으면 불러오는 중이다. */
 export type VerseEntry = ({ version: string } & BibleRangeResult) | { error: string };
 export type VerseLookup = Map<string, VerseEntry>;
@@ -22,8 +22,7 @@ export type ContentNote = { ok: boolean; text: string; needsCatalog?: true };
 
 const CATALOG_REQUIRED: ContentNote = { ok: true, text: "기본 자료를 불러오는 중…", needsCatalog: true };
 
-export const READING_FOLDER_URL = "https://drive.google.com/drive/folders/1PD8o9YUkprPGBmGD1B6QVXfix7BesdpT";
-export const SUPPLEMENTAL_READING_FOLDER_URL = "https://drive.google.com/drive/folders/1-WKnF_vQ5aiCAmwEs5rls83No6jDyzRw";
+export const READING_FOLDER_URL = "https://drive.google.com/drive/folders/1-WKnF_vQ5aiCAmwEs5rls83No6jDyzRw";
 
 export function readingNumber(row: { item: string; detail: string }): number {
   const label = `${row.item} ${row.detail}`;
@@ -149,12 +148,12 @@ export function findContent(row: { item: string; detail: string; text: string },
     if (uploaded) return collect([fromMaterial(title, uploaded, "")]);
     if (!catalog) return { blocks: [], notes: [CATALOG_REQUIRED] };
     const reading = catalog.readings.find((entry) => entry.number === n);
-    if (!reading) {
+    if (!reading?.paragraphs?.length) {
       return collect([fromMaterial(title, undefined, `기본 교독문에 없음 · 등록 파일 예: 교독문 ${n}.txt`)]);
     }
     return collect([{
-      block: { title, reading: n, pages: reading.pages },
-      note: { ok: true, text: `${title} 이미지 ${reading.pages}장` },
+      block: { title, paragraphs: reading.paragraphs },
+      note: { ok: true, text: `${title} 본문` },
     }]);
   }
   if (/사도신경|신앙\s*고백/.test(label)) {
