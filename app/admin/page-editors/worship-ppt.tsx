@@ -190,11 +190,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
       blocks: r.include ? contents.get(r.id)?.blocks ?? [] : [],
     }));
   const totalSlides = 1 + items.reduce((n, it) => n + 1 + slideCount(it.blocks), 0);
-  const loaded = [
-    materials.hymns.size > 0 && `찬송가 ${materials.hymns.size}곡`,
-    materials.readings.size > 0 && `교독문 ${materials.readings.size}편`,
-    materials.creed && "사도신경",
-  ].filter(Boolean);
+  const hasMaterials = materials.hymns.size > 0 || materials.readings.size > 0 || Boolean(materials.creed);
 
   async function onDownload() {
     setError("");
@@ -243,22 +239,12 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
               : `PDF · JPG · PNG · WEBP / 최대 20MB${remaining === null ? "" : ` · 오늘 ${remaining}번 남음`}`}
           </p>
         </div>
-        <p className="form-hint worship-ppt-privacy">주보는 OpenAI에서 분석해요. 개인정보가 없는 예배 순서 면만 올려 주세요.</p>
-
-        <div className="worship-ppt-materials">
-          {notice && <p className="form-hint" role="status">{notice}</p>}
-          <details className="form-hint">
-            <summary>교회 자료 사용하기{loaded.length > 0 && ` · ${loaded.join(", ")}`}</summary>
-            <p>아래 이름으로 저장한 파일도 ‘주보 올리기’에서 선택할 수 있어요.</p>
-            <ul>
-              <li>찬송가 — 21.jpg 또는 21-1.jpg, 21-2.jpg</li>
-              <li>교독문 — 교독문 23.txt 또는 교독문 23.jpg</li>
-              <li>사도신경 — 사도신경.txt 또는 사도신경.jpg</li>
-            </ul>
-            <p>이름이 다른 이미지는 주보로 분석돼요. 사용 권한이 있는 자료만 올려 주세요. 직접 올린 자료는 이 브라우저에 저장되며 기본 자료보다 우선해요.</p>
-            {loaded.length > 0 && <button type="button" className="worship-ppt-clear" disabled={busy !== null} onClick={() => void onClear()}>저장한 자료 지우기</button>}
-          </details>
-        </div>
+        {(notice || hasMaterials) && (
+          <div className="worship-ppt-materials">
+            {notice && <p className="form-hint" role="status">{notice}</p>}
+            {hasMaterials && <button type="button" className="worship-ppt-clear" disabled={busy !== null} onClick={() => void onClear()}>저장한 자료 지우기</button>}
+          </div>
+        )}
         {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
 
         {service && (
