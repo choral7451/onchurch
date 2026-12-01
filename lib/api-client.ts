@@ -854,6 +854,20 @@ export type LandingStats = {
   steps: LandingProgress[];
   fields: LandingProgress[];
   errors: { label: string; visitors: number; completed: number }[];
+  // 가입 화면에 처음 들어온 경로·머문 시간. 이 기록을 시작한 뒤의 방문만 있다(서버 배포 전이면 없음).
+  signup?: {
+    measured: number;
+    entries: {
+      key: string;
+      label: string;
+      section: string | null;
+      visitors: number;
+      touched: number;
+      completed: number;
+      medianSeconds: number;
+    }[];
+    leftTimes: { bucket: string; visitors: number; touched: number }[];
+  };
   sections: { version: string; visitors: number; items: (LandingProgress & { avgSeconds: number })[] } | null;
   clicks: { name: string; section: string | null; label: string; visitors: number; started?: number; completed: number }[];
   breakdowns: LandingBreakdown[];

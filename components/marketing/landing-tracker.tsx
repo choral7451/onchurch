@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import {
   addLandingSecond,
   flushTrack,
+  markSignupClick,
   setLandingLoadMs,
   startLanding,
   track,
@@ -123,7 +124,10 @@ export function LandingTracker() {
       const place =
         section?.label ?? (el.closest("nav") ? "상단 메뉴" : el.closest("footer") ? "맨 아래" : "화면에 고정된 버튼");
       const label = textOf(el) || el.getAttribute("aria-label") || "이름 없는 버튼";
-      track({ name: clickName(el), key: `${section?.key ?? place}:${label}`, label, section: place });
+      const name = clickName(el);
+      const key = `${section?.key ?? place}:${label}`;
+      track({ name, key, label, section: place });
+      if (name === "click_signup") markSignupClick({ key: `click:${key}`, label, section: place });
     };
     document.addEventListener("click", onClick, true);
 

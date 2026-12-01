@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ApiError, onchurchAuth, saveSessionChurch, saveTokens } from "@/lib/api-client";
 import { AddressPicker } from "@/components/address-picker";
-import { flushTrack, track } from "@/lib/landing-track";
+import { addSignupSecond, flushTrack, startSignup, track } from "@/lib/landing-track";
 import { buildChurchSiteUrl } from "@/lib/site-host";
 
 declare global {
@@ -17,6 +17,7 @@ type PhoneStatus = "idle" | "code-sent" | "verifying" | "verified";
 type FormStatus = "idle" | "submitting" | "error" | "success";
 
 const CODE_TTL_SECONDS = 300;
+const IDLE_MS = 30_000; // 이만큼 아무 조작이 없으면 자리를 비운 것으로 보고 머문 시간을 세지 않는다(랜딩과 같은 기준).
 
 // 회원가입 절차를 없애고, 가입 후 나오던 '시작 가이드'를 앞으로 당긴 통합 위저드.
 // 기본정보[교회명·담임목사·서브도메인]·연락처를 채운 뒤 휴대폰 인증 + 약관 동의를 받아
@@ -124,6 +125,40 @@ export function SignupForm() {
       pos: step * 10,
     });
   }, [step]);
+
+  // 전환 분석용: 어디서 들어와 얼마나 머물렀는지. 위의 첫 단계 기록까지 바로 보내야 하므로 그 아래에 둔다.
+  useEffect(() => {
+    if (!startSignup()) return;
+
+    let lastInput = Date.now();
+    const onInput = () => {
+      lastInput = Date.now();
+    };
+    const inputs = ["scroll", "pointerdown", "pointermove", "keydown", "touchstart", "input"];
+    inputs.forEach((t) => window.addEventListener(t, onInput, { passive: true }));
+
+    const interval = setInterval(() => {
+      if (document.visibilityState !== "visible" || Date.now() - lastInput > IDLE_MS) return;
+      const seconds = addSignupSecond();
+      // 나갈 때 전송이 막히는 브라우저가 있어 중간에도 보낸다. 3·10·30초는 머문 시간을 나누는 기준.
+      if (seconds === 3 || seconds === 10 || seconds === 30 || (seconds > 0 && seconds % 60 === 0)) flushTrack();
+    }, 1000);
+
+    // 1초 뒤에 보내려던 기록을 화면을 떠나기 전에 보낸다.
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flushTrack();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", flushTrack);
+
+    return () => {
+      inputs.forEach((t) => window.removeEventListener(t, onInput));
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", flushTrack);
+      flushTrack();
+    };
+  }, []);
 
   // 전환 분석용: 직접 누르거나 입력한 칸의 '이름'만 기록한다(입력한 내용은 보내지 않는다).
   // 자동 포커스는 방문자가 한 행동이 아니므로 focus 로 세지 않는다.

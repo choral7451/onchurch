@@ -30,7 +30,7 @@ export default function LoginPage() {
 
             <div className="auth-divider"><span>처음이신가요?</span></div>
 
-            <Link href="/signup" className="btn btn-secondary btn-lg" style={{ width: "100%", justifyContent: "center" }}>
+            <Link href="/signup?ref=login" className="btn btn-secondary btn-lg" style={{ width: "100%", justifyContent: "center" }}>
               우리 교회 홈페이지 신청하기
             </Link>
           </div>

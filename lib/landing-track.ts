@@ -11,6 +11,7 @@ const STORAGE_KEY = "oc-visit";
 const VISIT_MS = 7 * 24 * 60 * 60 * 1000;
 const REVISIT_MS = 30 * 60 * 1000;
 const BATCH = 30;
+const ENTRY_CLICK_MS = 60_000; // 가입 버튼을 누른 지 이 시간 안에 가입 화면이 뜨면 그 버튼으로 들어온 것으로 본다.
 
 export type LandingInfo = { version: string; headline: string; sections: { key: string; label: string }[] };
 
@@ -21,6 +22,7 @@ export type TrackEvent = {
     | "click_contact"
     | "click_site"
     | "click_other"
+    | "signup_visit"
     | "signup_step"
     | "signup_field"
     | "signup_error"
@@ -32,6 +34,8 @@ export type TrackEvent = {
   seconds?: number;
 };
 
+type SignupEntry = { key: string; label: string; section?: string };
+
 type Visit = {
   id: string;
   startedAt: number;
@@ -41,6 +45,10 @@ type Visit = {
   loadMs?: number;
   source: Record<string, string | undefined>;
   landing?: LandingInfo;
+  /** 랜딩에서 마지막으로 누른 가입 버튼 */
+  signupClick?: SignupEntry & { at: number };
+  /** 가입 화면에 처음 들어온 경로와, 거기서 실제로 본 누적 시간 */
+  signup?: SignupEntry & { seconds: number };
 };
 
 let visit: Visit | null = null;
@@ -159,4 +167,50 @@ export function addLandingSecond(): number {
 
 export function setLandingLoadMs(ms: number) {
   if (visit) visit.loadMs ??= Math.round(ms);
+}
+
+/** 가입 버튼을 누른 순간을 남긴다. 곧이어 가입 화면이 뜨면 어떤 버튼으로 왔는지 알 수 있다. */
+export function markSignupClick(entry: SignupEntry) {
+  const v = getVisit();
+  if (!v) return;
+  v.signupClick = { ...entry, at: Date.now() };
+  save();
+}
+
+function readSignupEntry(v: Visit): SignupEntry {
+  const ref = new URLSearchParams(window.location.search).get("ref");
+  if (ref === "demo") return { key: "demo", label: "무료체험 시작하기", section: "예시 교회 홈페이지" };
+  if (ref === "login") return { key: "login", label: "우리 교회 홈페이지 신청하기", section: "로그인 화면" };
+  const click = v.signupClick;
+  if (click && Date.now() - click.at < ENTRY_CLICK_MS) {
+    return { key: click.key, label: click.label, section: click.section };
+  }
+  return v.landing
+    ? { key: "unknown", label: "랜딩을 본 뒤 들어옴 (누른 버튼 기록 없음)" }
+    : { key: "direct", label: "가입 화면으로 바로 들어옴" };
+}
+
+function queueSignupVisit({ key, label, section, seconds }: NonNullable<Visit["signup"]>) {
+  pending.set(`signup_visit|${key}`, { name: "signup_visit", key, label, section, seconds });
+}
+
+/** 가입 화면을 봤다고 바로 보낸다. 다시 들어와도 처음 들어온 경로를 유지한다. 기록 대상이 아니면 false. */
+export function startSignup(): boolean {
+  const v = getVisit();
+  if (!v) return false;
+  v.signup ??= { ...readSignupEntry(v), seconds: 0 };
+  queueSignupVisit(v.signup);
+  // 1초 안에 나가도 남도록 기다리지 않는다.
+  flushTrack();
+  return true;
+}
+
+/** 가입 화면에서 실제로 본 시간을 1초 더하고 누적값을 돌려준다. 다음 전송 때 함께 보낸다. */
+export function addSignupSecond(): number {
+  // 가입을 마치면 로그인되므로 그 뒤는 세지 않는다.
+  if (!visit?.signup || isLoggedIn()) return 0;
+  visit.lastAt = Date.now();
+  visit.signup.seconds += 1;
+  queueSignupVisit(visit.signup);
+  return visit.signup.seconds;
 }

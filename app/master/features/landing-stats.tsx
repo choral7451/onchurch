@@ -46,6 +46,14 @@ const CLICK_NAMES: Record<string, string> = {
   click_other: "기타",
 };
 
+// 가입하지 않은 사람이 가입 화면에 머문 시간
+const LEFT_TIMES = [
+  { key: "under3", label: "3초 미만" },
+  { key: "under10", label: "3~10초" },
+  { key: "under30", label: "10~30초" },
+  { key: "over30", label: "30초 이상" },
+];
+
 function kstDay(daysAgo = 0): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(Date.now() - daysAgo * 86_400_000);
 }
@@ -307,6 +315,8 @@ function Report({ data }: { data: LandingStats }) {
         </Card>
       </section>
 
+      {data.signup && <SignupVisits signup={data.signup} started={summary.started} />}
+
       <section>
         <Heading title="랜딩 섹션" note="마지막으로 봄 = 가입 버튼을 누르거나 가입 화면을 보지 않은 사람 기준" />
         {data.sections && (
@@ -384,6 +394,53 @@ function Report({ data }: { data: LandingStats }) {
         />
       </section>
     </div>
+  );
+}
+
+function SignupVisits({ signup, started }: { signup: NonNullable<LandingStats["signup"]>; started: number }) {
+  const times = LEFT_TIMES.map((t) => ({
+    ...t,
+    visitors: signup.leftTimes.find((x) => x.bucket === t.key)?.visitors ?? 0,
+    touched: signup.leftTimes.find((x) => x.bucket === t.key)?.touched ?? 0,
+  }));
+  const left = times.reduce((sum, t) => sum + t.visitors, 0);
+
+  return (
+    <section>
+      <Heading title="가입 화면에 들어온 경로와 머문 시간" note="처음 들어온 경로 기준, 30초 넘게 조작이 없으면 시간을 세지 않음" />
+      <p className="mt-1 text-xs text-gray-500">
+        가입 화면을 본 {num(started)}명 중 {num(signup.measured)}명의 기록입니다. 이 기록을 시작하기 전의 방문은 빠집니다.
+      </p>
+      <Table
+        head={["들어온 경로", "위치", "들어온 사람", "머문 시간(중간값)", "입력칸을 누르거나 입력", "가입 완료"]}
+        rows={signup.entries.map((e) => [
+          e.label,
+          e.section ?? "-",
+          `${num(e.visitors)}명`,
+          duration(e.medianSeconds),
+          `${num(e.touched)}명 (${pct(e.touched, e.visitors)})`,
+          `${num(e.completed)}명 (${pct(e.completed, e.visitors)})`,
+        ])}
+        empty="아직 기록이 없습니다."
+      />
+      {left > 0 && (
+        <>
+          <p className="mt-4 text-xs text-gray-500">가입하지 않은 {num(left)}명이 가입 화면에 머문 시간</p>
+          <Card>
+            {times.map((t) => (
+              <Bar
+                key={t.key}
+                label={t.label}
+                value={t.visitors}
+                max={left}
+                text={`${num(t.visitors)}명 · ${pct(t.visitors, left)}`}
+                sub={t.touched > 0 ? `그중 입력칸을 누르거나 입력 ${num(t.touched)}명` : undefined}
+              />
+            ))}
+          </Card>
+        </>
+      )}
+    </section>
   );
 }
 
