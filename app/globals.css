@@ -2663,64 +2663,96 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 }
 @media (prefers-reduced-motion: reduce) { .home-section-flash { animation-duration: 1.4s; } }
 
-/* 관리자 예배 PPT: 주보 올리기 → 순서 확인·수정 → PPT 내려받기 */
-.worship-ppt-upload { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
-.worship-ppt-upload .form-hint { margin: 0; }
-.worship-ppt-materials { margin-top: 12px; }
-.worship-ppt-materials .form-hint { margin: 0; }
-.worship-ppt-materials .worship-ppt-clear { margin-left: 0; }
-.worship-ppt-clear { margin-left: 8px; padding: 0; border: 0; background: none; font: inherit; color: var(--primary); text-decoration: underline; cursor: pointer; }
-.worship-ppt-content { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--muted); }
-.worship-ppt-content .missing { color: oklch(0.5 0.13 50); }
-.worship-ppt-content label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
-.worship-ppt-fields.form-row .worship-ppt-content input[type="checkbox"] { width: auto; padding: 0; }
-.worship-ppt-content summary { cursor: pointer; }
-.worship-ppt-content details[open] { flex-basis: 100%; }
-.worship-ppt-content textarea { width: 100%; min-height: 96px; margin-top: 6px; }
-.worship-ppt-result { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
-.worship-ppt-check { margin: 0 0 14px; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); word-break: keep-all; overflow-wrap: anywhere; }
-.worship-ppt-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-.worship-ppt-tabs button { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font: inherit; font-size: 13px; color: var(--ink-2); cursor: pointer; }
-.worship-ppt-tabs button[aria-pressed="true"] { border-color: var(--primary); background: var(--primary); color: white; font-weight: 600; }
-.worship-ppt-meta { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 16px; }
-.worship-ppt-meta label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
-.worship-ppt-meta input { min-width: 0; font-weight: 400; }
-.worship-ppt-templates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
-.worship-ppt-templates legend { margin-bottom: 8px; padding: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
-.worship-ppt-template { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+/* 관리자 예배 PPT */
+.admin-section.worship-ppt-section { overflow: visible; }
+.worship-ppt-views { display: flex; align-self: flex-start; flex-wrap: wrap; gap: 3px; padding: 4px; border-radius: 12px; background: var(--surface-2); }
+.worship-ppt-views button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 7px 13px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.worship-ppt-views button[aria-pressed="true"] { background: var(--surface); color: var(--primary-deep); font-weight: 700; box-shadow: 0 1px 3px rgb(0 0 0 / 0.1); }
+.worship-ppt-views button span { min-width: 20px; padding: 1px 5px; border-radius: 999px; background: var(--surface-2); text-align: center; font-variant-numeric: tabular-nums; }
+.worship-ppt-views svg, .worship-ppt-upload .btn svg, .worship-ppt-foot .btn svg, .worship-ppt-history-actions svg { flex: none; width: 16px; height: 16px; }
+.worship-ppt-upload { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.worship-ppt-upload-info { display: grid; gap: 3px; }
+.worship-ppt-upload .form-hint, .worship-ppt-materials .form-hint, .worship-ppt-section-heading .form-hint { margin: 0; }
+.worship-ppt-materials { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.worship-ppt-clear { padding: 0; border: 0; background: none; color: var(--primary-deep); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.worship-ppt-clear:disabled { opacity: .45; cursor: default; }
+.worship-ppt-result { display: grid; gap: 14px; min-width: 0; margin-top: 20px; }
+.worship-ppt-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; min-width: 0; gap: 8px 16px; }
+.worship-ppt-section-heading > div { flex: 1 1 180px; min-width: 0; }
+.worship-ppt-section-heading h3 { margin: 0; color: var(--ink); font-size: 16px; line-height: 1.4; }
+.worship-ppt-section-heading a { color: var(--primary-deep); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+.worship-ppt-check { margin: 3px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.worship-ppt-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.worship-ppt-tabs button { min-height: 38px; padding: 7px 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.worship-ppt-tabs button[aria-pressed="true"] { border-color: var(--primary); background: var(--surface-2); color: var(--primary-deep); font-weight: 700; }
+.worship-ppt-meta { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+.worship-ppt-meta label, .worship-ppt-fields > label { min-width: 0; margin: 0; gap: 4px; color: var(--ink-2); font-size: 12px; font-weight: 600; }
+.worship-ppt-meta input, .worship-ppt-fields > label input { min-width: 0; width: 100%; font-weight: 400; }
+.worship-ppt-template-panel { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.worship-ppt-template-panel > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; color: var(--ink-2); font-size: 13px; list-style: none; cursor: pointer; }
+.worship-ppt-template-panel > summary::-webkit-details-marker { display: none; }
+.worship-ppt-template-panel > summary strong { flex: 1; color: var(--ink); }
+.worship-ppt-template-panel[open] > summary svg { transform: rotate(180deg); }
+.worship-ppt-templates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; margin: 0; padding: 0 12px 12px; border: 0; }
+.worship-ppt-template { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .worship-ppt-template input { position: absolute; opacity: 0; pointer-events: none; }
 .worship-ppt-template:hover { border-color: var(--muted); }
 .worship-ppt-template:has(input:checked) { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .worship-ppt-template:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 3px; }
 .worship-ppt-template-slides { flex: 0 0 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
 .worship-ppt-template-slides svg { display: block; width: 100%; border-radius: 3px; outline: 1px solid var(--line); }
-.worship-ppt-template-name { font-size: 13.5px; font-weight: 600; color: var(--ink); }
-.worship-ppt-template:has(input:checked) .worship-ppt-template-name { color: var(--primary); }
-.worship-ppt-template-hint { font-size: 12.5px; color: var(--muted); }
-.worship-ppt-rows { list-style: none; margin: 0; padding: 0; }
-.worship-ppt-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
-.worship-ppt-num { width: 22px; flex-shrink: 0; text-align: center; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.worship-ppt-fields.form-row { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 6px; }
-.worship-ppt-fields.form-row input { min-width: 0; width: 100%; padding: 9px 10px; }
-.worship-ppt-actions { display: flex; flex-shrink: 0; gap: 2px; }
-.worship-ppt-actions button { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; font-size: 15px; color: var(--muted); cursor: pointer; }
-.worship-ppt-actions button:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
-.worship-ppt-actions button:disabled { opacity: 0.3; cursor: default; }
-.worship-ppt-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.worship-ppt-history { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
-.worship-ppt-history h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: var(--ink); }
-.worship-ppt-history .form-hint { margin: 0 0 8px; }
-.worship-ppt-history ul { list-style: none; margin: 0; padding: 0; }
-.worship-ppt-history li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-.worship-ppt-history li:first-child { border-top: 0; }
-.worship-ppt-history-info { flex: 1 1 200px; min-width: 0; font-size: 13.5px; color: var(--ink); overflow-wrap: anywhere; }
-.worship-ppt-history-info small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
-.worship-ppt-history-actions { display: flex; align-items: center; gap: 4px; }
-@media (max-width: 768px) {
-  .worship-ppt-meta { grid-template-columns: 1fr; }
-  .worship-ppt-templates { grid-template-columns: 1fr; }
-  .worship-ppt-row { align-items: flex-start; gap: 6px; }
-  .worship-ppt-num { padding-top: 10px; }
-  .worship-ppt-fields.form-row { grid-template-columns: 1fr; }
-  .worship-ppt-actions { flex-direction: column; }
+.worship-ppt-template-name { color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.worship-ppt-template:has(input:checked) .worship-ppt-template-name { color: var(--primary-deep); }
+.worship-ppt-template-hint { color: var(--muted); font-size: 12px; }
+.worship-ppt-order-heading { margin-top: 4px; }
+.worship-ppt-order-heading h3 span { margin-left: 4px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.worship-ppt-review { min-height: 34px; padding: 4px 9px; border: 1px solid oklch(0.83 0.09 65); border-radius: 8px; background: oklch(0.97 0.03 75); color: oklch(0.44 0.11 52); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.worship-ppt-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.worship-ppt-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 9px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.worship-ppt-row[data-review] { border-color: oklch(0.81 0.09 65); }
+.worship-ppt-num { display: grid; place-items: center; width: 25px; height: 25px; margin-top: 21px; border-radius: 7px; background: var(--surface-2); color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.worship-ppt-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); gap: 7px; }
+.worship-ppt-fields > label input { padding: 8px 9px; }
+.worship-ppt-actions { display: flex; gap: 2px; margin-top: 19px; }
+.worship-ppt-actions button { min-width: 32px; min-height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font: inherit; font-size: 16px; cursor: pointer; }
+.worship-ppt-actions button:hover:not(:disabled) { background: var(--surface-2); }
+.worship-ppt-actions button:disabled { opacity: .3; cursor: default; }
+.worship-ppt-content { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: var(--ink-2); font-size: 13px; }
+.worship-ppt-content label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.worship-ppt-content input[type="checkbox"] { width: auto; padding: 0; }
+.worship-ppt-content summary { color: var(--primary-deep); cursor: pointer; }
+.worship-ppt-content details[open] { flex-basis: 100%; }
+.worship-ppt-content textarea { width: 100%; min-height: 96px; margin-top: 6px; }
+.worship-ppt-warnings { flex-basis: 100%; margin: 0; padding: 0; list-style: none; color: oklch(0.44 0.11 52); overflow-wrap: anywhere; }
+.worship-ppt-export-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; overflow-wrap: anywhere; }
+.worship-ppt-export-status .form-hint { margin: 0; }
+.worship-ppt-foot { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 -4px 18px rgb(0 0 0 / .06); }
+.worship-ppt-history { display: grid; gap: 12px; }
+.worship-ppt-history-search { display: flex; align-items: center; gap: 7px; flex: 0 1 250px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); }
+.worship-ppt-history-search:focus-within { border-color: var(--primary); }
+.worship-ppt-history-search svg { flex: none; width: 16px; height: 16px; }
+.worship-ppt-history-search input { min-width: 0; width: 100%; min-height: 38px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13px; }
+.worship-ppt-history ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.worship-ppt-history li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.worship-ppt-history-info { flex: 1 1 180px; min-width: 0; color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+.worship-ppt-history-info small { display: block; margin-top: 3px; color: var(--muted); font-size: 12.5px; }
+.worship-ppt-history-actions { display: flex; align-items: center; gap: 12px; }
+.worship-ppt-history-actions .btn { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+.worship-ppt-empty { display: grid; justify-items: center; gap: 8px; margin: 0; padding: 20px 12px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); text-align: center; font-size: 13px; }
+.worship-ppt-empty p { margin: 0; }
+@media (max-width: 960px) {
+  .worship-ppt-foot { bottom: calc(66px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 600px) {
+  .worship-ppt-meta { grid-template-columns: minmax(0, 1fr) minmax(132px, 0.8fr); gap: 8px; }
+  .worship-ppt-template-panel .worship-ppt-templates { grid-template-columns: 1fr; }
+  .worship-ppt-row { grid-template-columns: auto minmax(0, 1fr); }
+  .worship-ppt-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .worship-ppt-fields > label:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .worship-ppt-actions { grid-column: 2; justify-content: flex-end; margin-top: 0; }
+  .worship-ppt-actions button { min-width: 38px; }
+  .worship-ppt-history-search { flex: 1 1 100%; }
+  .worship-ppt-history-actions { flex-basis: 100%; justify-content: flex-end; }
+  .worship-ppt-foot .btn { padding-inline: 10px; font-size: 13px; }
+  .worship-ppt-foot .btn-primary { flex: 1; }
 }

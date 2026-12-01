@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/icons";
 import { ApiError, onchurchWorshipPpt, type WorshipMaterialCatalog, type WorshipOrderItem, type WorshipPptUsage } from "@/lib/api-client";
 import { isValidRange, rangeLabel, type BibleRange } from "@/lib/bible-text";
 import { clearMaterialFiles, deletePptHistory, loadMaterialFiles, loadPptHistory, MAX_HISTORY, saveMaterialFiles, savePptHistory, type WorshipPptHistory } from "@/lib/worship-material-store";
@@ -75,9 +76,76 @@ function TemplatePreview({ template, serviceName }: { template: WorshipTemplate;
   );
 }
 
+function PptHistory({ entries, loaded, error, onDelete, onCreate, canDelete }: {
+  entries: WorshipPptHistory[];
+  loaded: boolean;
+  error: string;
+  onDelete: (entry: WorshipPptHistory) => void;
+  onCreate: () => void;
+  canDelete: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const search = query.trim().toLocaleLowerCase("ko-KR");
+  const rows = entries.map((entry) => ({
+    entry,
+    date: new Date(entry.id).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" }),
+  }));
+  const filtered = rows.filter(({ entry, date }) =>
+    `${entry.fileName} ${entry.templateName} ${date}`.toLocaleLowerCase("ko-KR").includes(search),
+  );
+  return (
+    <section className="worship-ppt-history" aria-labelledby="worship-ppt-history-title">
+      <div className="worship-ppt-section-heading">
+        <div>
+          <h3 id="worship-ppt-history-title">만든 PPT</h3>
+          <p className="form-hint">이 브라우저에 최근 {MAX_HISTORY}개까지 보관돼요.</p>
+        </div>
+        {entries.length > 0 && (
+          <label className="worship-ppt-history-search">
+            <Icon.search aria-hidden="true" />
+            <input type="search" aria-label="만든 PPT 검색" placeholder="파일명, 날짜, 템플릿 검색" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+        )}
+      </div>
+      {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
+      {!loaded && <p className="worship-ppt-empty" role="status">만든 PPT를 불러오는 중…</p>}
+      {loaded && !error && entries.length === 0 && (
+        <div className="worship-ppt-empty">
+          <Icon.clock aria-hidden="true" />
+          <p>아직 만든 PPT가 없어요.</p>
+          <button type="button" className="btn btn-secondary" onClick={onCreate}>PPT 만들기</button>
+        </div>
+      )}
+      {entries.length > 0 && filtered.length === 0 && <p className="worship-ppt-empty" role="status">검색 결과가 없어요.</p>}
+      {filtered.length > 0 && (
+        <ul>
+          {filtered.map(({ entry, date }) => (
+            <li key={entry.id}>
+              <div className="worship-ppt-history-info">
+                <strong>{entry.fileName}</strong>
+                <small><time dateTime={new Date(entry.id).toISOString()}>{date}</time> · {entry.templateName} · {entry.slides}장</small>
+              </div>
+              <div className="worship-ppt-history-actions">
+                <button type="button" className="btn btn-secondary" aria-label={`${entry.fileName} 다시 내려받기`} onClick={() => downloadFile(entry.file, entry.fileName)}>
+                  <Icon.download aria-hidden="true" /> 다시 받기
+                </button>
+                <button type="button" className="worship-ppt-clear" disabled={!canDelete} aria-label={`${entry.fileName} 삭제`} onClick={() => onDelete(entry)}>삭제</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
+  const focusRow = useRef<number | null>(null);
+  const focusResult = useRef(false);
+  const [view, setView] = useState<"editor" | "history">("editor");
+  const [exportedName, setExportedName] = useState("");
   const [busy, setBusy] = useState<"loading" | "reading" | "making" | null>(null);
   const [error, setError] = useState("");
   const [fileName, setFileName] = useState("");
@@ -120,11 +188,13 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
 
   const [history, setHistory] = useState<WorshipPptHistory[]>([]);
   const [historyError, setHistoryError] = useState("");
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   useEffect(() => {
     let cancelled = false;
     loadPptHistory(churchKey)
       .then((list) => { if (!cancelled) setHistory(list); })
-      .catch(() => { if (!cancelled) setHistoryError("전에 만든 PPT를 불러오지 못했어요."); });
+      .catch(() => { if (!cancelled) setHistoryError("전에 만든 PPT를 불러오지 못했어요."); })
+      .finally(() => { if (!cancelled) setHistoryLoaded(true); });
     return () => { cancelled = true; };
   }, [churchKey]);
 
@@ -254,6 +324,8 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
         setError("이 파일에서 예배 순서를 찾지 못했어요. 예배 순서가 있는 면을 선명하게 찍어 다시 올려 주세요.");
         return;
       }
+      focusResult.current = true;
+      setExportedName("");
       setFileName(file.name);
       setServiceDate(res.serviceDate ?? "");
       setServices(res.services.map((s) => ({ name: s.name, rows: s.items.map(toRow) })));
@@ -278,7 +350,14 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     updateService({ rows });
   }
 
+  function addRow() {
+    const row = toRow({ item: "", detail: null, leader: null });
+    focusRow.current = row.id;
+    updateService({ rows: [...service.rows, row] });
+  }
+
   const contents = new Map((service?.rows ?? []).map((r) => [r.id, findContent(r, materials, verses, catalog, canLoadBible)]));
+  const reviewRows = service?.rows.filter((row) => row.include && contents.get(row.id)?.notes.some((note) => !note.ok)) ?? [];
   const needsCatalog = service?.rows.some((row) =>
     row.item.trim() && row.include && contents.get(row.id)?.notes.some((note) => note.needsCatalog),
   );
@@ -300,10 +379,12 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
   async function onDownload() {
     setError("");
     setHistoryError("");
+    setExportedName("");
     setBusy("making");
     try {
       const { file, fileName: pptName } = await createWorshipPptx({ churchName, serviceName: service.name.trim() || "예배", serviceDate, items, template, logoUrl });
       downloadFile(file, pptName);
+      setExportedName(pptName);
       try {
         await savePptHistory(churchKey, { fileName: pptName, templateName: template.name, slides: totalSlides, file });
         setHistory(await loadPptHistory(churchKey));
@@ -330,7 +411,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
 
   return (
     <section
-      className="admin-section"
+      className="admin-section worship-ppt-section"
       // 주보 내용·자료 파일 이름이 화면 녹화(Microsoft Clarity)에 남지 않게 가린다.
       data-clarity-mask="true"
       // 관리자 화면 전체가 교회 정보 저장 폼이라, 입력칸에서 Enter 를 눌러도 저장되지 않게 막는다.
@@ -338,159 +419,213 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     >
       <div className="admin-section-head">
         <h2>예배 PPT 만들기</h2>
-        <p>주보를 올리고 예배 순서를 확인한 뒤 PPT를 내려받으세요.</p>
       </div>
       <div className="admin-section-body">
-        <input
-          ref={fileRef}
-          type="file"
-          multiple
-          accept={ACCEPT}
-          hidden
-          onChange={(e) => {
-            const files = Array.from(e.target.files ?? []);
-            e.target.value = ""; // 같은 파일을 다시 골라도 동작하도록
-            void onFiles(files);
-          }}
-        />
-        <div className="worship-ppt-upload">
-          <button type="button" className={`btn ${service ? "btn-secondary" : "btn-primary"}`} disabled={!ready || busy !== null} onClick={() => fileRef.current?.click()}>
-            {busy === "loading" ? "자료를 읽는 중…" : busy === "reading" ? "주보를 읽는 중…" : service ? "다른 주보 올리기" : "주보 올리기"}
+        <div className="worship-ppt-views" role="group" aria-label="예배 PPT 화면">
+          <button id="worship-ppt-views-start" type="button" aria-pressed={view === "editor"} onClick={() => setView("editor")}>PPT 만들기</button>
+          <button type="button" aria-pressed={view === "history"} onClick={() => setView("history")}>
+            <Icon.clock aria-hidden="true" /> 만든 PPT{history.length > 0 && <span>{history.length}</span>}
           </button>
-          <p className="form-hint" aria-live="polite">
-            {busy === "reading"
-              ? "최대 1분 정도 걸려요."
-              : `PDF · JPG · PNG · WEBP / 최대 20MB`}
-          </p>
-          {usage && (
-            <p className="form-hint" aria-live="polite">
-              {usage.limit === null
-                ? usage.used === undefined
-                  ? "테스트 교회 · 주보 분석 한도 없음"
-                  : `이번 달 주보 분석 ${usage.used}회 사용 (테스트 교회 · 한도 없음)`
-                : `이번 달 주보 분석 ${usage.remaining}회 남음 (교회당 월 ${usage.limit}회)`}
-            </p>
+        </div>
+        <div className="worship-ppt-workspace" hidden={view !== "editor"}>
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            accept={ACCEPT}
+            hidden
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = ""; // 같은 파일을 다시 골라도 동작하도록
+              void onFiles(files);
+            }}
+          />
+          <div className="worship-ppt-upload">
+            <button type="button" className={`btn ${service ? "btn-secondary" : "btn-primary"}`} disabled={!ready || busy !== null} onClick={() => fileRef.current?.click()}>
+              <Icon.image aria-hidden="true" />
+              {busy === "loading" ? "자료를 읽는 중…" : busy === "reading" ? "주보를 읽는 중…" : service ? "다른 주보 올리기" : "주보 올리기"}
+            </button>
+            <div className="worship-ppt-upload-info">
+              <p className="form-hint" aria-live="polite">
+                {busy === "reading"
+                  ? "최대 1분 정도 걸려요."
+                  : `PDF · JPG · PNG · WEBP / 최대 20MB`}
+              </p>
+              {usage && (
+                <p className="form-hint" aria-live="polite">
+                  {usage.limit === null
+                    ? usage.used === undefined
+                      ? "테스트 교회 · 주보 분석 한도 없음"
+                      : `이번 달 주보 분석 ${usage.used}회 사용 (테스트 교회 · 한도 없음)`
+                    : `이번 달 주보 분석 ${usage.remaining}회 남음 (교회당 월 ${usage.limit}회)`}
+                </p>
+              )}
+            </div>
+          </div>
+          {(notice || hasMaterials) && (
+            <div className="worship-ppt-materials">
+              {notice && <p className="form-hint" role="status">{notice}</p>}
+              {hasMaterials && <button type="button" className="worship-ppt-clear" disabled={busy !== null} onClick={() => void onClear()}>저장한 자료 지우기</button>}
+            </div>
+          )}
+          {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
+
+          {service && (
+            <section className="worship-ppt-result" aria-labelledby="worship-ppt-result-title">
+              <div className="worship-ppt-section-heading">
+                <div>
+                  <h3 id="worship-ppt-result-title" tabIndex={-1} ref={(heading) => {
+                    if (heading && focusResult.current && view === "editor") {
+                      focusResult.current = false;
+                      heading.focus();
+                    }
+                  }}>주보 분석 결과</h3>
+                  <p className="worship-ppt-check">{fileName}</p>
+                </div>
+                <a href={READING_FOLDER_URL} target="_blank" rel="noreferrer">교독문 원본</a>
+              </div>
+              {services.length > 1 && (
+                <div className="worship-ppt-tabs" role="group" aria-label="PPT로 만들 예배">
+                  {services.map((s, i) => (
+                    <button key={i} type="button" aria-pressed={i === active} onClick={() => setActive(i)}>{s.name || `예배 ${i + 1}`}</button>
+                  ))}
+                </div>
+              )}
+              <div className="worship-ppt-meta">
+                <label className="form-row">예배 이름
+                  <input value={service.name} maxLength={40} onChange={(e) => updateService({ name: e.target.value })} />
+                </label>
+                <label className="form-row">예배 날짜
+                  <input type="date" value={serviceDate} onChange={(e) => setServiceDate(e.target.value)} />
+                </label>
+              </div>
+              <details className="worship-ppt-template-panel">
+                <summary><span>템플릿</span><strong>{template.name}</strong><Icon.arrowDown aria-hidden="true" /></summary>
+                <fieldset className="worship-ppt-templates" aria-label="PPT 템플릿">
+                  {templates.map((t) => (
+                    <label key={t.id} className="worship-ppt-template">
+                      <input type="radio" name="worship-ppt-template" value={t.id} checked={t.id === template.id} onChange={() => onTemplate(t.id)} />
+                      <TemplatePreview template={t} serviceName={service.name.trim() || "예배"} />
+                      <span className="worship-ppt-template-name">{t.name}</span>
+                      <span className="worship-ppt-template-hint">{t.hint}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              </details>
+              <div className="worship-ppt-section-heading worship-ppt-order-heading">
+                <h3>예배 순서 <span>{service.rows.length}개</span></h3>
+                {reviewRows.length > 0 && (
+                  <button type="button" className="worship-ppt-review" onClick={() => document.getElementById(`worship-ppt-item-${reviewRows[0].id}`)?.focus()}>
+                    확인 필요 {reviewRows.length}개
+                  </button>
+                )}
+              </div>
+              {service.rows.length === 0 && <p className="worship-ppt-empty">‘순서 추가’를 눌러 예배 순서를 입력해 주세요.</p>}
+              <ol className="worship-ppt-rows">
+                {service.rows.map((r, i) => {
+                  const content = contents.get(r.id);
+                  const warnings = content?.notes.filter((note) => !note.ok) ?? [];
+                  const hasContent = Boolean(content?.blocks.length || content?.notes.some((note) => note.needsCatalog));
+                  return (
+                    <li key={r.id} className="worship-ppt-row" data-review={r.include && warnings.length > 0 ? true : undefined}>
+                      <span className="worship-ppt-num" aria-hidden="true">{i + 1}</span>
+                      <div className="worship-ppt-fields">
+                        <label className="form-row">순서
+                          <input
+                            id={`worship-ppt-item-${r.id}`}
+                            ref={(input) => {
+                              if (input && focusRow.current === r.id) {
+                                focusRow.current = null;
+                                input.focus();
+                              }
+                            }}
+                            aria-label={`${i + 1}번 순서`} placeholder="예: 찬송" maxLength={40} value={r.item}
+                            aria-describedby={r.include && warnings.length ? `worship-ppt-warning-${r.id}` : undefined}
+                            onChange={(e) => updateRow(r.id, { item: e.target.value })}
+                          />
+                        </label>
+                        <label className="form-row">내용
+                          <input aria-label={`${i + 1}번 내용`} placeholder="예: 21장" maxLength={120} value={r.detail} onChange={(e) => updateRow(r.id, { detail: e.target.value })} />
+                        </label>
+                        <label className="form-row">담당
+                          <input aria-label={`${i + 1}번 맡은 사람`} placeholder="예: 다같이" maxLength={40} value={r.leader} onChange={(e) => updateRow(r.id, { leader: e.target.value })} />
+                        </label>
+                        <div className="worship-ppt-content">
+                          {readingNumbers.length > 0 && /교독/.test(`${r.item} ${r.detail}`) && (
+                            <select
+                              aria-label={`${i + 1}번 순서 기본 교독문`}
+                              value={readingNumbers.includes(readingNumber(r)) ? readingNumber(r) : ""}
+                              onChange={(e) => updateRow(r.id, { item: "교독문", detail: `${e.target.value}번` })}
+                            >
+                              <option value="" disabled>기본 교독문 선택</option>
+                              {readingNumbers.map((number) => <option key={number} value={number}>{number}번</option>)}
+                            </select>
+                          )}
+                          {hasContent && (
+                            <label><input type="checkbox" checked={r.include} onChange={(e) => updateRow(r.id, { include: e.target.checked })} /> 자료 포함</label>
+                          )}
+                          <details>
+                            <summary>직접 입력{r.text.trim() ? " · 작성됨" : ""}</summary>
+                            <textarea aria-label={`${i + 1}번 내용 직접 입력`} rows={4} value={r.text} placeholder="여기에 적으면 불러온 자료 대신 이 내용이 들어가요." onChange={(e) => updateRow(r.id, { text: e.target.value })} />
+                          </details>
+                          {r.include && warnings.length > 0 && (
+                            <ul id={`worship-ppt-warning-${r.id}`} className="worship-ppt-warnings">
+                              {warnings.map((note, k) => <li key={k}>{note.text}</li>)}
+                            </ul>
+                          )}
+                        </div>
+                      </div>
+                      <div className="worship-ppt-actions">
+                        <button type="button" disabled={i === 0} onClick={() => moveRow(i, -1)} aria-label={`${i + 1}번 위로`}>↑</button>
+                        <button type="button" disabled={i === service.rows.length - 1} onClick={() => moveRow(i, 1)} aria-label={`${i + 1}번 아래로`}>↓</button>
+                        <button type="button" onClick={() => updateService({ rows: service.rows.filter((x) => x.id !== r.id) })} aria-label={`${i + 1}번 삭제`}>×</button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+              {currentCatalog && !catalog && (
+                <p className="form-hint" role="status">
+                  기본 예배 자료를 불러오지 못했어요.
+                  <button type="button" className="worship-ppt-clear" onClick={() => {
+                    setCatalogResult(undefined);
+                    setCatalogAttempt((attempt) => attempt + 1);
+                  }}>다시 불러오기</button>
+                </p>
+              )}
+              {verseFailed && (
+                <p className="form-hint" role="status">
+                  불러오지 못한 성경 본문이 있어요.
+                  <button type="button" className="worship-ppt-clear" onClick={() => setVerses((current) => new Map([...current].filter(([, v]) => !("error" in v))))}>다시 불러오기</button>
+                </p>
+              )}
+              {exportedName && (
+                <div className="worship-ppt-export-status">
+                  <p className="form-hint" role="status">{exportedName} 다운로드를 시작했어요.</p>
+                  {historyError && <p className="form-hint" role="alert">{historyError}</p>}
+                  {!historyError && history.length > 0 && (
+                    <button type="button" className="worship-ppt-clear" onClick={() => {
+                      setView("history");
+                      document.getElementById("worship-ppt-views-start")?.focus();
+                    }}>만든 PPT 보기</button>
+                  )}
+                </div>
+              )}
+              <div className="worship-ppt-foot">
+                <button type="button" className="btn btn-secondary" onClick={addRow}>+ 순서 추가</button>
+                <button type="button" className="btn btn-primary" disabled={busy !== null || items.length === 0 || waiting.size > 0 || needsCatalog} onClick={() => void onDownload()}>
+                  <Icon.download aria-hidden="true" /> {downloadLabel}
+                </button>
+              </div>
+            </section>
           )}
         </div>
-        {(notice || hasMaterials) && (
-          <div className="worship-ppt-materials">
-            {notice && <p className="form-hint" role="status">{notice}</p>}
-            {hasMaterials && <button type="button" className="worship-ppt-clear" disabled={busy !== null} onClick={() => void onClear()}>저장한 자료 지우기</button>}
-          </div>
-        )}
-        {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
-
-        {service && (
-          <div className="worship-ppt-result">
-            <p className="worship-ppt-check"><strong>{fileName}</strong> · 순서와 장 번호를 확인해 주세요. · <a href={READING_FOLDER_URL} target="_blank" rel="noreferrer">교독문 PPTX 원본</a></p>
-            {services.length > 1 && (
-              <div className="worship-ppt-tabs" role="group" aria-label="PPT로 만들 예배">
-                {services.map((s, i) => (
-                  <button key={i} type="button" aria-pressed={i === active} onClick={() => setActive(i)}>{s.name || `예배 ${i + 1}`}</button>
-                ))}
-              </div>
-            )}
-            <div className="worship-ppt-meta">
-              <label className="form-row">예배 이름
-                <input value={service.name} maxLength={40} onChange={(e) => updateService({ name: e.target.value })} />
-              </label>
-              <label className="form-row">예배 날짜
-                <input type="date" value={serviceDate} onChange={(e) => setServiceDate(e.target.value)} />
-              </label>
-            </div>
-            <fieldset className="worship-ppt-templates">
-              <legend>템플릿</legend>
-              {templates.map((t) => (
-                <label key={t.id} className="worship-ppt-template">
-                  <input type="radio" name="worship-ppt-template" value={t.id} checked={t.id === template.id} onChange={() => onTemplate(t.id)} />
-                  <TemplatePreview template={t} serviceName={service.name.trim() || "예배"} />
-                  <span className="worship-ppt-template-name">{t.name}</span>
-                  <span className="worship-ppt-template-hint">{t.hint}</span>
-                </label>
-              ))}
-            </fieldset>
-            <ol className="worship-ppt-rows">
-              {service.rows.map((r, i) => (
-                <li key={r.id} className="worship-ppt-row">
-                  <span className="worship-ppt-num" aria-hidden="true">{i + 1}</span>
-                  <div className="worship-ppt-fields form-row">
-                    <input aria-label={`${i + 1}번 순서`} placeholder="순서 (예: 찬송)" maxLength={40} value={r.item} onChange={(e) => updateRow(r.id, { item: e.target.value })} />
-                    <input aria-label={`${i + 1}번 내용`} placeholder="내용 (예: 21장, 시편 23:1-6)" maxLength={120} value={r.detail} onChange={(e) => updateRow(r.id, { detail: e.target.value })} />
-                    <input aria-label={`${i + 1}번 맡은 사람`} placeholder="맡은 사람" maxLength={40} value={r.leader} onChange={(e) => updateRow(r.id, { leader: e.target.value })} />
-                    <div className="worship-ppt-content">
-                      {readingNumbers.length > 0 && /교독/.test(`${r.item} ${r.detail}`) && (
-                        <select
-                          aria-label={`${i + 1}번 순서 기본 교독문`}
-                          value={readingNumbers.includes(readingNumber(r)) ? readingNumber(r) : ""}
-                          onChange={(e) => updateRow(r.id, { item: "교독문", detail: `${e.target.value}번` })}
-                        >
-                          <option value="" disabled>기본 교독문 선택</option>
-                          {readingNumbers.map((number) => <option key={number} value={number}>{number}번</option>)}
-                        </select>
-                      )}
-                      {contents.get(r.id)?.notes.filter((n) => !n.ok).map((n, k) => <span key={k} className="missing">{n.text}</span>)}
-                      {((contents.get(r.id)?.blocks.length ?? 0) > 0 || contents.get(r.id)?.notes.some((note) => note.needsCatalog)) && (
-                        <label><input type="checkbox" checked={r.include} onChange={(e) => updateRow(r.id, { include: e.target.checked })} /> 자료 포함</label>
-                      )}
-                      <details>
-                        <summary>직접 입력{r.text.trim() ? " · 작성됨" : ""}</summary>
-                        <textarea aria-label={`${i + 1}번 내용 직접 입력`} rows={4} value={r.text} placeholder="여기에 적으면 불러온 자료 대신 이 내용이 들어가요." onChange={(e) => updateRow(r.id, { text: e.target.value })} />
-                      </details>
-                    </div>
-                  </div>
-                  <div className="worship-ppt-actions">
-                    <button type="button" disabled={i === 0} onClick={() => moveRow(i, -1)} aria-label={`${i + 1}번 위로`}>↑</button>
-                    <button type="button" disabled={i === service.rows.length - 1} onClick={() => moveRow(i, 1)} aria-label={`${i + 1}번 아래로`}>↓</button>
-                    <button type="button" onClick={() => updateService({ rows: service.rows.filter((x) => x.id !== r.id) })} aria-label={`${i + 1}번 삭제`}>×</button>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            {currentCatalog && !catalog && (
-              <p className="form-hint" role="status">
-                기본 예배 자료를 불러오지 못했어요.
-                <button type="button" className="worship-ppt-clear" onClick={() => {
-                  setCatalogResult(undefined);
-                  setCatalogAttempt((attempt) => attempt + 1);
-                }}>다시 불러오기</button>
-              </p>
-            )}
-            {verseFailed && (
-              <p className="form-hint" role="status">
-                불러오지 못한 성경 본문이 있어요.
-                <button type="button" className="worship-ppt-clear" onClick={() => setVerses((current) => new Map([...current].filter(([, v]) => !("error" in v))))}>다시 불러오기</button>
-              </p>
-            )}
-            <div className="worship-ppt-foot">
-              <button type="button" className="btn btn-secondary" onClick={() => updateService({ rows: [...service.rows, toRow({ item: "", detail: null, leader: null })] })}>순서 추가</button>
-              <button type="button" className="btn btn-primary" disabled={busy !== null || items.length === 0 || waiting.size > 0 || needsCatalog} onClick={() => void onDownload()}>
-                {downloadLabel}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {(history.length > 0 || historyError) && (
-          <div className="worship-ppt-history">
-            <h3>만든 PPT</h3>
-            <p className="form-hint">이 브라우저에만 최근 {MAX_HISTORY}개까지 보관해요.</p>
-            {historyError && <p className="phone-msg phone-msg-error" role="alert">{historyError}</p>}
-            <ul>
-              {history.map((h) => (
-                <li key={h.id}>
-                  <span className="worship-ppt-history-info">
-                    {h.fileName}
-                    <small>{new Date(h.id).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" })}, {h.templateName} 템플릿, {h.slides}장</small>
-                  </span>
-                  <span className="worship-ppt-history-actions">
-                    <button type="button" className="btn btn-secondary" aria-label={`${h.fileName} 다시 내려받기`} onClick={() => downloadFile(h.file, h.fileName)}>다시 내려받기</button>
-                    <button type="button" className="worship-ppt-clear" aria-label={`${h.fileName} 삭제`} onClick={() => void onDeleteHistory(h)}>삭제</button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <div hidden={view !== "history"}>
+          <PptHistory entries={history} loaded={historyLoaded} error={historyError} canDelete={busy !== "making"} onDelete={(entry) => void onDeleteHistory(entry)} onCreate={() => {
+            setView("editor");
+            document.getElementById("worship-ppt-views-start")?.focus();
+          }} />
+        </div>
       </div>
     </section>
   );
