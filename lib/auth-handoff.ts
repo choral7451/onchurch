@@ -19,7 +19,8 @@ import { safePath } from "@/lib/safe-path";
 //
 // 비밀값은 주소에 넣지 않으므로 코드만 훔치거나 남에게 심어서는 로그인할 수 없다.
 // 링크를 누른 기록(markHandoff)이 없으면 issue 를 거절한다 — 페이지를 여는 것만으로 로그인이 넘어가지 않는다.
-// 어느 단계에서든 실패하면 로그인하지 않은 채 원래 가려던 곳으로 간다.
+// 도착 사이트에 다른 계정이 로그인돼 있어도 링크를 누른 계정으로 바꾼다. 그대로 두면 다른 교회의 관리자 페이지가 열린다.
+// 실패했을 때 도착 사이트에 로그인이 남아 있으면 누구 것인지 알 수 없으므로 그 화면을 열지 않고 로그인 화면으로 보낸다.
 
 // "onchurch." 로 시작하면 다른 탭의 로그인 감지(storage 이벤트)가 깨어나므로 다른 접두사를 쓴다.
 const INTENT_KEY = "oc-handoff-intent";
@@ -80,6 +81,16 @@ export function handoffHome(site: HandoffSite): string {
   return site.kind === "root" ? "/admin" : "/";
 }
 
+/** 도착 사이트의 로그인 화면 */
+export function handoffLogin(site: HandoffSite, next?: string): string {
+  return site.kind === "church" && next ? `/login?${new URLSearchParams({ next })}` : "/login";
+}
+
+// 로그인을 이어 주지 못했을 때 갈 곳. 로그인이 없으면 남의 계정이 보일 일이 없으므로 원래 가려던 곳으로 간다.
+function fallback(site: HandoffSite, next = handoffHome(site)): string {
+  return isLoggedIn() ? handoffLogin(site, next) : next;
+}
+
 // 만료된 로그인을 '로그인됨'으로 보지 않도록 먼저 갱신해 본다(무효면 여기서 지워진다).
 async function signedIn(site: HandoffSite): Promise<boolean> {
   const check = () => (site.kind === "root" ? isLoggedIn() : isLoggedInForChurch(site.slug));
@@ -94,7 +105,6 @@ function peerUrl(site: HandoffSite, params: Record<string, string>): string {
 
 async function start(site: HandoffSite, query: URLSearchParams): Promise<string> {
   const next = safePath(query.get("next")) ?? handoffHome(site);
-  if (await signedIn(site)) return next;
   try {
     const verifier = randomToken();
     const state = randomToken();
@@ -102,7 +112,7 @@ async function start(site: HandoffSite, query: URLSearchParams): Promise<string>
     sessionStorage.setItem(PENDING_PREFIX + state, JSON.stringify({ verifier, next }));
     return peerUrl(site, { mode: "issue", state, challenge });
   } catch {
-    return next;
+    return fallback(site, next);
   }
 }
 
@@ -139,21 +149,21 @@ async function callback(site: HandoffSite, query: URLSearchParams, hash: string)
     pending = null;
   }
   // 이 탭에서 시작한 요청이 아니면 코드를 쓰지 않는다(남의 계정으로 로그인시키는 링크 방지).
-  if (!pending) return handoffHome(site);
+  if (!pending) return fallback(site);
 
   const next = safePath(pending.next) ?? handoffHome(site);
   const code = new URLSearchParams(hash.replace(/^#/, "")).get("code") ?? "";
-  if (!TOKEN_43.test(code)) return next;
+  if (!TOKEN_43.test(code)) return fallback(site, next);
   try {
     // 남아 있던 예전 토큰의 갱신(AuthBootstrap)이 늦게 끝나 새 로그인을 덮어쓰거나 지우지 않게 먼저 끝낸다.
     await refreshTokens();
     const tokens = await onchurchAuth.redeemHandoff({ code, verifier: pending.verifier });
     saveTokens(tokens);
-    if (site.kind === "church") saveSessionChurch(site.slug);
+    saveSessionChurch(site.slug);
+    return next;
   } catch {
-    // 로그인만 안 된 채로 이동한다.
+    return fallback(site, next);
   }
-  return next;
 }
 
 /** 현재 주소의 단계를 처리하고, 이어서 이동할 주소를 돌려준다. */
@@ -169,6 +179,6 @@ export async function runHandoff(site: HandoffSite): Promise<string> {
     case "callback":
       return callback(site, query, hash);
     default:
-      return handoffHome(site);
+      return fallback(site);
   }
 }

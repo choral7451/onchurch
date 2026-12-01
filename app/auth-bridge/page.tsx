@@ -20,7 +20,7 @@ export default async function AuthBridgePage({ searchParams }: { searchParams: P
   if (host === HANDOFF_ROOT_HOST) {
     const { church } = await searchParams;
     const peerHost = typeof church === "string" ? await findCustomHost(church) : null;
-    if (typeof church !== "string" || !peerHost) redirect("/admin");
+    if (typeof church !== "string" || !peerHost) redirect("/login");
     return <AuthBridge site={{ kind: "root", slug: church, peer: `https://${peerHost}` }} />;
   }
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SITE_DATA } from "@/lib/site-data";
+import { AccountGuard } from "@/components/shell/account-guard";
 import { AdminApp } from "./admin-app";
 
 export const metadata: Metadata = {
@@ -9,30 +10,34 @@ export const metadata: Metadata = {
 
 export default function AdminPage() {
   return (
-    <AdminApp
-      initial={{
-        slug: "",
-        brand: {
-          name: "",
-          eng: "",
-          tagline: "",
-          address: "",
-          phone: "",
-          email: "",
-          representative: "",
-          businessNo: "",
-          logoUrl: null,
-        },
-        nav: SITE_DATA.nav.filter((n) => n.id !== "home"),
-        notices: SITE_DATA.notices,
-        noticeCategories: SITE_DATA.noticeCategories,
-        events: SITE_DATA.events,
-        pastor: SITE_DATA.pastor,
-        vision: SITE_DATA.vision,
-        history: SITE_DATA.history,
-        staff: SITE_DATA.staff,
-        transportation: SITE_DATA.transportation,
-      }}
-    />
+    <>
+      {/* AdminApp 이 요청을 보내기 전에 계정을 고정해야 하므로 먼저 둔다. */}
+      <AccountGuard />
+      <AdminApp
+        initial={{
+          slug: "",
+          brand: {
+            name: "",
+            eng: "",
+            tagline: "",
+            address: "",
+            phone: "",
+            email: "",
+            representative: "",
+            businessNo: "",
+            logoUrl: null,
+          },
+          nav: SITE_DATA.nav.filter((n) => n.id !== "home"),
+          notices: SITE_DATA.notices,
+          noticeCategories: SITE_DATA.noticeCategories,
+          events: SITE_DATA.events,
+          pastor: SITE_DATA.pastor,
+          vision: SITE_DATA.vision,
+          history: SITE_DATA.history,
+          staff: SITE_DATA.staff,
+          transportation: SITE_DATA.transportation,
+        }}
+      />
+    </>
   );
 }

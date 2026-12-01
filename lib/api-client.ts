@@ -244,6 +244,36 @@ export function getCurrentUserName(): string | null {
   return typeof name === "string" && name.trim() ? name : null;
 }
 
+// 쿠키는 모든 탭이 함께 쓰므로 다른 탭에서 로그인하면 이 탭의 요청도 새 계정으로 나간다.
+// 관리자 페이지는 열 때의 계정을 고정해, 예전 탭의 내용이 다른 교회에 저장되지 않게 한다(components/shell/account-guard.tsx).
+export const ACCOUNT_CHANGED_EVENT = "onchurch-account-changed";
+let pinnedUserId: number | null = null;
+
+/** 지금 계정으로 고정한다. 돌려받은 함수를 부르면 풀린다. */
+export function pinAccount(): () => void {
+  pinnedUserId = getCurrentUserId();
+  return () => {
+    pinnedUserId = null;
+  };
+}
+
+// 로그아웃(null)은 계정이 바뀐 것으로 보지 않는다 — 기존 401 처리에 맡긴다.
+function isOtherAccount(userId: number | null): boolean {
+  const current = getCurrentUserId();
+  return userId !== null && current !== null && current !== userId;
+}
+
+/** 고정한 계정과 지금 로그인된 계정이 다른가? */
+export function isAccountChanged(): boolean {
+  return isOtherAccount(pinnedUserId);
+}
+
+// 401 로 던지면 화면이 새 계정의 로그인까지 지우므로 409 를 쓴다.
+function accountChangedError(): ApiError {
+  window.dispatchEvent(new Event(ACCOUNT_CHANGED_EVENT));
+  return new ApiError("다른 계정으로 로그인되어 요청을 처리하지 않았습니다. 새로고침한 뒤 다시 시도해주세요.", "ACCOUNT_CHANGED", 409);
+}
+
 async function rawRequest<T>(path: string, opts: RequestOpts, accessToken: string | null): Promise<{ ok: true; data: T } | { ok: false; status: number; code: string; message: string }> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -290,6 +320,7 @@ export function refreshTokens(): Promise<AuthTokens | null> {
   const accessToken = getAccessToken();
   const refreshToken = getRefreshToken();
   if (!accessToken || !refreshToken) return Promise.resolve(null);
+  const userId = getCurrentUserId();
 
   const p = (async () => {
     const result = await rawRequest<AuthTokens>(
@@ -297,6 +328,8 @@ export function refreshTokens(): Promise<AuthTokens | null> {
       { method: "POST", body: JSON.stringify({ accessToken, refreshToken }) },
       null,
     );
+    // 기다리는 사이 다른 탭에서 계정을 바꾸거나 로그아웃했으면, 예전 계정의 결과로 덮어쓰거나 지우지 않는다.
+    if (getCurrentUserId() !== userId) return null;
     if (result.ok) {
       saveTokens(result.data);
       return result.data;
@@ -324,11 +357,14 @@ function isAccessTokenExpired(): boolean {
 }
 
 async function request<T>(path: string, opts: RequestOpts = {}): Promise<T> {
+  const userId = opts.auth ? getCurrentUserId() : null;
+  if (opts.auth && isAccountChanged()) throw accountChangedError();
   let accessToken = opts.auth ? getAccessToken() : null;
   // 선택 인증 API(공개 갤러리 등)는 만료된 토큰을 보내도 401 없이 익명 취급되므로,
   // 만료가 확인되면 요청 전에 미리 갱신한다. (갱신 실패 시 기존 토큰으로 그대로 시도)
   if (accessToken && isAccessTokenExpired()) {
     const refreshed = await refreshTokens();
+    if (isOtherAccount(userId)) throw accountChangedError();
     if (refreshed) accessToken = refreshed.accessToken;
   }
   const result = await rawRequest<T>(path, opts, accessToken);
@@ -338,6 +374,8 @@ async function request<T>(path: string, opts: RequestOpts = {}): Promise<T> {
   // 401 + auth 요청이면 refresh 한 번 시도 (single-flight 공유)
   if (result.status === 401 && opts.auth) {
     const refreshed = await refreshTokens();
+    // 처음 보낸 계정이 아니면 다시 보내지 않는다.
+    if (isOtherAccount(userId)) throw accountChangedError();
     if (refreshed) {
       const retry = await rawRequest<T>(path, opts, refreshed.accessToken);
       if (retry.ok) return retry.data;
