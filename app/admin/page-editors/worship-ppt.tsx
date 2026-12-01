@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, onchurchWorshipPpt, type WorshipOrderItem } from "@/lib/api-client";
 import { isValidRange, rangeLabel, type BibleRange } from "@/lib/bible-text";
-import { clearMaterialFiles, loadMaterialFiles, saveMaterialFiles } from "@/lib/worship-material-store";
+import { clearMaterialFiles, deletePptHistory, loadMaterialFiles, loadPptHistory, MAX_HISTORY, saveMaterialFiles, savePptHistory, type WorshipPptHistory } from "@/lib/worship-material-store";
 import { addMaterials, bibleRanges, BUILT_IN_READING_TITLES, EMPTY_MATERIALS, findContent, isMaterialFile, slideCount, slideDetail, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
-import { downloadWorshipPptx } from "@/lib/worship-pptx";
+import { createWorshipPptx, downloadFile } from "@/lib/worship-pptx";
 import { DEFAULT_TEMPLATE_ID, SLIDE_H, SLIDE_W, worshipTemplates, type Decor, type WorshipTemplate } from "@/lib/worship-templates";
 
 // 주보(PDF·사진)를 올리면 AI 가 예배 순서를 찾아 주고, 확인·수정한 뒤 PPT 로 내려받는 화면.
@@ -106,6 +106,16 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
         setTemplateId(readTemplateId(churchKey) ?? DEFAULT_TEMPLATE_ID);
         setReady(true);
       });
+    return () => { cancelled = true; };
+  }, [churchKey]);
+
+  const [history, setHistory] = useState<WorshipPptHistory[]>([]);
+  const [historyError, setHistoryError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    loadPptHistory(churchKey)
+      .then((list) => { if (!cancelled) setHistory(list); })
+      .catch(() => { if (!cancelled) setHistoryError("전에 만든 PPT를 불러오지 못했어요."); });
     return () => { cancelled = true; };
   }, [churchKey]);
 
@@ -258,13 +268,32 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
 
   async function onDownload() {
     setError("");
+    setHistoryError("");
     setBusy("making");
     try {
-      await downloadWorshipPptx({ churchName, serviceName: service.name.trim() || "예배", serviceDate, items, template, logoUrl });
+      const { file, fileName: pptName } = await createWorshipPptx({ churchName, serviceName: service.name.trim() || "예배", serviceDate, items, template, logoUrl });
+      downloadFile(file, pptName);
+      try {
+        await savePptHistory(churchKey, { fileName: pptName, templateName: template.name, slides: totalSlides, file });
+        setHistory(await loadPptHistory(churchKey));
+      } catch {
+        setHistoryError("PPT는 만들었지만 이 브라우저에 저장하지 못했어요. 내려받은 파일을 보관해 주세요.");
+      }
     } catch (e) {
       setError(e instanceof Error && e.message.endsWith("확인해 주세요.") ? e.message : "PPT를 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function onDeleteHistory(entry: WorshipPptHistory) {
+    if (!window.confirm(`‘${entry.fileName}’을 만든 PPT 목록에서 지울까요? 이미 내려받은 파일은 지워지지 않아요.`)) return;
+    setHistoryError("");
+    try {
+      await deletePptHistory(churchKey, entry.id);
+      setHistory((list) => list.filter((h) => h.id !== entry.id));
+    } catch {
+      setHistoryError("PPT를 지우지 못했어요. 잠시 후 다시 시도해 주세요.");
     }
   }
 
@@ -389,6 +418,28 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
                 {busy === "making" ? "PPT 만드는 중…" : waiting.size > 0 ? "성경 본문 불러오는 중…" : `PPT 내려받기 (${totalSlides}장)`}
               </button>
             </div>
+          </div>
+        )}
+
+        {(history.length > 0 || historyError) && (
+          <div className="worship-ppt-history">
+            <h3>만든 PPT</h3>
+            <p className="form-hint">이 브라우저에만 최근 {MAX_HISTORY}개까지 보관해요.</p>
+            {historyError && <p className="phone-msg phone-msg-error" role="alert">{historyError}</p>}
+            <ul>
+              {history.map((h) => (
+                <li key={h.id}>
+                  <span className="worship-ppt-history-info">
+                    {h.fileName}
+                    <small>{new Date(h.id).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" })}, {h.templateName} 템플릿, {h.slides}장</small>
+                  </span>
+                  <span className="worship-ppt-history-actions">
+                    <button type="button" className="btn btn-secondary" aria-label={`${h.fileName} 다시 내려받기`} onClick={() => downloadFile(h.file, h.fileName)}>다시 내려받기</button>
+                    <button type="button" className="worship-ppt-clear" aria-label={`${h.fileName} 삭제`} onClick={() => void onDeleteHistory(h)}>삭제</button>
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>

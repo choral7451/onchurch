@@ -2,7 +2,7 @@ import { onchurchWorshipPpt, type WorshipOrderItem } from "@/lib/api-client";
 import { BODY_TEXT, isCongregation, layoutText, type ContentBlock } from "@/lib/worship-materials";
 import { BODY_FONT, SLIDE_H as H, SLIDE_W as W, type Decor, type WorshipTemplate } from "@/lib/worship-templates";
 
-// 예배 순서 → PPT(.pptx). 브라우저에서 만들어 바로 내려받는다.
+// 예배 순서 → PPT(.pptx). 서버를 거치지 않고 브라우저에서 만든다.
 
 export type WorshipPptInput = {
   churchName: string;
@@ -71,7 +71,19 @@ async function loadLogo(url: string): Promise<{ data: string; ratio: number } | 
   }
 }
 
-export async function downloadWorshipPptx(input: WorshipPptInput): Promise<void> {
+export function downloadFile(file: Blob, fileName: string): void {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // 바로 지우면 내려받기가 시작되지 않는 브라우저가 있다.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export async function createWorshipPptx(input: WorshipPptInput): Promise<{ file: Blob; fileName: string }> {
   const [{ default: PptxGenJS }, logo] = await Promise.all([
     import("pptxgenjs"),
     input.logoUrl ? loadLogo(input.logoUrl) : Promise.resolve(null),
@@ -176,5 +188,9 @@ export async function downloadWorshipPptx(input: WorshipPptInput): Promise<void>
   }
 
   const safeName = [input.serviceDate, input.serviceName].filter(Boolean).join(" ").replace(/[\\/:*?"<>|]/g, "").trim();
-  await pptx.writeFile({ fileName: `${safeName || "예배"}.pptx` });
+  const data = (await pptx.write({ outputType: "arraybuffer" })) as ArrayBuffer;
+  return {
+    file: new Blob([data], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }),
+    fileName: `${safeName || "예배"}.pptx`,
+  };
 }
