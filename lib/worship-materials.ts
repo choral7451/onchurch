@@ -1,11 +1,7 @@
-import hymnSlideCounts from "./hymnal-slide-counts.json";
-import driveReadingSlides from "./drive-responsive-reading-slides.json";
-import supplementalReadingPages from "./supplemental-responsive-reading-pages.json";
-import type { BibleRangeResult } from "@/lib/api-client";
+import type { BibleRangeResult, WorshipMaterialCatalog } from "@/lib/api-client";
 import { isValidRange, parseReferences, rangeLabel, type BibleRange } from "@/lib/bible-text";
 
-// 예배 PPT 에 넣을 자료. 성경 본문은 서버에서 필요한 구절만 받고,
-// 직접 등록한 자료는 브라우저에 보관하고, 찬송가 악보가 없으면 작은자료실의 배경 있는 자료를 사용한다.
+// 예배 PPT 기본 자료와 성경 본문은 서버에서 받고, 직접 등록한 파일은 브라우저에 보관한다.
 
 type Material = { text: string } | { images: File[] };
 
@@ -17,27 +13,17 @@ export type Materials = {
 
 export const EMPTY_MATERIALS: Materials = { hymns: new Map(), readings: new Map(), creed: null };
 
-export type ContentBlock = { title: string } & ({ paragraphs: string[]; verses?: boolean } | { images: File[] } | { hymn: number; pages: number } | { readingImageUrls: string[] });
+export type ContentBlock = { title: string } & ({ paragraphs: string[]; verses?: boolean } | { images: File[] } | { hymn: number; pages: number } | { reading: number; pages: number });
 /** 서버에서 받은 구절(키는 rangeLabel). 아직 없으면 불러오는 중이다. */
 export type VerseEntry = ({ version: string } & BibleRangeResult) | { error: string };
 export type VerseLookup = Map<string, VerseEntry>;
 
-export type ContentNote = { ok: boolean; text: string };
+export type ContentNote = { ok: boolean; text: string; needsCatalog?: true };
+
+const CATALOG_REQUIRED: ContentNote = { ok: true, text: "기본 자료를 불러오는 중…", needsCatalog: true };
 
 export const READING_FOLDER_URL = "https://drive.google.com/drive/folders/1PD8o9YUkprPGBmGD1B6QVXfix7BesdpT";
 export const SUPPLEMENTAL_READING_FOLDER_URL = "https://drive.google.com/drive/folders/1-WKnF_vQ5aiCAmwEs5rls83No6jDyzRw";
-const builtInReadings = new Map<number, string[]>(
-  Object.entries(driveReadingSlides).map(([number, ids]) => [
-    Number(number),
-    ids.map((id) => `https://drive.usercontent.google.com/download?id=${id}&export=download`),
-  ]),
-);
-for (const [number, pages] of Object.entries(supplementalReadingPages)) {
-  builtInReadings.set(Number(number), Array.from({ length: pages }, (_, index) =>
-    `/worship-reading-slides/${number}/${index + 1}.jpg`,
-  ));
-}
-export const BUILT_IN_READING_NUMBERS = [...builtInReadings.keys()].sort((a, b) => a - b);
 
 export function readingNumber(row: { item: string; detail: string }): number {
   const label = `${row.item} ${row.detail}`;
@@ -47,22 +33,6 @@ export function readingNumber(row: { item: string; detail: string }): number {
     0,
   );
 }
-
-// 《신편찬송가》의 사도신경을 현대 맞춤법과 띄어쓰기로 표기했다.
-// https://ko.wikisource.org/wiki/신편찬송가/사도신경
-const BUILT_IN_CREED = [
-  "전능하사 천지를 만드신\n하느님 아버지를 내가 믿사오며,",
-  "그 외아들 우리 주\n예수 그리스도를 믿사오니,",
-  "이는 성신으로 잉태하사\n동정녀 마리아에게 나시고,",
-  "본디오 빌라도에게 고난을 받으사,",
-  "십자가에 못 박혀 죽으시고,",
-  "장사한 지 사흘 만에\n죽은 자 가운데서 다시 살아나시며,",
-  "하늘에 오르사 전능하신\n하느님 우편에 앉아 계시다가,",
-  "저리로서 산 자와\n죽은 자를 심판하러 오시리라.",
-  "성신을 믿사오며, 거룩한 공회와\n성도가 서로 교통하는 것과,",
-  "죄를 사하여 주시는 것과,\n몸이 다시 사는 것과,\n영원히 사는 것을 믿삽나이다.",
-  "아멘",
-];
 
 const LAST_HYMN = 645;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -162,7 +132,7 @@ export function bibleRanges(row: { item: string; detail: string; text: string })
 }
 
 /** 순서 한 줄에 맞는 내용을 찾는다. 직접 입력한 내용이 있으면 그것만 쓴다. */
-export function findContent(row: { item: string; detail: string; text: string }, materials: Materials, verses: VerseLookup): { blocks: ContentBlock[]; notes: ContentNote[] } {
+export function findContent(row: { item: string; detail: string; text: string }, materials: Materials, verses: VerseLookup, catalog: WorshipMaterialCatalog | null): { blocks: ContentBlock[]; notes: ContentNote[] } {
   const label = `${row.item} ${row.detail}`.trim();
   if (row.text.trim()) return { blocks: [textBlock(row.detail.trim() || row.item.trim(), row.text)], notes: [{ ok: true, text: "직접 입력한 내용" }] };
 
@@ -177,19 +147,21 @@ export function findContent(row: { item: string; detail: string; text: string },
     const title = `교독문 ${n}번`;
     const uploaded = materials.readings.get(n);
     if (uploaded) return collect([fromMaterial(title, uploaded, "")]);
-    const readingImageUrls = builtInReadings.get(n);
-    if (!readingImageUrls) {
+    if (!catalog) return { blocks: [], notes: [CATALOG_REQUIRED] };
+    const reading = catalog.readings.find((entry) => entry.number === n);
+    if (!reading) {
       return collect([fromMaterial(title, undefined, `기본 교독문에 없음 · 등록 파일 예: 교독문 ${n}.txt`)]);
     }
     return collect([{
-      block: { title, readingImageUrls },
-      note: { ok: true, text: `${title} 이미지 ${readingImageUrls.length}장` },
+      block: { title, reading: n, pages: reading.pages },
+      note: { ok: true, text: `${title} 이미지 ${reading.pages}장` },
     }]);
   }
   if (/사도신경|신앙\s*고백/.test(label)) {
     if (materials.creed) return collect([fromMaterial("사도신경", materials.creed, "")]);
+    if (!catalog) return { blocks: [], notes: [CATALOG_REQUIRED] };
     return collect([{
-      block: { title: "사도신경", paragraphs: BUILT_IN_CREED },
+      block: { title: "사도신경", paragraphs: catalog.creed },
       note: { ok: true, text: "신편찬송가 · 사도신경" },
     }]);
   }
@@ -202,7 +174,9 @@ export function findContent(row: { item: string; detail: string; text: string },
       const images = materials.hymns.get(n);
       const title = `새찬송가 ${n}장`;
       if (images) return fromMaterial(title, { images }, "");
-      const pages = hymnSlideCounts[n - 1];
+      if (!catalog) return { block: null, note: CATALOG_REQUIRED };
+      const pages = catalog.hymnPages[n - 1];
+      if (!pages) return fromMaterial(title, undefined, "기본 찬송가 악보에 없음");
       return { block: { title, hymn: n, pages }, note: { ok: true, text: `${title} 악보 ${pages}장` } };
     }));
   }
@@ -333,8 +307,7 @@ export function layoutText(block: { title: string; paragraphs: string[]; verses?
 
 export function slideCount(blocks: ContentBlock[]): number {
   return blocks.reduce((n, b) => {
-    if ("hymn" in b) return n + b.pages;
-    if ("readingImageUrls" in b) return n + b.readingImageUrls.length;
+    if ("pages" in b) return n + b.pages;
     return n + ("images" in b ? b.images.length : layoutText(b).pages.length);
   }, 0);
 }

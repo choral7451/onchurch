@@ -54,14 +54,11 @@ async function imageData(file: Blob): Promise<{ data: string; ratio: number }> {
   return { data: canvas.toDataURL("image/jpeg", 0.9), ratio };
 }
 
-async function loadReadingImage(url: string, title: string, page: number) {
+async function loadReadingImage(number: number, page: number, title: string) {
   try {
-    const res = await fetch(url, {
-      referrerPolicy: "no-referrer",
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!res.ok || res.headers.get("content-type")?.split(";")[0] !== "image/jpeg") throw new Error();
-    return await imageData(await res.blob());
+    const { data } = await onchurchWorshipPpt.readingSlide(number, page);
+    const image = await fetch(data);
+    return await imageData(await image.blob());
   } catch {
     throw new Error(`${title} 이미지 ${page}쪽을 불러오지 못했어요. 연결 상태를 확인해 주세요.`);
   }
@@ -156,12 +153,12 @@ export async function createWorshipPptx(input: WorshipPptInput): Promise<{ file:
         }
         continue;
       }
-      if ("images" in block || "readingImageUrls" in block) {
-        const count = "images" in block ? block.images.length : block.readingImageUrls.length;
+      if ("images" in block || "reading" in block) {
+        const count = "images" in block ? block.images.length : block.pages;
         for (let index = 0; index < count; index++) {
           const { data, ratio } = "images" in block
             ? await imageData(block.images[index])
-            : await loadReadingImage(block.readingImageUrls[index], block.title, index + 1);
+            : await loadReadingImage(block.reading, index + 1, block.title);
           const w = Math.min(W, H * ratio);
           const h = w / ratio;
           const sheet = pptx.addSlide();

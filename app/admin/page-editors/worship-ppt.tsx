@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ApiError, onchurchWorshipPpt, type WorshipOrderItem } from "@/lib/api-client";
+import { ApiError, onchurchWorshipPpt, type WorshipMaterialCatalog, type WorshipOrderItem } from "@/lib/api-client";
 import { isValidRange, rangeLabel, type BibleRange } from "@/lib/bible-text";
 import { clearMaterialFiles, deletePptHistory, loadMaterialFiles, loadPptHistory, MAX_HISTORY, saveMaterialFiles, savePptHistory, type WorshipPptHistory } from "@/lib/worship-material-store";
-import { addMaterials, bibleRanges, BUILT_IN_READING_NUMBERS, EMPTY_MATERIALS, findContent, isMaterialFile, readingNumber, READING_FOLDER_URL, slideCount, SUPPLEMENTAL_READING_FOLDER_URL, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
+import { addMaterials, bibleRanges, EMPTY_MATERIALS, findContent, isMaterialFile, readingNumber, READING_FOLDER_URL, slideCount, SUPPLEMENTAL_READING_FOLDER_URL, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
 import { createWorshipPptx, downloadFile } from "@/lib/worship-pptx";
 import { DEFAULT_TEMPLATE_ID, SLIDE_H, SLIDE_W, worshipTemplates, type Decor, type WorshipTemplate } from "@/lib/worship-templates";
 
@@ -150,6 +150,21 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
   }, [waitingKey]);
   const verseFailed = [...verses.values()].some((v) => "error" in v);
 
+  const [catalogResult, setCatalogResult] = useState<{ churchKey: string; catalog: WorshipMaterialCatalog | null }>();
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const hasService = Boolean(service);
+  useEffect(() => {
+    if (!hasService) return;
+    let cancelled = false;
+    onchurchWorshipPpt.materials()
+      .then((catalog) => { if (!cancelled) setCatalogResult({ churchKey, catalog }); })
+      .catch(() => { if (!cancelled) setCatalogResult({ churchKey, catalog: null }); });
+    return () => { cancelled = true; };
+  }, [hasService, churchKey, catalogAttempt]);
+  const currentCatalog = catalogResult?.churchKey === churchKey ? catalogResult : undefined;
+  const catalog = currentCatalog?.catalog ?? null;
+  const readingNumbers = catalog?.readings.map(({ number }) => number) ?? [];
+
   // 자료는 이 브라우저에만 저장하고, 주보 한 개만 서버(GPT)로 보낸다.
   async function onFiles(files: File[]) {
     if (files.length === 0) return;
@@ -254,7 +269,10 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     updateService({ rows });
   }
 
-  const contents = new Map((service?.rows ?? []).map((r) => [r.id, findContent(r, materials, verses)]));
+  const contents = new Map((service?.rows ?? []).map((r) => [r.id, findContent(r, materials, verses, catalog)]));
+  const needsCatalog = service?.rows.some((row) =>
+    row.item.trim() && row.include && contents.get(row.id)?.notes.some((note) => note.needsCatalog),
+  );
   const items = (service?.rows ?? [])
     .filter((r) => r.item.trim())
     .map((r) => ({
@@ -265,6 +283,10 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     }));
   const totalSlides = 1 + items.reduce((n, it) => n + 1 + slideCount(it.blocks), 0);
   const hasMaterials = materials.hymns.size > 0 || materials.readings.size > 0 || Boolean(materials.creed);
+  let downloadLabel = `PPT 내려받기 (${totalSlides}장)`;
+  if (busy === "making") downloadLabel = "PPT 만드는 중…";
+  else if (needsCatalog) downloadLabel = currentCatalog ? "기본 자료를 불러오지 못했어요" : "기본 자료 불러오는 중…";
+  else if (waiting.size > 0) downloadLabel = "성경 본문 불러오는 중…";
 
   async function onDownload() {
     setError("");
@@ -378,18 +400,18 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
                     <input aria-label={`${i + 1}번 내용`} placeholder="내용 (예: 21장, 시편 23:1-6)" maxLength={120} value={r.detail} onChange={(e) => updateRow(r.id, { detail: e.target.value })} />
                     <input aria-label={`${i + 1}번 맡은 사람`} placeholder="맡은 사람" maxLength={40} value={r.leader} onChange={(e) => updateRow(r.id, { leader: e.target.value })} />
                     <div className="worship-ppt-content">
-                      {/교독/.test(`${r.item} ${r.detail}`) && (
+                      {readingNumbers.length > 0 && /교독/.test(`${r.item} ${r.detail}`) && (
                         <select
                           aria-label={`${i + 1}번 순서 기본 교독문`}
-                          value={BUILT_IN_READING_NUMBERS.includes(readingNumber(r)) ? readingNumber(r) : ""}
+                          value={readingNumbers.includes(readingNumber(r)) ? readingNumber(r) : ""}
                           onChange={(e) => updateRow(r.id, { item: "교독문", detail: `${e.target.value}번` })}
                         >
                           <option value="" disabled>기본 교독문 선택</option>
-                          {BUILT_IN_READING_NUMBERS.map((number) => <option key={number} value={number}>{number}번</option>)}
+                          {readingNumbers.map((number) => <option key={number} value={number}>{number}번</option>)}
                         </select>
                       )}
                       {contents.get(r.id)?.notes.filter((n) => !n.ok).map((n, k) => <span key={k} className="missing">{n.text}</span>)}
-                      {(contents.get(r.id)?.blocks.length ?? 0) > 0 && (
+                      {((contents.get(r.id)?.blocks.length ?? 0) > 0 || contents.get(r.id)?.notes.some((note) => note.needsCatalog)) && (
                         <label><input type="checkbox" checked={r.include} onChange={(e) => updateRow(r.id, { include: e.target.checked })} /> 자료 포함</label>
                       )}
                       <details>
@@ -406,6 +428,15 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
                 </li>
               ))}
             </ol>
+            {currentCatalog && !catalog && (
+              <p className="form-hint" role="status">
+                기본 예배 자료를 불러오지 못했어요.
+                <button type="button" className="worship-ppt-clear" onClick={() => {
+                  setCatalogResult(undefined);
+                  setCatalogAttempt((attempt) => attempt + 1);
+                }}>다시 불러오기</button>
+              </p>
+            )}
             {verseFailed && (
               <p className="form-hint" role="status">
                 불러오지 못한 성경 본문이 있어요.
@@ -414,8 +445,8 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
             )}
             <div className="worship-ppt-foot">
               <button type="button" className="btn btn-secondary" onClick={() => updateService({ rows: [...service.rows, toRow({ item: "", detail: null, leader: null })] })}>순서 추가</button>
-              <button type="button" className="btn btn-primary" disabled={busy !== null || items.length === 0 || waiting.size > 0} onClick={() => void onDownload()}>
-                {busy === "making" ? "PPT 만드는 중…" : waiting.size > 0 ? "성경 본문 불러오는 중…" : `PPT 내려받기 (${totalSlides}장)`}
+              <button type="button" className="btn btn-primary" disabled={busy !== null || items.length === 0 || waiting.size > 0 || needsCatalog} onClick={() => void onDownload()}>
+                {downloadLabel}
               </button>
             </div>
           </div>

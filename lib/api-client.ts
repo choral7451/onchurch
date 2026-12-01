@@ -1887,7 +1887,17 @@ async function postFile<T>(path: string, file: File, fallback: string): Promise<
   return body.item as T;
 }
 
+export type WorshipMaterialCatalog = {
+  readings: { number: number; pages: number }[];
+  hymnPages: number[];
+  creed: string[];
+};
+
 export const onchurchWorshipPpt = {
+  materials: () =>
+    request<WorshipMaterialCatalog>("/onchurch/worship-ppt/materials", { auth: true, cache: "no-store" }),
+  readingSlide: (number: number, page: number) =>
+    request<{ data: string }>(`/onchurch/worship-ppt/readings/${number}/${page}`, { auth: true, cache: "no-store" }),
   hymnSlide: (number: number, page: number) =>
     request<{ data: string }>(`/onchurch/worship-ppt/hymns/decrecendo-wide/${number}/${page}`, { auth: true, cache: "no-store" }),
   extract: (file: File) => postFile<WorshipOrderResult>("/onchurch/worship-ppt/extract", file, "주보를 읽지 못했어요. 잠시 후 다시 시도해 주세요."),
