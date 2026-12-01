@@ -217,8 +217,8 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
       onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}
     >
       <div className="admin-section-head">
-        <h2>주보로 예배 PPT 만들기</h2>
-        <p>주보를 올리면 예배 순서를 찾고, 새찬송가 악보와 개역개정 성경 본문을 자동으로 넣어 PPT로 만들어요.</p>
+        <h2>예배 PPT 만들기</h2>
+        <p>주보를 올리고 예배 순서를 확인한 뒤 PPT를 내려받으세요.</p>
       </div>
       <div className="admin-section-body">
         <input
@@ -239,37 +239,31 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
           </button>
           <p className="form-hint" aria-live="polite">
             {busy === "reading"
-              ? "최대 1분 정도 걸려요. 이 화면을 그대로 두세요."
-              : `PDF, JPG, PNG, WEBP · 20MB 이하 · ${remaining === null ? "하루 20번까지" : `오늘 ${remaining}번 남음`}`}
+              ? "최대 1분 정도 걸려요."
+              : `PDF · JPG · PNG · WEBP / 최대 20MB${remaining === null ? "" : ` · 오늘 ${remaining}번 남음`}`}
           </p>
         </div>
-        <p className="form-hint">주보 파일은 분석을 위해 OpenAI(GPT)로 전송됩니다. PDF와 아래 자료 이름에 맞지 않는 이미지는 주보로 봅니다. 연락처나 헌금 명단처럼 개인정보가 있는 면은 빼고 예배 순서가 있는 면만 올려 주세요.</p>
+        <p className="form-hint worship-ppt-privacy">주보는 OpenAI에서 분석해요. 개인정보가 없는 예배 순서 면만 올려 주세요.</p>
 
         <div className="worship-ppt-materials">
-          <p className="form-hint" aria-live="polite">
-            {!ready
-              ? "저장한 자료를 확인하는 중…"
-              : loaded.length > 0
-                ? `이 브라우저에 있는 자료: ${loaded.join(", ")}`
-                : "주보에 적힌 새찬송가 장 번호와 성경 장절로 자료를 찾아요."}
-            {loaded.length > 0 && <button type="button" className="worship-ppt-clear" disabled={busy !== null} onClick={() => void onClear()}>자료 지우기</button>}
-          </p>
           {notice && <p className="form-hint" role="status">{notice}</p>}
           <details className="form-hint">
-            <summary>교회 악보 · 교독문 · 사도신경을 직접 넣으려면</summary>
+            <summary>교회 자료 사용하기{loaded.length > 0 && ` · ${loaded.join(", ")}`}</summary>
+            <p>아래 이름으로 저장한 파일도 ‘주보 올리기’에서 선택할 수 있어요.</p>
             <ul>
-              <li>찬송가: 직접 등록한 악보가 기본 악보보다 우선해요. 예: 21.jpg, 여러 장이면 21-1.jpg, 21-2.jpg</li>
-              <li>교독문: 교독문 23.txt 또는 교독문 23.jpg</li>
-              <li>사도신경: 사도신경.txt 또는 사도신경.jpg</li>
+              <li>찬송가 — 21.jpg 또는 21-1.jpg, 21-2.jpg</li>
+              <li>교독문 — 교독문 23.txt 또는 교독문 23.jpg</li>
+              <li>사도신경 — 사도신경.txt 또는 사도신경.jpg</li>
             </ul>
+            <p>이름이 다른 이미지는 주보로 분석돼요. 사용 권한이 있는 자료만 올려 주세요. 직접 올린 자료는 이 브라우저에 저장되며 기본 자료보다 우선해요.</p>
+            {loaded.length > 0 && <button type="button" className="worship-ppt-clear" disabled={busy !== null} onClick={() => void onClear()}>저장한 자료 지우기</button>}
           </details>
-          <p className="form-hint">찬송가·교독문·사도신경 파일은 서버나 GPT로 보내지 않고 이 브라우저에만 저장해요. 여러 사람이 쓰는 컴퓨터라면 다 쓴 뒤 지워 주세요. 사용 권한이 있는 자료만 올려 주세요.</p>
         </div>
         {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
 
         {service && (
           <div className="worship-ppt-result">
-            <p className="worship-ppt-check"><strong>{fileName}</strong>에서 찾은 순서예요. AI가 장 번호나 이름을 잘못 읽을 수 있으니 주보와 비교해 주세요.</p>
+            <p className="worship-ppt-check"><strong>{fileName}</strong> · 순서와 장 번호를 확인해 주세요.</p>
             {services.length > 1 && (
               <div className="worship-ppt-tabs" role="group" aria-label="PPT로 만들 예배">
                 {services.map((s, i) => (
@@ -294,12 +288,12 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
                     <input aria-label={`${i + 1}번 내용`} placeholder="내용 (예: 21장, 시편 23:1-6)" maxLength={120} value={r.detail} onChange={(e) => updateRow(r.id, { detail: e.target.value })} />
                     <input aria-label={`${i + 1}번 맡은 사람`} placeholder="맡은 사람" maxLength={40} value={r.leader} onChange={(e) => updateRow(r.id, { leader: e.target.value })} />
                     <div className="worship-ppt-content">
-                      {contents.get(r.id)?.notes.map((n, k) => <span key={k} className={n.ok ? "ok" : "missing"}>{n.text}</span>)}
+                      {contents.get(r.id)?.notes.filter((n) => !n.ok).map((n, k) => <span key={k} className="missing">{n.text}</span>)}
                       {(contents.get(r.id)?.blocks.length ?? 0) > 0 && (
-                        <label><input type="checkbox" checked={r.include} onChange={(e) => updateRow(r.id, { include: e.target.checked })} /> PPT에 넣기</label>
+                        <label><input type="checkbox" checked={r.include} onChange={(e) => updateRow(r.id, { include: e.target.checked })} /> 자료 포함</label>
                       )}
                       <details>
-                        <summary>내용 직접 입력</summary>
+                        <summary>직접 입력{r.text.trim() ? " · 작성됨" : ""}</summary>
                         <textarea aria-label={`${i + 1}번 내용 직접 입력`} rows={4} value={r.text} placeholder="여기에 적으면 불러온 자료 대신 이 내용이 들어가요." onChange={(e) => updateRow(r.id, { text: e.target.value })} />
                       </details>
                     </div>
