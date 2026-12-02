@@ -20,25 +20,28 @@ const CODE_TTL_SECONDS = 300;
 const IDLE_MS = 30_000; // 이만큼 아무 조작이 없으면 자리를 비운 것으로 보고 머문 시간을 세지 않는다(랜딩과 같은 기준).
 
 // 회원가입 절차를 없애고, 가입 후 나오던 '시작 가이드'를 앞으로 당긴 통합 위저드.
-// 기본정보[교회명·담임목사·서브도메인]·연락처를 채운 뒤 휴대폰 인증 + 약관 동의를 받아
+// 교회 이름 → 담임목사·서브도메인 → 연락처를 채운 뒤 휴대폰 인증 + 약관 동의를 받아
 // 그 정보로 계정을 자동 생성한다(아이디=서브도메인, 이름=교회이름, 비밀번호=임시비번은 문자 발송).
 // 예배는 주일예배/오전 11:00 기본값으로 자동 전송하고 입력 단계는 두지 않는다.
-// 진행 표시는 인증까지 포함해 STEP n/3 하나의 스텝퍼로 보여준다(유저는 3단계로 인지).
-const STEPS = ["기본 정보", "연락처"] as const;
-const VERIFY_STEP = STEPS.length; // 2 — 본인 인증 및 약관 동의 단계
+// 진행 표시는 인증까지 포함해 STEP n/4 하나의 스텝퍼로 보여준다.
+// 첫 단계는 교회 이름 한 칸만 받는다 — 가입 화면에 온 방문 대부분이 첫 단계(3칸)에서 아무것도
+// 입력하지 않고 나가서(2026-12-02 전환 분석: 14명 중 12명), 시작 부담을 줄였다.
+const STEPS = ["교회 이름", "홈페이지 주소", "연락처"] as const;
+const VERIFY_STEP = STEPS.length; // 3 — 본인 인증 및 약관 동의 단계
 const LAST_STEP = VERIFY_STEP;
-const TOTAL_STEPS = LAST_STEP + 1; // 3 — 인증 포함 전체 단계 수
+const TOTAL_STEPS = LAST_STEP + 1; // 4 — 인증 포함 전체 단계 수
 
-// 각 단계 상단 헤더(제목 + 한 줄 설명). index 0~2가 3단계와 1:1.
+// 각 단계 상단 헤더(제목 + 한 줄 설명). index 0~3이 4단계와 1:1.
 const STEP_HEAD: { title: string; sub: string }[] = [
-  { title: "교회 기본 정보", sub: "교회 이름·담임목사님 성함과 사용할 인터넷 주소를 입력해주세요." },
+  { title: "교회 이름", sub: "홈페이지에 표시할 교회 이름부터 알려주세요." },
+  { title: "담임목사님과 홈페이지 주소", sub: "담임목사님 성함과 사용할 인터넷 주소를 입력해주세요." },
   { title: "교회 연락처", sub: "홈페이지에 표시할 대표 연락처와 주소예요." },
   { title: "본인 인증 및 약관 동의", sub: "마지막이에요! 휴대폰 인증만 하면 가입이 완료됩니다." },
 ];
 
 // GA4 가입 퍼널용 단계 식별자(step_index와 1:1). gtag는 랜딩 도메인에서만 로드되므로
 // 없으면 조용히 무시된다. GA 탐색에서 signup_step(step_id 순서) → sign_up 으로 이탈 단계를 본다.
-const SIGNUP_STEP_IDS = ["basic", "contact", "verify"] as const;
+const SIGNUP_STEP_IDS = ["basic", "site", "contact", "verify"] as const;
 
 function formatPhone(raw: string) {
   const d = raw.replace(/[^0-9]/g, "").slice(0, 11);
@@ -298,15 +301,16 @@ export function SignupForm() {
     const errs: string[] = [];
     if (s === 0) {
       if (!v.churchName.trim()) errs.push("교회 이름을 입력해 주세요.");
+    } else if (s === 1) {
       if (!v.pastorName.trim()) errs.push("담임목사 성함을 입력해 주세요.");
       if (!(v.slug.length >= 4 && SLUG_RE.test(v.slug)))
         errs.push("서브도메인은 소문자·숫자·하이픈 4자 이상으로 입력해 주세요.");
-    } else if (s === 1) {
+    } else if (s === 2) {
       if (!v.churchPhone.trim()) errs.push("교회 연락처를 입력해 주세요.");
       if (!v.email.trim()) errs.push("이메일을 입력해 주세요.");
       else if (!EMAIL_RE.test(v.email.trim())) errs.push("이메일 형식이 올바르지 않습니다.");
       if (!v.address.trim()) errs.push("주소를 입력해 주세요.");
-    } else if (s === 2) {
+    } else if (s === VERIFY_STEP) {
       if (phoneStatus !== "verified") errs.push("휴대폰 본인 인증을 완료해 주세요.");
       if (!agree) errs.push("이용약관·개인정보 처리방침에 동의해 주세요.");
     }
@@ -327,7 +331,7 @@ export function SignupForm() {
     // 동기 흐름 안에서 실행돼야 키보드를 띄우므로, 여기서 절대 await하지 않는다(await는 제스처를
     // 끊는다). 이미 사용 중임이 확인된 값이면 막고, 아직 모르면 백그라운드로 확인만 하고 바로
     // 진행한다 — 사용 중이면 에러를 표시해 되돌아가 수정하게 하고, 최종 제출 시 서버가 재검증한다.
-    if (step === 0) {
+    if (step === 1) {
       const cached = slugCheckCacheRef.current.get(v.slug);
       if (cached === false) {
         setSlugError("이미 사용 중인 서브도메인입니다.");
@@ -436,9 +440,31 @@ export function SignupForm() {
                 required
               />
             </div>
+            <p className="form-hint" style={{ marginTop: 4 }}>
+              가입 전에 궁금한 점이 있으면{" "}
+              <a
+                href="http://pf.kakao.com/_slJXX/chat"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "var(--accent)", fontWeight: 600, textDecoration: "underline" }}
+                onClick={() => {
+                  track({ name: "click_contact", key: "signup-kakao", label: "카카오톡 문의 (가입 화면)" });
+                  flushTrack();
+                }}
+              >
+                카카오톡으로 물어보세요
+              </a>
+              .
+            </p>
+          </>
+        )}
+
+        {step === 1 && (
+          <>
             <div className="form-row full">
               <input
                 id="signup-pastor"
+                ref={firstInputRef}
                 type="text"
                 placeholder="담임목사 성함"
                 aria-label="담임목사 성함"
@@ -475,7 +501,7 @@ export function SignupForm() {
           </>
         )}
 
-        {step === 1 && (
+        {step === 2 && (
           <>
             <div className="form-row full">
               <input
@@ -519,7 +545,7 @@ export function SignupForm() {
           </>
         )}
 
-        {step === 2 && (
+        {step === VERIFY_STEP && (
           <>
             <div className="form-row full">
               <label htmlFor="signup-verify-phone">
@@ -664,7 +690,7 @@ export function SignupForm() {
           style={{ flex: 1, justifyContent: "center", opacity: nextDisabled ? 0.6 : 1, cursor: nextDisabled ? "not-allowed" : "pointer" }}
         >
           {step < LAST_STEP
-            ? slugChecking && step === 0
+            ? slugChecking && step === 1
               ? "확인 중..."
               : "다음"
             : status === "submitting"
