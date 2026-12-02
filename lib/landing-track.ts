@@ -35,6 +35,8 @@ export type TrackEvent = {
 };
 
 type SignupEntry = { key: string; label: string; section?: string };
+/** 가입 화면 버전 — 단계 구성으로 만든 값이라 가입 단계가 바뀌면 새 버전이 된다 */
+export type SignupFormInfo = { version: string; label: string };
 
 type Visit = {
   id: string;
@@ -49,6 +51,8 @@ type Visit = {
   signupClick?: SignupEntry & { at: number };
   /** 가입 화면에 처음 들어온 경로와, 거기서 실제로 본 누적 시간 */
   signup?: SignupEntry & { seconds: number };
+  /** 처음 본 가입 화면 버전 */
+  signupForm?: SignupFormInfo;
 };
 
 let visit: Visit | null = null;
@@ -127,13 +131,13 @@ export function flushTrack() {
   save();
   const events = [...pending.values()];
   pending.clear();
-  const { id, seconds, loadMs, visitCount, source, landing } = visit;
+  const { id, seconds, loadMs, visitCount, source, landing, signupForm } = visit;
   for (let i = 0; i === 0 || i < events.length; i += BATCH) {
     const batch = events.slice(i, i + BATCH);
     fetch(`${API_BASE}/onchurch/landing/track`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ visitId: id, seconds, loadMs, visitCount, source, landing, events: batch }),
+      body: JSON.stringify({ visitId: id, seconds, loadMs, visitCount, source, landing, signupForm, events: batch }),
       keepalive: true,
     }).catch(() => {
       // 연결이 끊겼으면 다음 전송 때 다시 보낸다(서버가 중복을 합친다).
@@ -195,14 +199,22 @@ function queueSignupVisit({ key, label, section, seconds }: NonNullable<Visit["s
 }
 
 /** 가입 화면을 봤다고 바로 보낸다. 다시 들어와도 처음 들어온 경로를 유지한다. 기록 대상이 아니면 false. */
-export function startSignup(): boolean {
+export function startSignup(form: SignupFormInfo): boolean {
   const v = getVisit();
   if (!v) return false;
   v.signup ??= { ...readSignupEntry(v), seconds: 0 };
+  v.signupForm ??= form;
   queueSignupVisit(v.signup);
   // 1초 안에 나가도 남도록 기다리지 않는다.
   flushTrack();
   return true;
+}
+
+/** 랜딩 버전과 같은 방식의 짧은 해시 */
+export function shortHash(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return h.toString(36);
 }
 
 /** 가입 화면에서 실제로 본 시간을 1초 더하고 누적값을 돌려준다. 다음 전송 때 함께 보낸다. */

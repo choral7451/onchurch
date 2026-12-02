@@ -910,7 +910,14 @@ export type MasterAppVersion = {
   updatedAt: string;
 };
 
-export type LandingStatsParams = { from: string; to: string; channel: string; environment: string; version: string };
+export type LandingStatsParams = {
+  from: string;
+  to: string;
+  channel: string;
+  environment: string;
+  version: string;
+  signupVersion: string;
+};
 
 export type LandingBreakdown = {
   dimension: string;
@@ -930,6 +937,7 @@ export type LandingStats = {
     channels: string[];
     environments: string[];
     versions: { version: string; headline: string; firstSeenAt: string }[];
+    signupVersions: { version: string; label: string; firstSeenAt: string }[];
   };
   summary: {
     visitors: number;

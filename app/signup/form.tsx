@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ApiError, onchurchAuth, saveLogin } from "@/lib/api-client";
 import { AddressPicker } from "@/components/address-picker";
-import { addSignupSecond, flushTrack, startSignup, track } from "@/lib/landing-track";
+import { addSignupSecond, flushTrack, shortHash, startSignup, track } from "@/lib/landing-track";
 import { buildChurchSiteUrl } from "@/lib/site-host";
 
 declare global {
@@ -42,6 +42,13 @@ const STEP_HEAD: { title: string; sub: string }[] = [
 // GA4 가입 퍼널용 단계 식별자(step_index와 1:1). gtag는 랜딩 도메인에서만 로드되므로
 // 없으면 조용히 무시된다. GA 탐색에서 signup_step(step_id 순서) → sign_up 으로 이탈 단계를 본다.
 const SIGNUP_STEP_IDS = ["basic", "site", "contact", "verify"] as const;
+
+// 전환 분석의 '가입 화면 버전'. 단계 이름·제목으로 만들어 단계 구성을 바꾸면 자동으로 새 버전이 된다.
+// 입력칸만 다른 단계로 옮길 때는 제목도 함께 바꿔야 버전이 나뉜다.
+const SIGNUP_FORM = {
+  version: shortHash(JSON.stringify(STEP_HEAD.map((h, i) => [SIGNUP_STEP_IDS[i], h.title]))),
+  label: STEP_HEAD.map((h) => h.title).join(" → "),
+};
 
 function formatPhone(raw: string) {
   const d = raw.replace(/[^0-9]/g, "").slice(0, 11);
@@ -131,7 +138,7 @@ export function SignupForm() {
 
   // 전환 분석용: 어디서 들어와 얼마나 머물렀는지. 위의 첫 단계 기록까지 바로 보내야 하므로 그 아래에 둔다.
   useEffect(() => {
-    if (!startSignup()) return;
+    if (!startSignup(SIGNUP_FORM)) return;
 
     let lastInput = Date.now();
     const onInput = () => {
