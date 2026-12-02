@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ApiError, onchurchMaster, type LandingStats, type LandingStatsParams } from "@/lib/api-client";
+import { STRATEGY_HISTORY, type StrategyEntry } from "./landing-strategy-history";
 
 // 이보다 적으면 한두 명 차이로 비율이 크게 흔들려 결론을 내지 않는다.
 const MIN_SAMPLE = 100;
@@ -124,6 +125,8 @@ export function LandingStatsFeature() {
         랜딩에 들어온 사람이 어디서 나가는지 봅니다. 같은 브라우저는 7일 동안 방문자 1명으로 세고, 로그인한 사람은 뺍니다.
       </p>
 
+      <StrategyHistory />
+
       <div className="mt-4 flex flex-wrap gap-2">
         {[
           { label: "오늘", days: 0 },
@@ -204,6 +207,44 @@ export function LandingStatsFeature() {
         </div>
       )}
     </div>
+  );
+}
+
+const STATUS_LABEL: Record<StrategyEntry["status"], { text: string; className: string }> = {
+  measuring: { text: "측정 중", className: "bg-amber-100 text-amber-800" },
+  done: { text: "결과 확인", className: "bg-emerald-100 text-emerald-800" },
+  setup: { text: "측정 준비", className: "bg-gray-100 text-gray-600" },
+};
+
+function StrategyHistory() {
+  const [latest] = STRATEGY_HISTORY;
+  return (
+    <details className="mt-4 rounded-xl border border-gray-200 bg-white px-5 py-4">
+      <summary className="cursor-pointer text-sm font-bold text-gray-700">
+        전략 히스토리 <span className="font-normal text-gray-500">· 최근: {latest.date} {latest.title}</span>
+      </summary>
+      <ol className="mt-4 space-y-5 border-l border-gray-200 pl-5">
+        {STRATEGY_HISTORY.map((entry) => (
+          <li key={`${entry.date}-${entry.title}`} className="relative">
+            <span className="absolute -left-[25px] top-1.5 h-2 w-2 rounded-full bg-gray-400" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-gray-500">{entry.date}</span>
+              <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${STATUS_LABEL[entry.status].className}`}>
+                {STATUS_LABEL[entry.status].text}
+              </span>
+            </div>
+            <h4 className="mt-1 text-sm font-bold text-gray-900">{entry.title}</h4>
+            <dl className="mt-1.5 space-y-1 text-sm text-gray-700">
+              <div><dt className="inline font-medium text-gray-500">근거 </dt><dd className="inline">{entry.basis}</dd></div>
+              <div><dt className="inline font-medium text-gray-500">변경 </dt><dd className="inline">{entry.change}</dd></div>
+              {entry.result && (
+                <div><dt className="inline font-medium text-gray-500">판단 </dt><dd className="inline">{entry.result}</dd></div>
+              )}
+            </dl>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
 
