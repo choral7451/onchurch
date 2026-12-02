@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type Lang, pick } from "@/lib/i18n";
 import { AccountRecoveryModal } from "@/components/shell/account-recovery";
 import { ApiError, onchurchAuth, saveLogin } from "@/lib/api-client";
+import { adminLoginCheckUrl, syncAdminLoginUrl } from "@/lib/auth-handoff";
 
 type Tab = "login" | "join";
 type PhoneStatus = "idle" | "code-sent" | "verifying" | "verified";
@@ -25,9 +26,22 @@ export function MemberAuth({ slug, churchName, redirectTo, lang = "ko", initialT
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(initialTab);
   const done = () => {
+    // 교회 자체 도메인에서 관리자 계정으로 로그인했으면 관리자 페이지에도 로그인하고 돌아온다(서브도메인 시절과 같게).
+    const sync = syncAdminLoginUrl(slug, redirectTo);
+    if (sync) {
+      window.location.href = sync;
+      return;
+    }
     router.push(redirectTo);
     router.refresh();
   };
+
+  // 교회 자체 도메인: 관리자 페이지에 이 교회 계정이 로그인돼 있으면 로그인 화면 없이 그 로그인을 받아 간다.
+  useEffect(() => {
+    if (initialTab !== "login" || new URLSearchParams(window.location.search).get("sso") === "0") return;
+    const check = adminLoginCheckUrl(slug, redirectTo);
+    if (check) window.location.replace(check);
+  }, [slug, redirectTo, initialTab]);
 
   return (
     <div className="card" style={{ padding: 32 }}>

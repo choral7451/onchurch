@@ -188,6 +188,9 @@ export function clearTokens() {
 /** 새로 로그인했을 때. 이전 로그인이 남긴 교회 표시를 지우고 저장한다(교회 사이트 로그인이면 그 교회로 표시). */
 export function saveLogin(tokens: AuthTokens, churchSlug?: string) {
   if (typeof window === "undefined") return;
+  // 덮어쓰는 이전 세션은 쓸 곳이 없으니 서버에서도 끝낸다(실패해도 새 로그인에는 영향 없음).
+  const previous = getRefreshToken();
+  if (previous && previous !== tokens.refreshToken) void onchurchAuth.logout(previous).catch(() => {});
   deleteCookie(SESSION_CHURCH_KEY);
   localStorage.removeItem(SESSION_CHURCH_KEY);
   saveTokens(tokens);

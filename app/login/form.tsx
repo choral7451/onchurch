@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { AccountRecoveryModal } from "@/components/shell/account-recovery";
-import { ApiError, onchurchAuth, onchurchUser, saveLogin } from "@/lib/api-client";
+import { ApiError, onchurchAuth, onchurchChurch, onchurchUser, saveLogin } from "@/lib/api-client";
+import { syncChurchLoginUrl } from "@/lib/auth-handoff";
 
 type Status = "idle" | "submitting" | "error";
 
@@ -35,7 +36,19 @@ export function LoginForm() {
       // 마스터 계정은 전용 콘솔로, 그 외에는 관리자 페이지로 이동
       try {
         const profile = await onchurchUser.getMe();
-        router.push(profile.role === "master" ? "/master" : "/admin");
+        if (profile.role === "master") {
+          router.push("/master");
+          return;
+        }
+        // 교회 자체 도메인이 있으면 그 홈페이지에도 로그인하고 관리자 페이지로 돌아온다(서브도메인 시절과 같게).
+        const mine = await onchurchChurch.getMine().catch(() => null);
+        const manager = mine?.churchRole === "owner" || mine?.churchRole === "admin";
+        const sync = manager ? syncChurchLoginUrl(mine?.church?.customDomain, "/admin") : null;
+        if (sync) {
+          window.location.href = sync;
+          return;
+        }
+        router.push("/admin");
       } catch {
         router.push("/admin");
       }

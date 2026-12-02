@@ -20,7 +20,9 @@ import { safePath } from "@/lib/safe-path";
 //   3. callback (도착 사이트) 이 탭의 비밀값과 코드를 서버에 보내 로그인한다
 //
 // 비밀값은 주소에 넣지 않으므로 코드만 훔치거나 남에게 심어서는 로그인할 수 없다.
-// 링크를 누른 기록(markHandoff)이 없으면 issue 를 거절한다 — 페이지를 여는 것만으로 로그인이 넘어가지 않는다.
+// 관리자 페이지로 넘길 때(교회 → 관리자)는 링크를 누른 기록(markHandoff)이 있어야 한다 — 페이지를 여는 것만으로 관리자 로그인이 넘어가지 않는다.
+// 교회 홈페이지로 넘길 때(관리자 → 교회)는 기록 없이도 넘긴다. 서브도메인 시절처럼 관리자 페이지에 로그인돼 있으면 홈페이지도 로그인돼 보이게 하기 위해서다.
+// 이때도 서버가 그 교회 소속 계정을, 그 교회에 등록된 도메인으로만 넘기고, 비밀값은 로그인을 시작한 탭에만 있다.
 // 도착 사이트에 다른 계정이 로그인돼 있어도 링크를 누른 계정으로 바꾼다. 그대로 두면 다른 교회의 관리자 페이지가 열린다.
 // 실패했을 때 도착 사이트에 로그인이 남아 있으면, 그 교회의 관리자 계정인지 확인되는 경우(관리자 페이지)에만 열고 아니면 로그인 화면으로 보낸다.
 //
@@ -46,6 +48,46 @@ export function handoffToChurchUrl(customDomain: string | null): string | null {
 export function handoffToAdminUrl(slug: string): string | null {
   if (typeof window === "undefined" || isServiceHost(window.location.hostname)) return null;
   return `https://${HANDOFF_ROOT_HOST}${HANDOFF_PATH}?${new URLSearchParams({ mode: "start", church: slug, next: "/admin" })}`;
+}
+
+// 앱 안에서는 다른 도메인이 기기 브라우저로 열린다 — 앱에는 그 브라우저의 로그인이 없다.
+function inApp(): boolean {
+  return typeof window !== "undefined" && !!window.ReactNativeWebView;
+}
+
+/** 관리자 페이지에서 로그인한 직후, 교회 자체 도메인에도 로그인한 뒤 관리자 페이지로 돌아오는 주소. 필요 없으면 null. */
+export function syncChurchLoginUrl(customDomain: string | null | undefined, back: string): string | null {
+  if (!customDomain || inApp() || typeof window === "undefined" || window.location.hostname !== HANDOFF_ROOT_HOST) return null;
+  const backUrl = new URL(back, window.location.origin).href;
+  return `https://${customDomain}${HANDOFF_PATH}?${new URLSearchParams({ mode: "start", next: backUrl, fail: backUrl })}`;
+}
+
+/** 교회 자체 도메인에서 관리자 계정으로 로그인한 직후, 관리자 페이지에도 로그인한 뒤 돌아오는 주소. 필요 없으면 null. */
+export function syncAdminLoginUrl(slug: string, back: string): string | null {
+  if (inApp() || typeof window === "undefined" || isServiceHost(window.location.hostname) || !isConsoleAccount()) return null;
+  const backUrl = new URL(back, window.location.origin).href;
+  markHandoff(slug);
+  return `https://${HANDOFF_ROOT_HOST}${HANDOFF_PATH}?${new URLSearchParams({ mode: "start", church: slug, next: backUrl, fail: backUrl })}`;
+}
+
+const CHECK_KEY = "oc-handoff-check";
+const CHECK_MS = 60_000;
+
+/**
+ * 교회 자체 도메인의 로그인 화면을 열었을 때, 관리자 페이지에 이 교회 계정이 로그인돼 있으면 그 로그인을 받아 next 로 가는 주소.
+ * 확인할 필요가 없거나 방금 확인했으면 null — 실패하면 로그인 화면으로 돌아오므로 반복되지 않게 한다.
+ */
+export function adminLoginCheckUrl(slug: string, next: string): string | null {
+  if (inApp() || typeof window === "undefined" || isServiceHost(window.location.hostname) || isLoggedInForChurch(slug)) return null;
+  try {
+    const last = Number(sessionStorage.getItem(CHECK_KEY));
+    if (last && Date.now() - last < CHECK_MS) return null;
+    sessionStorage.setItem(CHECK_KEY, String(Date.now()));
+  } catch {
+    return null;
+  }
+  const fail = `/login?${new URLSearchParams({ next, sso: "0" })}`;
+  return `${HANDOFF_PATH}?${new URLSearchParams({ mode: "start", next, fail })}`;
 }
 
 /** 관리자 페이지에서 로그아웃할 때 교회 자체 도메인에 남은 로그인도 끝내는 주소. 필요 없으면 null. */
@@ -122,20 +164,29 @@ async function signedIn(site: HandoffSite): Promise<boolean> {
   return check();
 }
 
+// 돌아갈 곳은 이 사이트의 경로나, 상대 사이트(등록된 도메인)의 주소만 허용한다.
+function target(site: HandoffSite, raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  if (raw.startsWith(`${site.peer}/`)) return safePath(raw.slice(site.peer.length)) ? raw : null;
+  return safePath(raw);
+}
+
 function peerUrl(site: HandoffSite, params: Record<string, string>): string {
   return `${site.peer}${HANDOFF_PATH}?${new URLSearchParams({ ...params, church: site.slug })}`;
 }
 
+// fail: 로그인을 받지 못했을 때 갈 곳(없으면 fallback 규칙을 따른다)
 async function start(site: HandoffSite, query: URLSearchParams): Promise<string> {
-  const next = safePath(query.get("next")) ?? handoffHome(site);
+  const next = target(site, query.get("next")) ?? handoffHome(site);
+  const fail = target(site, query.get("fail"));
   try {
     const verifier = randomToken();
     const state = randomToken();
     const challenge = await challengeOf(verifier);
-    sessionStorage.setItem(PENDING_PREFIX + state, JSON.stringify({ verifier, next }));
+    sessionStorage.setItem(PENDING_PREFIX + state, JSON.stringify({ verifier, next, fail }));
     return peerUrl(site, { mode: "issue", state, challenge });
   } catch {
-    return fallback(site, next);
+    return fail ?? fallback(site, next);
   }
 }
 
@@ -145,7 +196,9 @@ async function issue(site: HandoffSite, query: URLSearchParams): Promise<string>
   if (!TOKEN_43.test(state) || !TOKEN_43.test(challenge)) return handoffHome(site);
 
   const back = peerUrl(site, { mode: "callback", state });
-  if (!takeIntent(site.slug) || !(await signedIn(site))) return back;
+  // 관리자 페이지로 넘길 때만 링크를 누른 기록을 요구한다(맨 위 설명 참고). 기록은 어느 쪽이든 한 번 쓰면 지운다.
+  const intended = takeIntent(site.slug);
+  if ((site.kind === "church" && !intended) || !(await signedIn(site))) return back;
   const refreshToken = getRefreshToken();
   if (!refreshToken) return back;
   try {
@@ -163,7 +216,7 @@ async function issue(site: HandoffSite, query: URLSearchParams): Promise<string>
 }
 
 async function callback(site: HandoffSite, query: URLSearchParams, hash: string): Promise<string> {
-  let pending: { verifier: string; next: string } | null = null;
+  let pending: { verifier: string; next: string; fail?: string | null } | null = null;
   try {
     const key = PENDING_PREFIX + (query.get("state") ?? "");
     pending = JSON.parse(sessionStorage.getItem(key) ?? "null");
@@ -174,9 +227,10 @@ async function callback(site: HandoffSite, query: URLSearchParams, hash: string)
   // 이 탭에서 시작한 요청이 아니면 코드를 쓰지 않는다(남의 계정으로 로그인시키는 링크 방지).
   if (!pending) return fallback(site);
 
-  const next = safePath(pending.next) ?? handoffHome(site);
+  const next = target(site, pending.next) ?? handoffHome(site);
+  const fail = target(site, pending.fail);
   const code = new URLSearchParams(hash.replace(/^#/, "")).get("code") ?? "";
-  if (!TOKEN_43.test(code)) return fallback(site, next);
+  if (!TOKEN_43.test(code)) return fail ?? fallback(site, next);
   try {
     // 남아 있던 예전 토큰의 갱신(AuthBootstrap)이 늦게 끝나 새 로그인을 덮어쓰거나 지우지 않게 먼저 끝낸다.
     await refreshTokens();
@@ -184,7 +238,7 @@ async function callback(site: HandoffSite, query: URLSearchParams, hash: string)
     saveLogin(tokens, site.slug);
     return next;
   } catch {
-    return fallback(site, next);
+    return fail ?? fallback(site, next);
   }
 }
 
