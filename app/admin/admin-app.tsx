@@ -109,10 +109,11 @@ type NavGroup = "home" | "saints";
 // 테스트 교회 전용 3개 영역 사이드바(디자인 · 성도관리 · 결제). 기존 교회는 NavGroup 사이드바 그대로.
 // 페이지 내용(설교·공지·앨범…)과 교회 정보는 디자인 화면의 각 줄·'교회 정보' 카드에서 들어간다.
 type AreaKey = "design" | "saints" | "ppt" | "settings";
-const AREA_META: { key: AreaKey; label: string; icon: keyof typeof Icon }[] = [
+// short: 모바일 바텀 네비처럼 좁은 곳에 쓰는 이름(없으면 label).
+const AREA_META: { key: AreaKey; label: string; short?: string; icon: keyof typeof Icon }[] = [
   { key: "design", label: "홈페이지", icon: "home" },
   { key: "saints", label: "성도관리", icon: "users" },
-  { key: "ppt", label: "예배 PPT", icon: "video" },
+  { key: "ppt", label: "주보로 PPT 만들기", short: "주보 PPT", icon: "video" },
   { key: "settings", label: "결제", icon: "wallet" },
 ];
 // 영역별 하위 항목(본문 상단 탭 바). 콘텐츠 영역은 페이지 목록(initial.nav)으로 동적 구성한다.
@@ -124,13 +125,23 @@ const AREA_ITEMS: Partial<Record<AreaKey, { key: SectionKey; label: string }[]>>
     { key: "members", label: "홈페이지 회원" },
   ],
   ppt: [
-    { key: "worship-ppt", label: "주보로 만들기" },
+    { key: "worship-ppt", label: "예배 PPT 만들기" },
   ],
   // 설정 영역은 결제 정보 보기 전용. 기본 정보·연락처는 콘텐츠 영역 탭으로 옮겼다.
   settings: [
     { key: "billing", label: "결제 · 입금 계좌" },
   ],
 };
+const PPT_SEEN_KEY = "onchurch.admin.pptSeen";
+const PPT_INTRO_KEY = "onchurch.admin.pptIntroShown";
+const PPT_NEW_UNTIL = Date.parse("2027-01-31T15:00:00Z");
+
+/** 알림 기간 안이고 이 브라우저에 기록이 없으면 true (확인·닫기를 하면 키에 "1" 을 남긴다) */
+function readPptFlag(key: string): boolean {
+  if (typeof window === "undefined" || Date.now() >= PPT_NEW_UNTIL) return false;
+  try { return window.localStorage.getItem(key) !== "1"; } catch { return false; }
+}
+
 function sectionArea(key: SectionKey): AreaKey {
   if (key === "home" || key === "home-order" || key === "logo") return "design";
   if (key.startsWith("page:") || key === "custom-page" || key === "bulletin" || key === "banners" || key === "site" || key === "contact" || key === "directions") return "design";
@@ -309,7 +320,23 @@ export function AdminApp({ initial }: { initial: Initial }) {
     try { window.localStorage.setItem(SIDE_COLLAPSED_KEY, next ? "1" : "0"); } catch { /* 저장 실패는 무시 */ }
   }
 
+  // 새 기능(주보로 PPT 만들기) 알림 — 이 브라우저에서 PPT 화면을 한 번 열면 NEW 표시를 끄고, 안내 모달은 한 번만 띄운다.
+  // 알림 기간(PPT_NEW_UNTIL)이 지나면 둘 다 보이지 않는다.
+  const [showPptNew, setShowPptNew] = useState<boolean>(() => readPptFlag(PPT_SEEN_KEY));
+  const [pptIntroPending, setPptIntroPending] = useState<boolean>(() => readPptFlag(PPT_INTRO_KEY));
+  function markPptSeen() {
+    if (!showPptNew) return;
+    setShowPptNew(false);
+    try { window.localStorage.setItem(PPT_SEEN_KEY, "1"); } catch { /* 저장 실패는 무시 */ }
+  }
+  function closePptIntro(open: boolean) {
+    setPptIntroPending(false);
+    try { window.localStorage.setItem(PPT_INTRO_KEY, "1"); } catch { /* 저장 실패는 무시 */ }
+    if (open) selectArea("ppt");
+  }
+
   function openSection(key: SectionKey) {
+    if (sectionArea(key) === "ppt") markPptSeen();
     setActiveSection(key);
     setAreaV2(sectionArea(key));
     setMobileDetail(true);
@@ -321,6 +348,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
       setModal("payment");
       return;
     }
+    if (area === "ppt") markPptSeen();
     setAreaV2(area);
     // 하위 항목은 본문 상단 탭 바에 있으므로 모바일도 바로 본문으로 들어간다.
     setMobileDetail(true);
@@ -614,6 +642,9 @@ export function AdminApp({ initial }: { initial: Initial }) {
   const aboutOk = isTest || aboutFilled;
   const worshipOk = isTest || worshipFilled;
   const allRequiredFilled = siteRequiredFilled && contactRequiredFilled && aboutOk && worshipOk;
+
+  // 새 기능 안내 모달은 홈페이지 필수 설정을 마친 교회에만 띄운다(갓 가입한 교회는 설정부터 하도록).
+  const pptIntro = pptIntroPending && showPptNew && loaded && allRequiredFilled && !modal && areaV2 !== "ppt";
 
   // 사이트 공개에 꼭 필요한 단계(기존 교회 4단계, 테스트 교회 2단계) — 필수 미완료 안내·배지에 사용.
   const requiredSteps: { label: string; desc: string; done: boolean; target: SectionKey }[] = [
@@ -1529,6 +1560,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
                     {a.key === "design" && pendingInquiries > 0 && <span className="admin-sidebar-pill incomplete" title="미답변 문의">문의 {pendingInquiries}</span>}
                     {a.key === "design" && !allRequiredFilled && <span className="admin-sidebar-pill incomplete" title="필수 설정 미완료">{requiredTotal - requiredDoneCount}</span>}
                     {a.key === "saints" && saintsLocked && <span className="admin-sidebar-pill optional">결제</span>}
+                    {a.key === "ppt" && showPptNew && <span className="admin-sidebar-pill new">NEW</span>}
                   </button>
                 );
               })}
@@ -2798,6 +2830,25 @@ export function AdminApp({ initial }: { initial: Initial }) {
         </form>
       </main>
 
+      {pptIntro && (
+        <div className="admin-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ppt-intro-title" onClick={() => closePptIntro(false)}>
+          <div className="admin-modal admin-ppt-intro" onClick={(e) => e.stopPropagation()}>
+            <span className="admin-sidebar-pill new">새 기능</span>
+            <h3 className="admin-modal-title" id="ppt-intro-title">주보만 올리면 예배 PPT가 만들어져요</h3>
+            <p className="form-hint">이번 주 주보를 PDF나 사진으로 올려 주세요. 예배 순서를 읽어 슬라이드를 만들고, 성경 본문도 자동으로 넣어 드려요.</p>
+            <ol className="admin-ppt-intro-steps">
+              <li><strong>주보 올리기</strong><span>PDF · 사진</span></li>
+              <li><strong>디자인 고르기</strong><span>템플릿 선택</span></li>
+              <li><strong>PPT 받기</strong><span>바로 예배에 사용</span></li>
+            </ol>
+            <div className="admin-modal-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => closePptIntro(false)}>나중에</button>
+              <button type="button" className="btn btn-primary" onClick={() => closePptIntro(true)}>지금 만들어 보기</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 모바일 전용 바텀 네비게이션. 데스크톱에서는 CSS로 숨김. */}
       {isTest && (
         <nav className="admin-bottom-nav admin-bottom-nav-v2" aria-label="모바일 메뉴">
@@ -2811,7 +2862,8 @@ export function AdminApp({ initial }: { initial: Initial }) {
                 onClick={() => { selectArea(a.key); scrollToTop(); }}
               >
                 <AreaIcon />
-                <span>{a.label}</span>
+                <span>{a.short ?? a.label}</span>
+                {a.key === "ppt" && showPptNew && <span className="admin-bottom-nav-new">NEW</span>}
               </button>
             );
           })}

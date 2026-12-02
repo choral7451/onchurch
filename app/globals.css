@@ -1045,6 +1045,14 @@ main { flex: 1; }
 .admin-sidebar-pill.incomplete { background: oklch(0.65 0.16 28 / 0.14); color: oklch(0.5 0.18 28); }
 .admin-sidebar-pill.optional { background: var(--bg-tinted); color: var(--muted); }
 .admin-sidebar-pill.billing { background: oklch(0.6 0.16 250 / 0.14); color: oklch(0.45 0.18 250); }
+.admin-sidebar-pill.new { background: var(--accent); color: #fff; }
+.admin-ppt-intro .admin-modal-title { margin: 12px 0 6px; }
+.admin-ppt-intro > .form-hint { margin: 0 0 16px; }
+.admin-ppt-intro-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; counter-reset: ppt-step; }
+.admin-ppt-intro-steps li { display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; border-radius: 12px; background: var(--surface-2); text-align: center; counter-increment: ppt-step; }
+.admin-ppt-intro-steps li::before { content: counter(ppt-step); margin: 0 auto 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--primary-deep); color: #fff; font-size: 12px; font-weight: 700; line-height: 22px; }
+.admin-ppt-intro-steps strong { font-size: 13px; color: var(--ink); word-break: keep-all; }
+.admin-ppt-intro-steps span { font-size: 11.5px; color: var(--muted); word-break: keep-all; }
 .admin-sidebar-item-billing.active { border-color: oklch(0.6 0.16 250 / 0.5); }
 
 .payment-account-card { border: 1px solid var(--border); border-radius: var(--r-lg, 14px); background: linear-gradient(180deg, oklch(0.6 0.16 250 / 0.06), transparent); padding: 20px 22px; display: flex; flex-direction: column; gap: 16px; }
@@ -1695,6 +1703,8 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
     font-size: 11px; font-weight: 600; color: var(--muted);
   }
   .admin-bottom-nav-v2 .admin-bottom-nav-item svg { width: 22px; height: 22px; }
+  .admin-bottom-nav-v2 .admin-bottom-nav-item { position: relative; }
+  .admin-bottom-nav-new { position: absolute; top: 2px; left: calc(50% + 6px); padding: 1px 5px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 9px; font-weight: 700; line-height: 1.4; }
   .admin-bottom-nav-v2 .admin-bottom-nav-item.active { color: var(--primary-deep); background: transparent; }
   .admin-bottom-nav-v2 .admin-bottom-nav-item.active svg { stroke-width: 2.2; }
 

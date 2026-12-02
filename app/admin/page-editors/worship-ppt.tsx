@@ -420,7 +420,8 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
       onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}
     >
       <div className="admin-section-head">
-        <h2>예배 PPT 만들기</h2>
+        <h2>주보로 예배 PPT 만들기</h2>
+        <p>이번 주 주보를 PDF나 사진으로 올리면 예배 순서를 읽어 PPT를 자동으로 만들어 드려요. 성경 본문도 자동으로 들어가요.</p>
       </div>
       <div className="admin-section-body">
         <div className="worship-ppt-views" role="group" aria-label="예배 PPT 화면">
