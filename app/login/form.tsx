@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { AccountRecoveryModal } from "@/components/shell/account-recovery";
-import { ApiError, onchurchAuth, onchurchUser, saveTokens } from "@/lib/api-client";
+import { ApiError, onchurchAuth, onchurchUser, saveLogin } from "@/lib/api-client";
 
 type Status = "idle" | "submitting" | "error";
 
@@ -31,7 +31,7 @@ export function LoginForm() {
 
     try {
       const tokens = await onchurchAuth.login(userId, pw);
-      saveTokens(tokens);
+      saveLogin(tokens);
       // 마스터 계정은 전용 콘솔로, 그 외에는 관리자 페이지로 이동
       try {
         const profile = await onchurchUser.getMe();

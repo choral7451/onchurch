@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ACCOUNT_CHANGED_EVENT, isAccountChanged, pinAccount } from "@/lib/api-client";
+import { ACCOUNT_CHANGED_EVENT, isAccountChanged, isSignedOutSincePin, pinAccount } from "@/lib/api-client";
 
 /**
  * 이 화면을 연 계정을 고정하고, 다른 탭에서 계정이 바뀌면 알린다. 바뀐 뒤의 요청은 api-client 가 보내지 않는다.
  * 작성 중인 글을 복사할 수 있도록 자동으로 새로고침하거나 화면을 가리지 않는다.
+ * 다른 탭에서 로그아웃했으면 이 탭으로 돌아올 때 로그인 화면으로 보낸다 — 공용 PC 에 관리 화면이 남지 않게.
  */
 export function AccountGuard() {
   const [changed, setChanged] = useState(false);
 
   useEffect(() => {
     const unpin = pinAccount();
-    const check = () => setChanged(isAccountChanged());
+    const check = () => {
+      if (isSignedOutSincePin()) window.location.replace("/login");
+      else setChanged(isAccountChanged());
+    };
     window.addEventListener(ACCOUNT_CHANGED_EVENT, check);
     window.addEventListener("focus", check);
     window.addEventListener("pageshow", check);

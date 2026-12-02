@@ -6,6 +6,7 @@ import { Icon } from "@/components/icons";
 import { type Lang, pick } from "@/lib/i18n";
 import { CommunityComments } from "./comments";
 import {
+  AUTH_CHANGE_EVENT,
   ApiError,
   getCurrentUserId,
   isLoggedInForChurch,
@@ -288,15 +289,21 @@ export function CommunityBoard({ slug, initialPosts, totalCount, pageSize, categ
   // 내가 차단한 성도 — 그 사람의 글·댓글은 목록에서 뺀다.
   const [blockedIds, setBlockedIds] = useState<Set<number>>(new Set());
 
+  // 다른 탭에서 로그인·로그아웃해도 글쓰기 버튼이 따라 바뀌게 한다.
   useEffect(() => {
-    const authed = isLoggedInForChurch(slug);
-    setLoggedIn(authed);
-    setMyId(getCurrentUserId());
-    if (!authed) return;
-    onchurchCommunity
-      .listBlocks()
-      .then((blocks) => setBlockedIds(new Set(blocks.map((b) => b.userId))))
-      .catch(() => {});
+    const sync = () => {
+      const authed = isLoggedInForChurch(slug);
+      setLoggedIn(authed);
+      setMyId(getCurrentUserId());
+      if (!authed) return;
+      onchurchCommunity
+        .listBlocks()
+        .then((blocks) => setBlockedIds(new Set(blocks.map((b) => b.userId))))
+        .catch(() => {});
+    };
+    sync();
+    window.addEventListener(AUTH_CHANGE_EVENT, sync);
+    return () => window.removeEventListener(AUTH_CHANGE_EVENT, sync);
   }, [slug]);
 
   // 앱 알림에서 들어온 경우(/community?post=ID) 그 글을 바로 연다.

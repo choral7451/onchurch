@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type Lang, pick } from "@/lib/i18n";
 import {
+  AUTH_CHANGE_EVENT,
   ApiError,
   clearTokens,
   getCurrentUserName,
@@ -15,6 +16,8 @@ import {
   onchurchUser,
   type CommunityBlock,
 } from "@/lib/api-client";
+import { logoutAdminUrl } from "@/lib/auth-handoff";
+import { logout as signOut } from "@/lib/logout";
 
 const CODE_TTL_SECONDS = 300;
 type PhoneStatus = "idle" | "code-sent" | "verifying" | "verified";
@@ -129,6 +132,16 @@ export function MyPageClient({ slug, loginHref, communityHref, lang = "ko" }: { 
     })();
   }, [slug]);
 
+  // 다른 탭에서 로그인·로그아웃하면 회원정보 화면을 새로 연다(남의 정보나 로그아웃된 화면이 남지 않게).
+  useEffect(() => {
+    const shown = isLoggedInForChurch(slug);
+    const onChange = () => {
+      if (isLoggedInForChurch(slug) !== shown) window.location.reload();
+    };
+    window.addEventListener(AUTH_CHANGE_EVENT, onChange);
+    return () => window.removeEventListener(AUTH_CHANGE_EVENT, onChange);
+  }, [slug]);
+
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
     if (profileSaving) return;
@@ -170,9 +183,7 @@ export function MyPageClient({ slug, loginHref, communityHref, lang = "ko" }: { 
   }
 
   function logout() {
-    clearTokens();
-    router.push(communityHref);
-    router.refresh();
+    void signOut({ next: communityHref, peer: logoutAdminUrl(slug, communityHref) });
   }
 
   // 차단한 사용자

@@ -1,11 +1,13 @@
 import {
+  clearTokens,
   getRefreshToken,
+  isConsoleAccount,
   isLoggedIn,
   isLoggedInForChurch,
   onchurchAuth,
+  onchurchChurch,
   refreshTokens,
-  saveSessionChurch,
-  saveTokens,
+  saveLogin,
 } from "@/lib/api-client";
 import { HANDOFF_PATH, HANDOFF_ROOT_HOST } from "@/lib/auth-handoff-hosts";
 import { isServiceHost } from "@/lib/host";
@@ -20,7 +22,10 @@ import { safePath } from "@/lib/safe-path";
 // 비밀값은 주소에 넣지 않으므로 코드만 훔치거나 남에게 심어서는 로그인할 수 없다.
 // 링크를 누른 기록(markHandoff)이 없으면 issue 를 거절한다 — 페이지를 여는 것만으로 로그인이 넘어가지 않는다.
 // 도착 사이트에 다른 계정이 로그인돼 있어도 링크를 누른 계정으로 바꾼다. 그대로 두면 다른 교회의 관리자 페이지가 열린다.
-// 실패했을 때 도착 사이트에 로그인이 남아 있으면 누구 것인지 알 수 없으므로 그 화면을 열지 않고 로그인 화면으로 보낸다.
+// 실패했을 때 도착 사이트에 로그인이 남아 있으면, 그 교회의 관리자 계정인지 확인되는 경우(관리자 페이지)에만 열고 아니면 로그인 화면으로 보낸다.
+//
+// 로그아웃도 같은 페이지로 이어 준다(mode=logout, lib/logout.ts). 먼저 로그아웃한 쪽에서 받은 확인값으로
+// 이쪽에 남은 같은 계정의 세션을 끝낸다. 다른 계정이면 서버가 거절하므로 링크로 남을 로그아웃시킬 수 없다.
 
 // "onchurch." 로 시작하면 다른 탭의 로그인 감지(storage 이벤트)가 깨어나므로 다른 접두사를 쓴다.
 const INTENT_KEY = "oc-handoff-intent";
@@ -43,7 +48,19 @@ export function handoffToAdminUrl(slug: string): string | null {
   return `https://${HANDOFF_ROOT_HOST}${HANDOFF_PATH}?${new URLSearchParams({ mode: "start", church: slug, next: "/admin" })}`;
 }
 
-/** 상대 사이트로 가는 링크를 직접 눌렀다는 기록. 링크의 onClick 에서 부른다. */
+/** 관리자 페이지에서 로그아웃할 때 교회 자체 도메인에 남은 로그인도 끝내는 주소. 필요 없으면 null. */
+export function logoutChurchUrl(customDomain: string | null): string | null {
+  if (!customDomain || typeof window === "undefined" || window.location.hostname !== HANDOFF_ROOT_HOST) return null;
+  return `https://${customDomain}${HANDOFF_PATH}?${new URLSearchParams({ mode: "logout", next: "/login" })}`;
+}
+
+/** 교회 자체 도메인에서 로그아웃할 때 관리자 페이지에 남은 로그인도 끝내는 주소. 관리자 계정이 아니면 null. 로그아웃 전에 부른다. */
+export function logoutAdminUrl(slug: string, next: string): string | null {
+  if (typeof window === "undefined" || isServiceHost(window.location.hostname) || !isConsoleAccount()) return null;
+  return `https://${HANDOFF_ROOT_HOST}${HANDOFF_PATH}?${new URLSearchParams({ mode: "logout", church: slug, next })}`;
+}
+
+/** 상대 사이트로 가는 링크를 직접 눌렀다는 기록. 링크의 onClick·onMouseDown 에서 부른다(가운데·오른쪽 버튼으로 새 탭에 열 때도 남도록). */
 export function markHandoff(slug: string) {
   try {
     localStorage.setItem(INTENT_KEY, JSON.stringify({ slug, at: Date.now() }));
@@ -87,7 +104,13 @@ export function handoffLogin(site: HandoffSite, next?: string): string {
 }
 
 // 로그인을 이어 주지 못했을 때 갈 곳. 로그인이 없으면 남의 계정이 보일 일이 없으므로 원래 가려던 곳으로 간다.
-function fallback(site: HandoffSite, next = handoffHome(site)): string {
+// 관리자 페이지에 이미 그 교회의 관리자 계정이 로그인돼 있으면 그대로 연다 — 다시 로그인해도 같은 화면이 반복되지 않게.
+async function fallback(site: HandoffSite, next = handoffHome(site)): Promise<string> {
+  if (!isLoggedIn()) return next;
+  if (site.kind === "root") {
+    const mine = await onchurchChurch.getMine().catch(() => null);
+    if (mine?.church?.slug === site.slug && (mine.churchRole === "owner" || mine.churchRole === "admin")) return next;
+  }
   return isLoggedIn() ? handoffLogin(site, next) : next;
 }
 
@@ -158,12 +181,29 @@ async function callback(site: HandoffSite, query: URLSearchParams, hash: string)
     // 남아 있던 예전 토큰의 갱신(AuthBootstrap)이 늦게 끝나 새 로그인을 덮어쓰거나 지우지 않게 먼저 끝낸다.
     await refreshTokens();
     const tokens = await onchurchAuth.redeemHandoff({ code, verifier: pending.verifier });
-    saveTokens(tokens);
-    saveSessionChurch(site.slug);
+    saveLogin(tokens, site.slug);
     return next;
   } catch {
     return fallback(site, next);
   }
+}
+
+// 상대 도메인에서 먼저 로그아웃했다. 이쪽에 남은 같은 계정의 세션을 끝내고 상대 도메인으로 돌아간다.
+async function logoutHere(site: HandoffSite, query: URLSearchParams, hash: string): Promise<string> {
+  const back = `${site.peer}${safePath(query.get("next")) ?? "/"}`;
+  const ticket = new URLSearchParams(hash.replace(/^#/, "")).get("ticket") ?? "";
+  // 페이지를 열 때 시작된 토큰 갱신이 refresh 토큰을 바꿀 수 있어 끝난 뒤의 값으로 보낸다.
+  await refreshTokens();
+  const refreshToken = getRefreshToken();
+  if (!TOKEN_43.test(ticket) || !refreshToken) return back;
+  try {
+    const { loggedOut } = await onchurchAuth.logoutPeer({ ticket, refreshToken });
+    // 기다리는 사이 다른 계정으로 로그인했으면 지우지 않는다.
+    if (loggedOut && getRefreshToken() === refreshToken) clearTokens();
+  } catch {
+    // 이쪽 로그인은 남지만, 먼저 로그아웃한 쪽으로는 돌아간다.
+  }
+  return back;
 }
 
 /** 현재 주소의 단계를 처리하고, 이어서 이동할 주소를 돌려준다. */
@@ -178,6 +218,8 @@ export async function runHandoff(site: HandoffSite): Promise<string> {
       return issue(site, query);
     case "callback":
       return callback(site, query, hash);
+    case "logout":
+      return logoutHere(site, query, hash);
     default:
       return fallback(site);
   }

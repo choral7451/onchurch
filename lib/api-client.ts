@@ -128,7 +128,11 @@ function setCookie(name: string, value: string, maxAgeSec = 60 * 60 * 24 * 30) {
     "SameSite=Lax",
   ];
   if (window.location.protocol === "https:") parts.push("Secure");
-  if (domain) parts.push(`Domain=${domain}`);
+  if (domain) {
+    parts.push(`Domain=${domain}`);
+    // 같은 이름의 호스트 전용 쿠키가 남아 있으면 브라우저가 그 값을 먼저 읽게 해 새 값이 가려진다.
+    document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
+  }
   document.cookie = parts.join("; ");
 }
 
@@ -181,6 +185,15 @@ export function clearTokens() {
   emitAuthChange();
 }
 
+/** 새로 로그인했을 때. 이전 로그인이 남긴 교회 표시를 지우고 저장한다(교회 사이트 로그인이면 그 교회로 표시). */
+export function saveLogin(tokens: AuthTokens, churchSlug?: string) {
+  if (typeof window === "undefined") return;
+  deleteCookie(SESSION_CHURCH_KEY);
+  localStorage.removeItem(SESSION_CHURCH_KEY);
+  saveTokens(tokens);
+  if (churchSlug) saveSessionChurch(churchSlug);
+}
+
 // 로그인한 교회 slug를 세션에 기록한다. (관리 콘솔 로그인은 "admin")
 export function saveSessionChurch(slug: string) {
   if (typeof window === "undefined") return;
@@ -227,6 +240,12 @@ function decodeTokenPayload(): Record<string, unknown> | null {
   }
 }
 
+/** 관리자 페이지에 들어갈 수 있는 계정인가(토큰 기준). 서버 권한 검사를 대신하지 않고, 화면 흐름을 고를 때만 쓴다. */
+export function isConsoleAccount(): boolean {
+  const role = decodeTokenPayload()?.role;
+  return role === "owner" || role === "admin" || role === "master";
+}
+
 // 액세스 토큰(JWT) 페이로드에서 현재 로그인 사용자 id를 추출한다. (본인 글 판별용)
 export function getCurrentUserId(): number | null {
   const payload = decodeTokenPayload();
@@ -261,6 +280,11 @@ export function pinAccount(): () => void {
 function isOtherAccount(userId: number | null): boolean {
   const current = getCurrentUserId();
   return userId !== null && current !== null && current !== userId;
+}
+
+/** 이 화면을 연 뒤 로그아웃됐는가 */
+export function isSignedOutSincePin(): boolean {
+  return pinnedUserId !== null && getCurrentUserId() === null;
 }
 
 /** 고정한 계정과 지금 로그인된 계정이 다른가? */
@@ -320,7 +344,6 @@ export function refreshTokens(): Promise<AuthTokens | null> {
   const accessToken = getAccessToken();
   const refreshToken = getRefreshToken();
   if (!accessToken || !refreshToken) return Promise.resolve(null);
-  const userId = getCurrentUserId();
 
   const p = (async () => {
     const result = await rawRequest<AuthTokens>(
@@ -328,8 +351,9 @@ export function refreshTokens(): Promise<AuthTokens | null> {
       { method: "POST", body: JSON.stringify({ accessToken, refreshToken }) },
       null,
     );
-    // 기다리는 사이 다른 탭에서 계정을 바꾸거나 로그아웃했으면, 예전 계정의 결과로 덮어쓰거나 지우지 않는다.
-    if (getCurrentUserId() !== userId) return null;
+    // 기다리는 사이 다른 탭에서 갱신·로그아웃·재로그인했으면, 예전 세션의 결과로 덮어쓰거나 지우지 않는다.
+    // 같은 계정이 이미 새 토큰을 받아 두었으면 그 토큰을 쓴다.
+    if (getRefreshToken() !== refreshToken) return currentTokens();
     if (result.ok) {
       saveTokens(result.data);
       return result.data;
@@ -344,6 +368,19 @@ export function refreshTokens(): Promise<AuthTokens | null> {
     if (refreshInFlight === p) refreshInFlight = null;
   });
   return p;
+}
+
+function currentTokens(): AuthTokens | null {
+  const accessToken = getAccessToken();
+  const refreshToken = getRefreshToken();
+  const exp = (k: string) => getCookie(k) ?? localStorage.getItem(k) ?? "";
+  if (!accessToken || !refreshToken) return null;
+  return {
+    accessToken,
+    refreshToken,
+    accessTokenExpiresIn: exp(TOKEN_KEYS.accessTokenExpiresIn),
+    refreshTokenExpiresIn: exp(TOKEN_KEYS.refreshTokenExpiresIn),
+  };
 }
 
 // 액세스 토큰이 만료(임박 30초 포함)됐는지. 만료 정보가 없으면 false(그대로 시도 → 401 시 재시도 경로).
@@ -380,6 +417,10 @@ async function request<T>(path: string, opts: RequestOpts = {}): Promise<T> {
       const retry = await rawRequest<T>(path, opts, refreshed.accessToken);
       if (retry.ok) return retry.data;
       throw new ApiError(retry.message, retry.code, retry.status);
+    }
+    // 네트워크·서버 오류로 갱신만 못 했으면 로그인은 살아 있다. 401 로 던지면 화면이 로그인을 지우고 로그인 화면으로 보낸다.
+    if (getRefreshToken()) {
+      throw new ApiError("로그인 상태를 확인하지 못했습니다. 잠시 후 다시 시도해주세요.", "AUTH_CHECK_FAILED", 503);
     }
   }
 
@@ -566,6 +607,11 @@ export const onchurchAuth = {
     request<{ code: string }>("/onchurch/auths/handoffs", { method: "POST", auth: true, body: JSON.stringify(input) }),
   redeemHandoff: (input: { code: string; verifier: string }) =>
     request<AuthTokens>("/onchurch/auths/handoffs/redeem", { method: "POST", body: JSON.stringify(input) }),
+  // 이 세션을 끝낸다. ticket 으로 다른 도메인에 남은 같은 계정도 로그아웃한다(lib/logout.ts). 페이지를 떠나도 끝까지 보낸다.
+  logout: (refreshToken: string) =>
+    request<{ ticket: string | null }>("/onchurch/auths/logout", { method: "POST", keepalive: true, body: JSON.stringify({ refreshToken }) }),
+  logoutPeer: (input: { ticket: string; refreshToken: string }) =>
+    request<{ loggedOut: boolean }>("/onchurch/auths/logout/peer", { method: "POST", body: JSON.stringify(input) }),
   refresh: (accessToken: string, refreshToken: string) =>
     request<AuthTokens>("/onchurch/auths/refresh", {
       method: "POST",

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AccountGuard } from "@/components/shell/account-guard";
 import { MasterApp } from "./master-app";
 
 export const metadata: Metadata = {
@@ -8,5 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default function MasterPage() {
-  return <MasterApp />;
+  return (
+    <>
+      <AccountGuard />
+      <MasterApp />
+    </>
+  );
 }

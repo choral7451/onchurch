@@ -50,7 +50,8 @@ import { HomeDesignEditor } from "./page-editors/home-design";
 import { CustomPageEditor } from "./page-editors/custom-page";
 import { WorshipPptEditor } from "./page-editors/worship-ppt";
 import { QrCodesBlock } from "./page-editors/qr-codes";
-import { handoffToChurchUrl, markHandoff } from "@/lib/auth-handoff";
+import { handoffToChurchUrl, logoutChurchUrl, markHandoff } from "@/lib/auth-handoff";
+import { logout } from "@/lib/logout";
 import { QUICK_LINK_DEFS, DEFAULT_QUICK_LINK_KEYS, isCustomLinkReady, type HomeCustomLink } from "@/lib/quick-links";
 // import { BulletinEditor } from "./page-editors/bulletin"; // 주보 만들기 - 임시 숨김
 import { MODERN_HOME_SECTION_KEYS, normalizeHomeSectionOrder, type HomeSectionKey } from "@/lib/home-sections";
@@ -1148,8 +1149,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
   }
 
   function onLogout() {
-    clearTokens();
-    router.push("/login");
+    void logout({ next: "/login", peer: logoutChurchUrl(customDomain) });
   }
 
   // 홈페이지 버튼 클릭. 사이트 운영이 OFF면 이동을 막고 안내한다.

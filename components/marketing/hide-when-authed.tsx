@@ -1,18 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getAccessToken } from "@/lib/api-client";
+import { AUTH_CHANGE_EVENT, getAccessToken } from "@/lib/api-client";
 
 export function HideWhenAuthed({ children }: { children: React.ReactNode }) {
   const [authed, setAuthed] = useState<boolean | null>(null);
 
   useEffect(() => {
-    setAuthed(!!getAccessToken());
-    const onStorage = (e: StorageEvent) => {
-      if (e.key && e.key.startsWith("onchurch.")) setAuthed(!!getAccessToken());
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    const sync = () => setAuthed(!!getAccessToken());
+    sync();
+    window.addEventListener(AUTH_CHANGE_EVENT, sync);
+    return () => window.removeEventListener(AUTH_CHANGE_EVENT, sync);
   }, []);
 
   if (authed) return null;

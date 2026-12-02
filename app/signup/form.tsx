@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ApiError, onchurchAuth, saveSessionChurch, saveTokens } from "@/lib/api-client";
+import { ApiError, onchurchAuth, saveLogin } from "@/lib/api-client";
 import { AddressPicker } from "@/components/address-picker";
 import { addSignupSecond, flushTrack, startSignup, track } from "@/lib/landing-track";
 import { buildChurchSiteUrl } from "@/lib/site-host";
@@ -377,9 +377,8 @@ export function SignupForm() {
       // 로그인하면 더는 기록하지 않으므로 토큰을 저장하기 전에 남긴다.
       track({ name: "signup_complete", key: "done" });
       flushTrack();
-      saveTokens(tokens);
       // 방금 만든 교회에 로그인된 상태로 세션 스코프를 지정한다(서브도메인 이동 후에도 로그인 유지).
-      saveSessionChurch(slug);
+      saveLogin(tokens, slug);
       setStatus("success");
       // GA4 전환 이벤트 — 가입 완료. 퍼널의 마지막 단계이자 광고 전환 최적화 기준.
       window.gtag?.("event", "sign_up", { method: "onchurch" });

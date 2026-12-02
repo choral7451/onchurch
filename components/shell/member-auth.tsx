@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { type Lang, pick } from "@/lib/i18n";
 import { AccountRecoveryModal } from "@/components/shell/account-recovery";
-import { ApiError, onchurchAuth, saveSessionChurch, saveTokens } from "@/lib/api-client";
+import { ApiError, onchurchAuth, saveLogin } from "@/lib/api-client";
 
 type Tab = "login" | "join";
 type PhoneStatus = "idle" | "code-sent" | "verifying" | "verified";
@@ -58,8 +58,7 @@ function LoginPane({ slug, onDone, lang }: { slug: string; onDone: () => void; l
     setErrMsg("");
     try {
       const tokens = await onchurchAuth.login(userId, pw, slug);
-      saveTokens(tokens);
-      saveSessionChurch(slug);
+      saveLogin(tokens, slug);
       onDone();
     } catch (err) {
       setErrMsg(err instanceof ApiError ? err.message : pick(lang, { ko: "로그인에 실패했습니다.", en: "Login failed." }));
@@ -158,8 +157,7 @@ function JoinPane({ slug, churchName, onDone, lang }: { slug: string; churchName
     setErrMsg("");
     try {
       const tokens = await onchurchAuth.signup({ userId, password: pw, name, phone, marketingConsent: false, churchSlug: slug });
-      saveTokens(tokens);
-      saveSessionChurch(slug);
+      saveLogin(tokens, slug);
       onDone();
     } catch (err) {
       setErrMsg(err instanceof ApiError ? err.message : pick(lang, { ko: "회원가입에 실패했습니다.", en: "Sign up failed." }));

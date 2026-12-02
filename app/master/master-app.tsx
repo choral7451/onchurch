@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { ApiError, clearTokens, onchurchUser } from "@/lib/api-client";
+import { logout } from "@/lib/logout";
 import { BulkEmailFeature } from "./features/bulk-email";
 import { BulkSmsFeature } from "./features/bulk-sms";
 import { ChurchesFeature } from "./features/churches";
@@ -83,8 +84,7 @@ export function MasterApp() {
   }, [router]);
 
   function handleLogout() {
-    clearTokens();
-    router.push("/login");
+    void logout({ next: "/login" });
   }
 
   if (!checked) {
