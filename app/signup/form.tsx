@@ -6,6 +6,7 @@ import { ApiError, onchurchAuth, saveLogin } from "@/lib/api-client";
 import { AddressPicker } from "@/components/address-picker";
 import { addSignupSecond, flushTrack, startSignup, track } from "@/lib/landing-track";
 import { buildChurchSiteUrl } from "@/lib/site-host";
+import { SIGNUP_STEP_IDS, STEP_HEAD } from "@/lib/signup-steps";
 
 declare global {
   interface Window {
@@ -30,18 +31,6 @@ const STEPS = ["교회 이름", "홈페이지 주소", "연락처"] as const;
 const VERIFY_STEP = STEPS.length; // 3 — 본인 인증 및 약관 동의 단계
 const LAST_STEP = VERIFY_STEP;
 const TOTAL_STEPS = LAST_STEP + 1; // 4 — 인증 포함 전체 단계 수
-
-// 각 단계 상단 헤더(제목 + 한 줄 설명). index 0~3이 4단계와 1:1.
-const STEP_HEAD: { title: string; sub: string }[] = [
-  { title: "교회 이름", sub: "홈페이지에 표시할 교회 이름부터 알려주세요." },
-  { title: "담임목사님과 홈페이지 주소", sub: "담임목사님 성함과 사용할 인터넷 주소를 입력해주세요." },
-  { title: "교회 연락처", sub: "홈페이지에 표시할 대표 연락처와 주소예요." },
-  { title: "본인 인증 및 약관 동의", sub: "마지막이에요! 휴대폰 인증만 하면 가입이 완료됩니다." },
-];
-
-// GA4 가입 퍼널용 단계 식별자(step_index와 1:1). gtag는 랜딩 도메인에서만 로드되므로
-// 없으면 조용히 무시된다. GA 탐색에서 signup_step(step_id 순서) → sign_up 으로 이탈 단계를 본다.
-const SIGNUP_STEP_IDS = ["basic", "site", "contact", "verify"] as const;
 
 function formatPhone(raw: string) {
   const d = raw.replace(/[^0-9]/g, "").slice(0, 11);

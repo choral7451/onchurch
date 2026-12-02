@@ -10,11 +10,12 @@ import {
   track,
   type TrackEvent,
 } from "@/lib/landing-track";
+import { SIGNUP_FORM_SIGNATURE } from "@/lib/signup-steps";
 
 // 랜딩이 바뀌어도 고칠 필요가 없도록 섹션·제목·버튼을 화면에서 직접 읽는다.
 // - 섹션: 다른 section 안에 들어 있지 않은 모든 <section>. 이름은 안의 첫 제목(h1~h4).
 //   data-section 을 붙이면 제목을 바꿔도 같은 섹션으로 이어지고, data-section-label 로 이름을 따로 정할 수 있다.
-// - 버전: 섹션 구성·제목·가입 버튼 문구가 바뀌면 자동으로 새 버전이 된다.
+// - 버전: 섹션 구성·제목·가입 버튼 문구, 가입 화면의 단계 구성이 바뀌면 자동으로 새 버전이 된다(랜딩+가입 한 묶음).
 
 const IDLE_MS = 30_000; // 이만큼 아무 조작이 없으면 자리를 비운 것으로 보고 시간을 세지 않는다.
 
@@ -57,7 +58,8 @@ export function LandingTracker() {
   useEffect(() => {
     const sections = readSections();
     const signupTexts = Array.from(document.querySelectorAll('a[href^="/signup"]'), textOf);
-    const version = hash(JSON.stringify([sections.map((s) => [s.key, s.label]), signupTexts]));
+    const landingVersion = hash(JSON.stringify([sections.map((s) => [s.key, s.label]), signupTexts]));
+    const version = hash(JSON.stringify([landingVersion, hash(SIGNUP_FORM_SIGNATURE)]));
     const started = startLanding({
       version,
       headline: textOf(document.querySelector("h1")) || version,
