@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkedText } from "@/components/linked-text";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { onchurchNotice, type Notice } from "@/lib/api-client";
@@ -254,7 +255,7 @@ export function NoticesList({ slug, initialNotices, totalCount, pageSize, catego
                 <span>{formatDate(active.publishedAt ?? active.createdAt)}</span>
               </div>
               {active.content ? (
-                <div className="notice-modal-content">{active.content}</div>
+                <div className="notice-modal-content"><LinkedText text={active.content} /></div>
               ) : (
                 !active.imageUrls?.length && !active.attachments?.length && (
                   <div className="notice-modal-content empty">{t.noContent}</div>

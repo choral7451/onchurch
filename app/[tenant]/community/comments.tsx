@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkedText } from "@/components/linked-text";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, onchurchCommunity, type CommunityComment } from "@/lib/api-client";
@@ -169,7 +170,7 @@ export function CommunityComments({ slug, postId, loggedIn, myId, loginHref, lan
                       loggedIn && <button type="button" className="cmt-action" onClick={() => onBlock(c.authorId, c.authorName)}>{t.block}</button>
                     )}
                   </div>
-                  <p className="cmt-body">{c.content}</p>
+                  <p className="cmt-body"><LinkedText text={c.content} /></p>
                 </div>
               </li>
             );

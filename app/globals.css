@@ -528,6 +528,8 @@ main { flex: 1; }
 .notice-modal-meta .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--muted-2); }
 .notice-modal-content { font-size: 14.5px; color: var(--ink-2); line-height: 1.8; white-space: pre-wrap; margin: 0; }
 .notice-modal-content.empty { color: var(--muted); font-style: italic; }
+/* 본문 속 주소 링크(components/linked-text.tsx) — 긴 주소가 화면 밖으로 넘치지 않게 줄바꿈한다 */
+.linked-text-link { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; word-break: break-all; }
 
 /* 교제 게시글 상세 — 댓글 */
 .cmt { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }

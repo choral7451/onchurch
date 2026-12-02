@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkedText } from "@/components/linked-text";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
@@ -902,7 +903,7 @@ export function CommunityBoard({ slug, initialPosts, totalCount, pageSize, categ
               )}
 
               {active.content ? (
-                <div className="notice-modal-content" style={{ whiteSpace: "pre-wrap" }}>{active.content}</div>
+                <div className="notice-modal-content" style={{ whiteSpace: "pre-wrap" }}><LinkedText text={active.content} /></div>
               ) : (
                 <div className="notice-modal-content empty">{t.noContent}</div>
               )}
