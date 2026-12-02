@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ApiError, onchurchMaster, type LandingStats, type LandingStatsParams } from "@/lib/api-client";
-import { STRATEGY_HISTORY, type StrategyEntry } from "./landing-strategy-history";
+import { CONVERSION_VERSIONS, STRATEGY_HISTORY, type StrategyEntry } from "./landing-strategy-history";
 
 // 이보다 적으면 한두 명 차이로 비율이 크게 흔들려 결론을 내지 않는다.
 const MIN_SAMPLE = 100;
@@ -23,7 +23,7 @@ const DIMENSIONS: { key: string; label: string; names?: Record<string, string>; 
   { key: "campaign", label: "광고 캠페인" },
   { key: "content", label: "광고 소재" },
   { key: "environment", label: "접속 환경" },
-  { key: "version", label: "랜딩 버전" },
+  { key: "version", label: "전환 버전" },
   { key: "load", label: "화면 뜨는 속도", names: { fast: "2초 미만", normal: "2~4초", slow: "4초 이상" } },
   { key: "revisit", label: "재방문", names: { once: "한 번만 방문", returning: "다시 방문" } },
   {
@@ -183,13 +183,13 @@ export function LandingStatsFeature() {
           ))}
         </select>
         <select
-          aria-label="랜딩 버전"
+          aria-label="전환 버전"
           value={params.version}
           onChange={(e) => set({ version: e.target.value })}
           className={`${control} max-w-full`}
         >
-          <option value="">모든 랜딩 버전</option>
-          {withSelected(data?.options.versions.map((v) => v.version), params.version).map((v) => (
+          <option value="">모든 전환 버전</option>
+          {versionOptions(data, params.version).map((v) => (
             <option key={v} value={v}>
               {versionName(data, v)}
             </option>
@@ -254,7 +254,16 @@ function withSelected(values: string[] | undefined, selected: string): string[] 
   return selected && !list.includes(selected) ? [selected, ...list] : list;
 }
 
+// 이름을 붙인 전환 버전은 기간 안에 방문이 없어도 고를 수 있게 함께 보여준다(새 버전은 맨 위).
+function versionOptions(data: LandingStats | undefined, selected: string): string[] {
+  const seen = data?.options.versions.map((v) => v.version) ?? [];
+  const named = CONVERSION_VERSIONS.map((v) => v.id);
+  return withSelected([...named, ...seen.filter((v) => !named.includes(v))], selected);
+}
+
 function versionName(data: LandingStats | undefined, version: string): string {
+  const named = CONVERSION_VERSIONS.find((x) => x.id === version);
+  if (named) return `${named.name} · ${named.since.slice(5).replace("-", "/")}부터 · ${named.summary}`;
   const v = data?.options.versions.find((x) => x.version === version);
   return v ? `${shortDate(v.firstSeenAt)}부터 · ${v.headline.slice(0, 24)} (${version})` : version;
 }
@@ -545,7 +554,7 @@ function DirectNote({ direct }: { direct: LandingStats["direct"] }) {
   return (
     <p className="mt-3 text-xs text-gray-500">
       랜딩을 보지 않고 가입 화면으로 바로 온 사람은 위 숫자에서 뺐습니다: {num(direct.visitors)}명 중{" "}
-      {num(direct.completed)}명 가입 (랜딩 버전 조건은 적용되지 않음)
+      {num(direct.completed)}명 가입 (전환 버전 조건은 적용되지 않음)
     </p>
   );
 }
