@@ -24,7 +24,6 @@ const DIMENSIONS: { key: string; label: string; names?: Record<string, string>; 
   { key: "content", label: "광고 소재" },
   { key: "environment", label: "접속 환경" },
   { key: "version", label: "랜딩 버전" },
-  { key: "signup_version", label: "가입 화면 버전" },
   { key: "load", label: "화면 뜨는 속도", names: { fast: "2초 미만", normal: "2~4초", slow: "4초 이상" } },
   { key: "revisit", label: "재방문", names: { once: "한 번만 방문", returning: "다시 방문" } },
   {
@@ -95,7 +94,6 @@ export function LandingStatsFeature() {
     channel: "",
     environment: "",
     version: "",
-    signupVersion: "",
   });
   const [result, setResult] = useState<{ params: LandingStatsParams; data?: LandingStats; error?: string } | null>(null);
 
@@ -197,19 +195,6 @@ export function LandingStatsFeature() {
             </option>
           ))}
         </select>
-        <select
-          aria-label="가입 화면 버전"
-          value={params.signupVersion}
-          onChange={(e) => set({ signupVersion: e.target.value })}
-          className={`${control} max-w-full`}
-        >
-          <option value="">모든 가입 화면 버전</option>
-          {withSelected(data?.options.signupVersions?.map((v) => v.version), params.signupVersion).map((v) => (
-            <option key={v} value={v}>
-              {signupVersionName(data, v)}
-            </option>
-          ))}
-        </select>
       </div>
 
       {loading && <p className="mt-6 text-sm text-gray-500">불러오는 중…</p>}
@@ -267,11 +252,6 @@ function StrategyHistory() {
 function withSelected(values: string[] | undefined, selected: string): string[] {
   const list = values ?? [];
   return selected && !list.includes(selected) ? [selected, ...list] : list;
-}
-
-function signupVersionName(data: LandingStats | undefined, version: string): string {
-  const found = data?.options.signupVersions?.find((v) => v.version === version);
-  return found ? `${shortDate(found.firstSeenAt)}부터 · ${found.label}` : version;
 }
 
 function versionName(data: LandingStats | undefined, version: string): string {
@@ -511,11 +491,7 @@ function Breakdown({ data }: { data: LandingStats }) {
   const rows = data.breakdowns.filter((b) => b.dimension === dimension.key);
   if (dimension.ordered) rows.sort((a, b) => Number(a.value) - Number(b.value));
   const name = (value: string) =>
-    dimension.key === "version"
-      ? versionName(data, value)
-      : dimension.key === "signup_version"
-        ? signupVersionName(data, value)
-        : (dimension.names?.[value] ?? value);
+    dimension.key === "version" ? versionName(data, value) : (dimension.names?.[value] ?? value);
 
   return (
     <section>
