@@ -1976,8 +1976,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
                       </div>
                       {slugLocked ? (
                         <span className="form-hint">
-                          서브도메인은 최초 1회만 발급되며 변경할 수 없습니다. 변경이 필요하면{" "}
-                          <a href="mailto:hello@everychurch.co.kr?subject=서브도메인 변경 문의">hello@everychurch.co.kr</a>로 문의해주세요.
+                          서브도메인은 최초 1회만 발급되며 변경할 수 없습니다. 변경이 필요하면 왼쪽 메뉴의 ‘카카오톡 문의’를 이용해 주세요.
                         </span>
                       ) : (
                         <>
