@@ -1952,7 +1952,9 @@ export function AdminApp({ initial }: { initial: Initial }) {
                         {slugLocked && (
                           <a
                             className="slug-locked-badge"
-                            href="mailto:hello@everychurch.co.kr?subject=서브도메인 변경 문의"
+                            href="http://pf.kakao.com/_slJXX/chat"
+                            target="_blank"
+                            rel="noopener noreferrer"
                           >
                             <span aria-hidden="true">🔒</span> 발급 완료 · 변경 시 문의 주세요
                           </a>
