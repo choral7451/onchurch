@@ -327,7 +327,15 @@ main { flex: 1; }
 /* 실시간 방송(라이브) */
 @keyframes onair-pulse { 0% { opacity: 1; } 50% { opacity: 0.35; } 100% { opacity: 1; } }
 .onair-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: onair-pulse 1.3s ease-in-out infinite; }
-.onair-bar { display: flex; justify-content: center; padding: 14px 16px 0; }
+/* 방송 중일 때만 오른쪽 아래에 떠 있는 버튼 — 배너를 밀지 않고 스크롤해도 계속 보인다. 데모 사이트는 '체험 시작' 버튼 위로 올린다. */
+.onair-bar { position: fixed; right: 24px; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 90; }
+body:has(.demo-cta-sticky) .onair-bar { bottom: calc(88px + env(safe-area-inset-bottom)); }
+@media (max-width: 640px) {
+  .onair-bar { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); }
+  body:has(.demo-cta-sticky) .onair-bar { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .onair-bar .onair-badge { padding: 9px 15px; font-size: 13px; }
+  .onair-bar .onair-label { font-size: 12.5px; }
+}
 .onair-badge { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 999px; background: #e11d48; color: #fff; font-family: var(--font-display); font-weight: 700; font-size: 14px; letter-spacing: 0.04em; box-shadow: 0 6px 20px oklch(0.6 0.22 18 / 0.4); transition: transform 0.15s ease, box-shadow 0.15s ease; }
 .onair-badge:hover { transform: translateY(-1px); box-shadow: 0 10px 26px oklch(0.6 0.22 18 / 0.5); }
 .onair-badge .onair-label { font-weight: 500; font-size: 13px; opacity: 0.95; letter-spacing: 0; }
@@ -2329,7 +2337,6 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   color: var(--chc-ink);
   -webkit-font-smoothing: antialiased;
 }
-.chc-root .onair-bar { background: var(--chc-bg); }
 .chc-root h2, .chc-root h3 { text-wrap: balance; }
 .chc-root ::selection { background: #dbe5ef; }
 .chc-root a, .chc-root button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
