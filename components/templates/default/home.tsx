@@ -597,7 +597,7 @@ export function buildDefaultHomeSections({ church, tenant, lang, pathPrefix, ban
               );
               const inner = quickLayout === "image-card" ? (
                 <>
-                  <Image className="quick-card-image" src={quickLinkImageSrc(def.key)} width={418} height={306} alt="" unoptimized />
+                  <Image className="quick-card-image" src={quickLinkImageSrc(def.key)} width={414} height={304} alt="" unoptimized />
                   <div className="quick-card-body">{details}</div>
                 </>
               ) : (
