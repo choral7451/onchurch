@@ -1140,6 +1140,14 @@ export type ChurchMember = {
   createdAt: string;
 };
 
+export const onchurchExport = {
+  /** 5분짜리 티켓을 받아 교회 자료 ZIP 주소를 만든다 (교회 대표만, 아니면 403). */
+  downloadUrl: async () => {
+    const { ticket } = await request<{ ticket: string }>("/onchurch/export/ticket", { method: "POST", auth: true });
+    return `${API_BASE}/onchurch/export/download?ticket=${encodeURIComponent(ticket)}`;
+  },
+};
+
 export const onchurchChurchMember = {
   listMine: () =>
     request<{ members: ChurchMember[] }>("/onchurch/church-members/me", { method: "GET", auth: true }).then(

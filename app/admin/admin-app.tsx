@@ -49,6 +49,7 @@ import { SiteTemplateEditor } from "./page-editors/site-template";
 import { HomeDesignEditor } from "./page-editors/home-design";
 import { CustomPageEditor } from "./page-editors/custom-page";
 import { WorshipPptEditor } from "./page-editors/worship-ppt";
+import { ChurchExportPanel } from "./page-editors/church-export";
 import { QrCodesBlock } from "./page-editors/qr-codes";
 import { handoffToChurchUrl, logoutChurchUrl, markHandoff } from "@/lib/auth-handoff";
 import { logout } from "@/lib/logout";
@@ -102,7 +103,7 @@ const BOARD_DESCRIPTIONS: Record<string, string> = {
   bible: "성경 통독 · QT 가이드",
 };
 
-type SectionKey = "home" | "site" | "logo" | "contact" | "directions" | "banners" | "home-order" | "bulletin" | "billing" | "members" | "saints-roster" | "visitations" | "attendance" | "worship-ppt" | "settings" | `page:${string}` | "custom-page";
+type SectionKey = "home" | "site" | "logo" | "contact" | "directions" | "banners" | "home-order" | "bulletin" | "billing" | "members" | "saints-roster" | "visitations" | "attendance" | "worship-ppt" | "export" | "settings" | `page:${string}` | "custom-page";
 
 type NavGroup = "home" | "saints";
 
@@ -114,7 +115,7 @@ const AREA_META: { key: AreaKey; label: string; short?: string; icon: keyof type
   { key: "design", label: "홈페이지", icon: "home" },
   { key: "saints", label: "성도관리", icon: "users" },
   { key: "ppt", label: "주보로 PPT 만들기", short: "주보 PPT", icon: "video" },
-  { key: "settings", label: "결제", icon: "wallet" },
+  { key: "settings", label: "결제 · 자료", short: "결제", icon: "wallet" },
 ];
 // 영역별 하위 항목(본문 상단 탭 바). 콘텐츠 영역은 페이지 목록(initial.nav)으로 동적 구성한다.
 const AREA_ITEMS: Partial<Record<AreaKey, { key: SectionKey; label: string }[]>> = {
@@ -130,6 +131,7 @@ const AREA_ITEMS: Partial<Record<AreaKey, { key: SectionKey; label: string }[]>>
   // 설정 영역은 결제 정보 보기 전용. 기본 정보·연락처는 콘텐츠 영역 탭으로 옮겼다.
   settings: [
     { key: "billing", label: "결제 · 입금 계좌" },
+    { key: "export", label: "자료 내려받기" },
   ],
 };
 const PPT_SEEN_KEY = "onchurch.admin.pptSeen";
@@ -1679,7 +1681,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
             </div>
 
             <div className="admin-sidebar-group">
-              <div className="admin-sidebar-eyebrow">결제</div>
+              <div className="admin-sidebar-eyebrow">결제 · 자료</div>
               <button
                 type="button"
                 className={`admin-sidebar-item admin-sidebar-item-billing ${activeSection === "billing" ? "active" : ""}`}
@@ -1687,6 +1689,13 @@ export function AdminApp({ initial }: { initial: Initial }) {
               >
                 <span className="admin-sidebar-item-label">결제 · 입금 계좌</span>
                 <span className="admin-sidebar-pill billing">계좌</span>
+              </button>
+              <button
+                type="button"
+                className={`admin-sidebar-item ${activeSection === "export" ? "active" : ""}`}
+                onClick={() => openSection("export")}
+              >
+                <span className="admin-sidebar-item-label">자료 내려받기</span>
               </button>
             </div>
 
@@ -2705,6 +2714,8 @@ export function AdminApp({ initial }: { initial: Initial }) {
                   </div>
                 </section>
               )}
+
+              {activeSection === "export" && <ChurchExportPanel />}
 
               {activeSection === "worship-ppt" && slug && (
                 <WorshipPptEditor key={slug} churchKey={slug} churchName={name} logoUrl={savedLogo} colors={siteDesign?.colors ?? { main: "#1f3a5f", point: "#3b82c4" }} />
