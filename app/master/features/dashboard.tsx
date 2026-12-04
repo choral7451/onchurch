@@ -89,7 +89,7 @@ export function DashboardFeature() {
             <h3 className="text-sm font-bold text-gray-700">전체 누적</h3>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl border border-gray-200 bg-white px-5 py-4">
-                <div className="text-xs text-gray-500">결제한 교회 총수</div>
+                <div className="text-xs text-gray-500">결제 중인 교회 (사용 기간 남음)</div>
                 <div className="mt-1 text-lg font-bold text-gray-900">
                   {data.overall.paidChurchTotal.toLocaleString("ko-KR")}개
                 </div>
