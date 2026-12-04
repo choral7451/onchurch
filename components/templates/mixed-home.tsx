@@ -30,7 +30,12 @@ export async function MixedHome({ church, tenant, lang, pathPrefix, design, orde
 
   const bannerDesign = resolveSectionDesign(design, church.siteTemplate, "banner");
   const input = { church, tenant, lang, pathPrefix, initialLive };
-  const defaults = buildDefaultHomeSections({ ...input, bannerLayout: bannerDesign === "carousel" ? "carousel" : "standard" });
+  const quickDesign = resolveSectionDesign(design, church.siteTemplate, "quick");
+  const defaults = buildDefaultHomeSections({
+    ...input,
+    bannerLayout: bannerDesign === "carousel" ? "carousel" : "standard",
+    quickLayout: quickDesign === "image-card" ? "image-card" : "standard",
+  });
   const moderns = buildModernHomeSections(input);
 
   type Rendered = { key: HomeSectionKey; variant: SectionDesignId; node: ReactNode };

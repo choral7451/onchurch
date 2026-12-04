@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DEFAULT_QUICK_LINK_KEYS, quickLinkImageSrc } from "@/lib/quick-links";
 import type { HomeSectionKey } from "@/lib/home-sections";
 import type { SectionDesignId } from "@/lib/site-design";
 
@@ -8,7 +9,7 @@ import type { SectionDesignId } from "@/lib/site-design";
 export const SECTION_DESIGN_DESCS: Record<HomeSectionKey, Partial<Record<SectionDesignId, string>>> = {
   banner: { default: "여백을 둔 둥근 배너", modern: "화면을 꽉 채운 배너 + 예배·주소·전화 띠", carousel: "넓은 16:9 배너와 양옆에 살짝 보이는 이웃 배너" },
   events: { default: "큰 일정 카드 + 옆에 목록", modern: "날짜 카드 3개를 나란히" },
-  quick: { default: "아이콘이 있는 카드", modern: "선으로 나눈 글자 메뉴" },
+  quick: { default: "아이콘이 있는 카드", modern: "선으로 나눈 글자 메뉴", "image-card": "위에는 항목별 삽화, 아래에는 제목과 설명" },
   worship: { default: "큰 예배 카드 3개", modern: "작은 예배 카드를 한 줄로" },
   sermons: { default: "같은 크기 영상 3개", modern: "큰 영상 2개 + 작은 영상 4개" },
   news: { default: "카드 안에 날짜와 글 목록", modern: "선만 있는 깔끔한 목록" },
@@ -107,6 +108,22 @@ function shapes(section: HomeSectionKey, v: SectionDesignId): ReactNode {
         </>
       );
     case "quick":
+      if (v === "image-card") return (
+        <>
+          {DEFAULT_QUICK_LINK_KEYS.map((key, i) => {
+            const x = 10 + i * 46;
+            return (
+              <g key={key}>
+                <Box x={x} y={21} w={42} h={78} stroke r={6} />
+                <image href={quickLinkImageSrc(key)} x={x + 3} y={24} width={36} height={30} preserveAspectRatio="xMidYMid slice" />
+                <Text x={x + 6} y={61} w={22} h={4} fill="#3a4658" />
+                <Text x={x + 6} y={70} w={28} fill={SOFT} />
+                <Text x={x + 6} y={87} w={16} h={2.5} fill="#8fb3dc" />
+              </g>
+            );
+          })}
+        </>
+      );
       return m ? (
         <>
           <Box x={0} y={0} w={200} h={120} fill="#fff" r={0} />

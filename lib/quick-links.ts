@@ -40,6 +40,10 @@ export const QUICK_LINK_DEFS: QuickLinkDef[] = [
   { key: "custom", title: "커스텀 링크", desc: "제목·설명·이동 주소를 직접 입력해 노출합니다", titleEn: "Custom link", descEn: "Show a link with your own title, description and URL", ic: "link", kind: "custom" },
 ];
 
+export function quickLinkImageSrc(key: QuickLinkKey): string {
+  return `/quick-links/${key}.webp`;
+}
+
 // 공개 홈의 '바로가기' 카드 라벨을 사이트 언어에 맞게 반환. (관리자 콘솔은 한국어 고정이라 title/desc 원본을 그대로 쓴다.)
 export function quickLinkLabels(def: QuickLinkDef, lang: Lang): { title: string; desc: string } {
   return pick(lang, {

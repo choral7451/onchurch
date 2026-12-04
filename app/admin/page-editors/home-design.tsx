@@ -6,6 +6,7 @@ import { useDragSort } from "@/lib/use-drag-sort";
 import { HOME_SECTION_LABELS, type HomeSectionKey } from "@/lib/home-sections";
 import {
   SECTION_DESIGN_IDS,
+  sectionDesignOptions,
   SITE_COLOR_PRESETS,
   SITE_COLOR_TONE_LABELS,
   type SiteColorTone,
@@ -284,7 +285,7 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
             </div>
             <p className="form-hint" style={{ margin: "0 0 14px" }}>누르면 바로 미리보기에 적용됩니다. 그림은 대략적인 배치예요.</p>
             <div className="admin-pick-grid">
-              {(pickKey === "banner" ? [...SECTION_DESIGN_IDS, "carousel" as const] : SECTION_DESIGN_IDS).map((id) => (
+              {sectionDesignOptions(pickKey).map((id) => (
                 <button
                   key={id}
                   type="button"

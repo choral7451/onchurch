@@ -1,6 +1,7 @@
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { withSampleContent } from "@/lib/site-sample";
 import Link from "next/link";
+import Image from "next/image";
 import { fetchLiveStatus, type PublicChurch } from "@/lib/public-site";
 import { LiveBadge } from "@/components/live-badge";
 import { Icon } from "@/components/icons";
@@ -10,7 +11,7 @@ import { TopBanner } from "@/components/top-banner";
 import { Reveal } from "@/components/reveal";
 import type { Sermon } from "@/lib/types";
 import { isHomeSectionHidden, normalizeHomeSectionOrder, type HomeSectionKey } from "@/lib/home-sections";
-import { QUICK_LINK_DEFS, DEFAULT_QUICK_LINK_KEYS, quickLinkLabels, isCustomLinkReady, normalizeCustomLinkUrl } from "@/lib/quick-links";
+import { QUICK_LINK_DEFS, DEFAULT_QUICK_LINK_KEYS, quickLinkImageSrc, quickLinkLabels, isCustomLinkReady, normalizeCustomLinkUrl } from "@/lib/quick-links";
 import { type Lang, pick } from "@/lib/i18n";
 
 const GRAD_CYCLE: Sermon["grad"][] = ["ph-grad-1", "ph-grad-2", "ph-grad-3", "ph-grad-4"];
@@ -418,6 +419,7 @@ export type HomeSectionsInput = {
   pathPrefix: string;
   initialLive: boolean;
   bannerLayout?: "standard" | "carousel";
+  quickLayout?: "standard" | "image-card";
 };
 
 // 교회 소식(기본 디자인): 공지 카테고리별 최신 글을 카드로 묶어 보여준다. 카테고리 규칙은 모던 섹션과 같다.
@@ -518,7 +520,7 @@ async function HomeGallerySection({ slug, url, lang }: { slug: string; url: (p: 
   );
 }
 
-export function buildDefaultHomeSections({ church, tenant, lang, pathPrefix, bannerLayout }: HomeSectionsInput): Partial<Record<HomeSectionKey, ReactNode>> {
+export function buildDefaultHomeSections({ church, tenant, lang, pathPrefix, bannerLayout, quickLayout }: HomeSectionsInput): Partial<Record<HomeSectionKey, ReactNode>> {
   const url = (path: string) => `${pathPrefix}${path}`;
   const slug = encodeURIComponent(tenant);
   const enabled = church.enabledPages ?? [];
@@ -585,18 +587,29 @@ export function buildDefaultHomeSections({ church, tenant, lang, pathPrefix, ban
             {quickItems.map(({ def, href, external, labels: customLabels }) => {
               const QuickIcon = Icon[def.ic];
               const labels = customLabels ?? quickLinkLabels(def, lang);
-              const inner = (
+              const cardClass = quickLayout === "image-card" ? "quick-card quick-card-with-image" : "quick-card";
+              const details = (
                 <>
-                  <div className="quick-card-icon"><QuickIcon width={22} height={22} /></div>
                   <div className="quick-card-title">{labels.title}</div>
                   <div className="quick-card-desc">{labels.desc}</div>
                   <div className="quick-card-arrow">{pick(lang, { ko: "바로가기", en: "See more" })} <Icon.arrow style={{ width: 12, height: 12 }} /></div>
                 </>
               );
-              return external ? (
-                <a key={def.key} href={href} target="_blank" rel="noopener noreferrer" className="quick-card">{inner}</a>
+              const inner = quickLayout === "image-card" ? (
+                <>
+                  <Image className="quick-card-image" src={quickLinkImageSrc(def.key)} width={418} height={306} alt="" unoptimized />
+                  <div className="quick-card-body">{details}</div>
+                </>
               ) : (
-                <Link key={def.key} href={href} className="quick-card">{inner}</Link>
+                <>
+                  <div className="quick-card-icon"><QuickIcon width={22} height={22} /></div>
+                  {details}
+                </>
+              );
+              return external ? (
+                <a key={def.key} href={href} target="_blank" rel="noopener noreferrer" className={cardClass}>{inner}</a>
+              ) : (
+                <Link key={def.key} href={href} className={cardClass}>{inner}</Link>
               );
             })}
           </div>
