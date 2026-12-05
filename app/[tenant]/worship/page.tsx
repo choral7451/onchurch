@@ -4,7 +4,6 @@ import { PageHeader } from "@/components/shell/page-header";
 import { fetchPublicChurch } from "@/lib/public-site";
 import { fetchPublicPastor, buildChurchMetadata } from "@/lib/seo";
 import { type Lang, normalizeLang, pick } from "@/lib/i18n";
-import { pageDesignOf } from "@/lib/page-design";
 
 export async function generateMetadata({ params }: { params: Promise<{ tenant: string }> }): Promise<Metadata> {
   const { tenant } = await params;
@@ -57,10 +56,9 @@ async function fetchWorship(slug: string): Promise<WorshipData> {
   }
 }
 
-async function WorshipContent({ tenant, lang, design }: { tenant: string; lang: Lang; design: string }) {
+async function WorshipContent({ tenant, lang }: { tenant: string; lang: Lang }) {
   const data = await fetchWorship(tenant);
   const services = data.services;
-  if (design === "timeline" && services.length > 0) return <WorshipTimeline services={services} lang={lang} />;
   const weekServices = services.filter((s) => s.tag === "WEEK");
   const dailyServices = services.filter((s) => s.tag === "DAILY");
 
@@ -106,49 +104,6 @@ function WorshipTable({ heading, services, lang, style }: { heading: string; ser
   );
 }
 
-// 요일 타임라인: 이름·시간에 적힌 요일로 묶는다(주일 → 월~토 → 매일). 요일이 없는 주중 예배는 주일로 본다.
-const DAYS = ["주일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"] as const;
-const DAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const DAY_RE = [/주일|일요/, /월요/, /화요/, /수요/, /목요/, /금요/, /토요/];
-
-function dayOf(w: WorshipServiceItem): number {
-  if (w.tag === "DAILY") return 7;
-  const text = `${w.name} ${w.time}`;
-  const i = DAY_RE.findIndex((re) => re.test(text));
-  return i < 0 ? 0 : i;
-}
-
-function WorshipTimeline({ services, lang }: { services: WorshipServiceItem[]; lang: Lang }) {
-  const groups = new Map<number, WorshipServiceItem[]>();
-  for (const w of services) {
-    const d = dayOf(w);
-    groups.set(d, [...(groups.get(d) ?? []), w]);
-  }
-  const label = (d: number) => (d === 7 ? pick(lang, { ko: "매일", en: "Daily" }) : lang === "en" ? DAYS_EN[d] : DAYS[d]);
-  return (
-    <div className="worship-tl">
-      {[...groups.keys()].sort((a, b) => a - b).map((d) => (
-        <div key={d} className="worship-tl-group">
-          <h2 className="worship-tl-day">{label(d)}</h2>
-          <div className="worship-tl-rows">
-            {groups.get(d)!.map((w) => (
-              <div key={w.id} className={`worship-tl-row ${w.isFeatured ? "feat" : ""}`}>
-                {/* 묶은 요일과 같은 요일 글자는 시간에서 뺀다(수요일 묶음의 '수요일 오후 7:30' → '오후 7:30'). */}
-                <div className="worship-tl-time">{d > 0 && d < 7 ? w.time.replace(new RegExp(`^${DAYS[d]}\\s*`), "") : w.time}</div>
-                <div className="worship-tl-name">
-                  {w.name}
-                  {w.isFeatured && <span className="worship-pill">{pick(lang, { ko: "대표", en: "Main" })}</span>}
-                </div>
-                {w.meta && <div className="worship-tl-meta">{w.meta}</div>}
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function WorshipSkeleton() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -163,10 +118,9 @@ function WorshipSkeleton() {
   );
 }
 
-export default async function WorshipPage({ params, searchParams }: { params: Promise<{ tenant: string }>; searchParams: Promise<{ design?: string | string[] }> }) {
+export default async function WorshipPage({ params }: { params: Promise<{ tenant: string }> }) {
   const { tenant } = await params;
   const church = await fetchPublicChurch(tenant);
-  const design = pageDesignOf(church, (await searchParams).design, "worship");
   const lang = normalizeLang(church?.siteLang);
   return (
     <div>
@@ -181,7 +135,7 @@ export default async function WorshipPage({ params, searchParams }: { params: Pr
       <section className="section">
         <div className="container">
           <Suspense fallback={<WorshipSkeleton />}>
-            <WorshipContent tenant={tenant} lang={lang} design={design} />
+            <WorshipContent tenant={tenant} lang={lang} />
           </Suspense>
         </div>
       </section>

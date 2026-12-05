@@ -75,14 +75,11 @@ export function Nav({ tenant, brand, nav, pathPrefix, enabledPages, lang = "ko" 
     // 쿼리만 바꿔 서버 컴포넌트를 다시 그리고, 메뉴처럼 레이아웃 데이터가 바뀐 경우에는 refresh 까지 한다.
     const onMessage = (e: MessageEvent) => {
       if (e.source !== window.parent) return;
-      const d = e.data as { type?: unknown; design?: unknown; refresh?: unknown; logo?: unknown; focus?: unknown; path?: unknown } | null;
+      const d = e.data as { type?: unknown; design?: unknown; refresh?: unknown; logo?: unknown; focus?: unknown } | null;
       if (!d || d.type !== "onchurch:design-preview" || typeof d.design !== "string") return;
       if ("logo" in d) setPreviewLogo(typeof d.logo === "string" && /^https?:\/\//.test(d.logo) ? d.logo : null);
       setPreviewSite(decodeDesignPreview(decodeURIComponent(d.design))?.site ?? null);
-      // path: 페이지 모양을 고르면 그 페이지로 옮긴다(같은 출처의 경로만).
-      const path = typeof d.path === "string" && /^\/(?!\/)/.test(d.path) ? d.path : null;
-      const moving = path !== null && path !== window.location.pathname;
-      router.replace(`${path ?? window.location.pathname}?design=${d.design}`, { scroll: moving });
+      router.replace(`${window.location.pathname}?design=${d.design}`, { scroll: false });
       if (d.refresh) router.refresh();
       // 디자인을 바꾼 섹션이 있으면, 새 디자인으로 다시 그려질 때까지 기다렸다가 그 섹션으로 스크롤하고 잠깐 강조한다.
       const f = d.focus as { key?: unknown; variant?: unknown } | null | undefined;

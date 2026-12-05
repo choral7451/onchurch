@@ -1,6 +1,6 @@
 import type { Lang } from "@/lib/i18n";
 import type { HomeCustomLink } from "@/lib/quick-links";
-import { toServerSections, type SiteDesign } from "@/lib/site-design";
+import type { SiteDesign } from "@/lib/site-design";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "https://api-artinfokorea.com";
 
@@ -1416,7 +1416,7 @@ export const onchurchChurch = {
     request<Church>("/onchurch/churches/me/site-design", {
       method: "PUT",
       auth: true,
-      body: JSON.stringify({ colors: siteDesign?.colors ?? null, sections: toServerSections(siteDesign) }),
+      body: JSON.stringify({ colors: siteDesign?.colors ?? null, sections: siteDesign?.sections ?? null }),
     }),
   publish: (isPublished: boolean) =>
     request<{ church: Church; subscription: Subscription }>("/onchurch/churches/me/publish", {

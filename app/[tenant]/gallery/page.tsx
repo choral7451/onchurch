@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import type { Metadata } from "next";
-import { pageDesignOf } from "@/lib/page-design";
 import { PageHeader } from "@/components/shell/page-header";
 import { GalleryView } from "./view";
 import { fetchPublicChurch } from "@/lib/public-site";
@@ -47,11 +46,6 @@ type ApiGroup = {
   photos: ApiGroupPhoto[];
 };
 
-// 매거진형: 큰 앨범 하나(6칸·2줄) + 작은 앨범 넷(3칸씩)이 한 묶음으로 반복된다.
-const MAGAZINE_LAYOUT = [
-  { col: 6, row: 2 }, { col: 3, row: 1 }, { col: 3, row: 1 }, { col: 3, row: 1 }, { col: 3, row: 1 },
-];
-
 const PAGE_SIZE = 12;
 
 async function fetchGalleryFirstPage(
@@ -77,7 +71,7 @@ async function fetchGalleryFirstPage(
   }
 }
 
-async function GalleryContent({ tenant, lang, design }: { tenant: string; lang: Lang; design: string }) {
+async function GalleryContent({ tenant, lang }: { tenant: string; lang: Lang }) {
   const data = await fetchGalleryFirstPage(tenant);
   return (
     <GalleryView
@@ -86,8 +80,7 @@ async function GalleryContent({ tenant, lang, design }: { tenant: string; lang: 
       initialGroups={data.groups}
       totalCount={data.totalCount}
       pageSize={PAGE_SIZE}
-      layout={design === "magazine" ? MAGAZINE_LAYOUT : LAYOUT}
-      variant={design === "magazine" ? "magazine" : undefined}
+      layout={LAYOUT}
       lang={lang}
     />
   );
@@ -107,10 +100,9 @@ function GallerySkeleton() {
   );
 }
 
-export default async function GalleryPage({ params, searchParams }: { params: Promise<{ tenant: string }>; searchParams: Promise<{ design?: string | string[] }> }) {
+export default async function GalleryPage({ params }: { params: Promise<{ tenant: string }> }) {
   const { tenant } = await params;
   const church = await fetchPublicChurch(tenant);
-  const design = pageDesignOf(church, (await searchParams).design, "gallery");
   const lang = normalizeLang(church?.siteLang);
   return (
     <div>
@@ -125,7 +117,7 @@ export default async function GalleryPage({ params, searchParams }: { params: Pr
       <section className="section">
         <div className="container">
           <Suspense fallback={<GallerySkeleton />}>
-            <GalleryContent tenant={tenant} lang={lang} design={design} />
+            <GalleryContent tenant={tenant} lang={lang} />
           </Suspense>
         </div>
       </section>

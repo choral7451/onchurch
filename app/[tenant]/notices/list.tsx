@@ -29,24 +29,19 @@ type Props = {
   categories: string[];
   churchName: string;
   lang?: Lang;
-  // "card": 고정글은 위에 강조 카드, 나머지는 카드 격자(모바일은 4개씩 더 보기). "list": 제목 중심 목록. 그 외는 게시판 표.
-  design?: string;
 };
 
-// 카드형 모바일에서 한 번에 보여줄 개수.
-const MOBILE_CARDS = 4;
-
-export function NoticesList({ slug, initialNotices, totalCount, pageSize, categories, churchName, lang = "ko", design }: Props) {
+export function NoticesList({ slug, initialNotices, totalCount, pageSize, categories, churchName, lang = "ko" }: Props) {
   const t = pick(lang, {
     ko: {
       searchPlaceholder: "검색...", noResults: "검색 결과가 없습니다.", empty: "등록된 공지가 없습니다.",
       colNo: "번호", colCat: "분류", colTitle: "제목", colAuthor: "작성자", colDate: "작성일",
-      loading: "불러오는 중...", general: "일반", pinned: "고정", close: "닫기", noContent: "내용이 없습니다.", more: "더 보기", notice: "공지",
+      loading: "불러오는 중...", general: "일반", pinned: "고정", close: "닫기", noContent: "내용이 없습니다.",
     },
     en: {
       searchPlaceholder: "Search...", noResults: "No results found.", empty: "No notices yet.",
       colNo: "No.", colCat: "Category", colTitle: "Title", colAuthor: "Author", colDate: "Date",
-      loading: "Loading...", general: "General", pinned: "Pinned", close: "Close", noContent: "No content.", more: "Show more", notice: "Notice",
+      loading: "Loading...", general: "General", pinned: "Pinned", close: "Close", noContent: "No content.",
     },
   });
   const [items, setItems] = useState<Notice[]>(initialNotices);
@@ -58,21 +53,6 @@ export function NoticesList({ slug, initialNotices, totalCount, pageSize, catego
   // 카테고리/검색 전환 중 표시 — 즉시 스켈레톤으로 바꿔 '바로 넘어간 것처럼' 보이게 한다.
   const [switching, setSwitching] = useState(false);
   const [active, setActive] = useState<Notice | null>(null);
-  // 카드형 모바일: 보여줄 카드 수. 분류·검색을 바꾸면 다시 4개부터.
-  const [mobileLimit, setMobileLimit] = useState(MOBILE_CARDS);
-  const [limitKey, setLimitKey] = useState(`${cat}|${query}`);
-  if (limitKey !== `${cat}|${query}`) {
-    setLimitKey(`${cat}|${query}`);
-    setMobileLimit(MOBILE_CARDS);
-  }
-  const open = (n: Notice) => ({
-    role: "button" as const,
-    tabIndex: 0,
-    onClick: () => setActive(n),
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActive(n); }
-    },
-  });
 
   const hasMore = items.length < total;
 
@@ -205,55 +185,6 @@ export function NoticesList({ slug, initialNotices, totalCount, pageSize, catego
       ) : items.length === 0 && !loading ? (
         <div style={{ padding: "60px 0", textAlign: "center", color: "var(--muted)" }}>
           {query.trim() ? t.noResults : t.empty}
-        </div>
-      ) : design === "card" ? (
-        <>
-          {items.some((n) => n.isPinned) && (
-            <div className="notice-pins">
-              {items.map((n, i) => n.isPinned && (
-                <div key={n.id} className={`notice-pin ${i >= mobileLimit ? "mobile-hidden" : ""}`} {...open(n)}>
-                  <span className="notice-pin-cat">📌 {n.category ?? t.notice}</span>
-                  <div className="notice-pin-title">{n.title}</div>
-                  <div className="notice-pin-meta">{n.author ?? churchName} · {formatDate(n.publishedAt ?? n.createdAt)}</div>
-                </div>
-              ))}
-            </div>
-          )}
-          <div className="notice-cards">
-            {items.map((n, i) => !n.isPinned && (
-              <div key={n.id} className={`notice-card ${i >= mobileLimit ? "mobile-hidden" : ""}`} {...open(n)}>
-                <span className="notice-cat">{n.category ?? t.general}</span>
-                <div className="notice-card-title">{n.title}</div>
-                {n.content && <p className="notice-card-text">{n.content}</p>}
-                <div className="notice-card-meta">{n.author ?? churchName} · {formatDate(n.publishedAt ?? n.createdAt)}</div>
-              </div>
-            ))}
-          </div>
-          {(items.length > mobileLimit || hasMore) && (
-            <button
-              type="button"
-              className="btn btn-secondary notice-more"
-              onClick={() => {
-                setMobileLimit((l) => l + MOBILE_CARDS);
-                if (items.length <= mobileLimit + MOBILE_CARDS) void loadMore();
-              }}
-            >
-              {t.more}
-            </button>
-          )}
-        </>
-      ) : design === "list" ? (
-        <div className="notice-lines">
-          {items.map((n) => (
-            <div key={n.id} className="notice-line" {...open(n)}>
-              <div className="notice-line-title">
-                {n.isPinned && <span className="notice-line-pin">{t.notice}</span>}
-                {n.title}
-              </div>
-              <div className="notice-line-date">{formatDate(n.publishedAt ?? n.createdAt)}</div>
-              <div className="notice-line-meta">{n.category ?? t.general} · {n.author ?? churchName}</div>
-            </div>
-          ))}
         </div>
       ) : (
         <div className="notice-list">
