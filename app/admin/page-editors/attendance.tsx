@@ -11,36 +11,14 @@ import {
   type WorshipServiceItem,
 } from "@/lib/api-client";
 import { Pager, PageSizeSelect } from "@/components/admin-pager";
+import { SmAvatar, SmSearch } from "./sm-ui";
 
 function todayStr(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function Avatar({ url, name }: { url: string | null; name: string }) {
-  return (
-    <div
-      style={{
-        width: 36,
-        height: 36,
-        borderRadius: "50%",
-        overflow: "hidden",
-        background: "var(--surface-2)",
-        display: "grid",
-        placeItems: "center",
-        flexShrink: 0,
-        border: "1px solid var(--line)",
-      }}
-    >
-      {url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-      ) : (
-        <span style={{ color: "var(--muted)", fontSize: 14, fontWeight: 700 }}>{name.slice(0, 1)}</span>
-      )}
-    </div>
-  );
-}
+const Avatar = SmAvatar;
 
 function HistoryView() {
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
@@ -61,23 +39,21 @@ function HistoryView() {
     })();
   }, []);
 
-  if (loading) return <p style={{ color: "var(--muted)" }}>불러오는 중...</p>;
+  if (loading) return <p className="sm-hint">불러오는 중...</p>;
   if (errMsg) return <div className="phone-msg phone-msg-error">{errMsg}</div>;
-  if (sessions.length === 0) return <p style={{ color: "var(--muted)" }}>아직 출석 기록이 없습니다.</p>;
+  if (sessions.length === 0) return <div className="sm-empty">아직 출석 기록이 없습니다.</div>;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <div className="sm-list">
       {sessions.map((s, i) => (
-        <div
-          key={`${s.date}-${s.serviceType}-${i}`}
-          className="admin-banner-card"
-          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <strong style={{ fontSize: 14 }}>{s.date}</strong>
-            <span className="admin-sidebar-pill optional" style={{ fontSize: 11 }}>{s.serviceType}</span>
+        <div key={`${s.date}-${s.serviceType}-${i}`} className="sm-row">
+          <div className="sm-row-main">
+            <div className="sm-row-title">
+              {s.date}
+              <span className="sm-badge">{s.serviceType}</span>
+            </div>
           </div>
-          <strong style={{ fontSize: 15, color: "var(--primary)" }}>{s.count}명</strong>
+          <span className="sm-count"><em>{s.count}</em>명</span>
         </div>
       ))}
     </div>
@@ -267,17 +243,17 @@ export function AttendanceEditor() {
   }
 
   return (
-    <section className="admin-section">
+    <section className="admin-section sm">
       <div className="admin-section-head">
         <div className="admin-section-eyebrow">ATTENDANCE</div>
         <h2>출석체크</h2>
         <p>날짜와 예배를 고른 뒤 이름을 눌러 출석을 체크하세요. 누르는 즉시 자동 저장됩니다.</p>
       </div>
 
-      <div className="admin-section-body" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-        <div className="chips">
-          <div className={`chip ${view === "check" ? "active" : ""}`} onClick={() => setView("check")}>출석체크</div>
-          <div className={`chip ${view === "history" ? "active" : ""}`} onClick={() => setView("history")}>출석 이력</div>
+      <div className="admin-section-body sm-stack">
+        <div className="sm-segment" role="tablist">
+          <button type="button" role="tab" aria-selected={view === "check"} className={view === "check" ? "active" : ""} onClick={() => setView("check")}>출석체크</button>
+          <button type="button" role="tab" aria-selected={view === "history"} className={view === "history" ? "active" : ""} onClick={() => setView("history")}>출석 이력</button>
         </div>
 
         {errMsg && <div className="phone-msg phone-msg-error">{errMsg}</div>}
@@ -286,14 +262,14 @@ export function AttendanceEditor() {
           <HistoryView />
         ) : (
           <>
-            <div className="form-grid">
-              <div className="form-row">
-                <label>날짜</label>
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value || todayStr())} />
-              </div>
-              <div className="form-row">
-                <label>예배</label>
-                <select value={serviceType} onChange={(e) => setServiceType(e.target.value)} disabled={services.length === 0}>
+            <div className="sm-filters">
+              <label>
+                날짜
+                <input className="sm-input" type="date" value={date} onChange={(e) => setDate(e.target.value || todayStr())} />
+              </label>
+              <label>
+                예배
+                <select className="sm-input" value={serviceType} onChange={(e) => setServiceType(e.target.value)} disabled={services.length === 0}>
                   {services.length === 0 ? (
                     <option value="">예배안내에 예배가 없습니다</option>
                   ) : (
@@ -304,134 +280,75 @@ export function AttendanceEditor() {
                     ))
                   )}
                 </select>
-              </div>
+              </label>
             </div>
 
-            <div
-              style={{
-                position: "sticky",
-                top: 0,
-                zIndex: 1,
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: 12,
-                flexWrap: "wrap",
-                padding: "10px 14px",
-                background: "var(--surface-2)",
-                border: "1px solid var(--line)",
-                borderRadius: "var(--r-md)",
-              }}
-            >
-              <strong style={{ fontSize: 15 }}>
-                출석 <span style={{ color: "var(--primary)" }}>{present.size}</span> / 전체 {saints.length}명
-              </strong>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <button type="button" className="btn btn-secondary" onClick={markFavorites} disabled={loadingSession || !serviceType}>★ 즐겨찾기 출석</button>
+            <div className="sm-bar">
+              <span className="sm-count">
+                출석 <em>{present.size}</em> <span className="sm-muted">/ 전체 {saints.length}명</span>
+              </span>
+              <div className="sm-inline" style={{ gap: 6 }}>
+                <button type="button" className="btn btn-ghost" onClick={markFavorites} disabled={loadingSession || !serviceType}>★ 즐겨찾기 출석</button>
                 <button type="button" className="btn btn-secondary" onClick={() => setAll(true)} disabled={loadingSession || !serviceType}>전체 출석</button>
                 <button type="button" className="btn btn-ghost" onClick={() => setAll(false)} disabled={loadingSession || !serviceType}>전체 해제</button>
               </div>
             </div>
 
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="이름·연락처 검색"
-                className="member-search"
-                style={{ flex: "1 1 180px", padding: "9px 14px", fontSize: 13, border: "1px solid var(--line)", borderRadius: 999, background: "var(--surface)", fontFamily: "inherit" }}
-              />
-              {positions.length > 0 && (
-                <select value={posFilter} onChange={(e) => setPosFilter(e.target.value)} style={{ flex: "0 0 140px" }}>
-                  <option value="">직분 전체</option>
-                  {positions.map((p) => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
-                </select>
-              )}
+            <div className="sm-toolbar">
+              <div className="sm-toolbar-right" style={{ flex: 1 }}>
+                <SmSearch value={query} onChange={setQuery} placeholder="이름·연락처 검색" />
+                {positions.length > 0 && (
+                  <select className="sm-input" value={posFilter} onChange={(e) => setPosFilter(e.target.value)} aria-label="직분">
+                    <option value="">직분 전체</option>
+                    {positions.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
               <PageSizeSelect pageSize={pageSize} onChange={setPageSize} />
             </div>
 
             {loadingRoster ? (
-              <p style={{ color: "var(--muted)" }}>불러오는 중...</p>
+              <p className="sm-hint">불러오는 중...</p>
             ) : services.length === 0 ? (
-              <p style={{ color: "var(--muted)" }}>홈페이지 <b>예배안내</b>에 예배를 먼저 등록해주세요. 등록된 예배가 출석 예배 종류로 표시됩니다.</p>
+              <div className="sm-empty">홈페이지 <b>예배안내</b>에 예배를 먼저 등록해주세요. 등록된 예배가 출석 예배 종류로 표시됩니다.</div>
             ) : saints.length === 0 ? (
-              <p style={{ color: "var(--muted)" }}>먼저 성도 명부에 성도를 등록해주세요.</p>
+              <div className="sm-empty">먼저 성도 명부에 성도를 등록해주세요.</div>
             ) : filtered.length === 0 ? (
-              <p style={{ color: "var(--muted)" }}>검색 결과가 없습니다.</p>
+              <div className="sm-empty">검색 결과가 없습니다.</div>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                {pageItems.map((s) => {
-                  const on = present.has(s.id);
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => toggle(s)}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 12,
-                        padding: "10px 14px",
-                        borderRadius: "var(--r-md)",
-                        border: `1px solid ${on ? "var(--primary)" : "var(--line)"}`,
-                        background: on ? "color-mix(in oklch, var(--primary) 10%, var(--surface))" : "var(--surface)",
-                        cursor: "pointer",
-                        textAlign: "left",
-                        width: "100%",
-                        fontFamily: "inherit",
-                        transition: "all 0.12s ease",
-                      }}
-                    >
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        aria-label={s.isFavorite ? "즐겨찾기 해제" : "즐겨찾기"}
-                        aria-pressed={s.isFavorite}
-                        onClick={(e) => { e.stopPropagation(); void toggleFavorite(s); }}
-                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); void toggleFavorite(s); } }}
-                        style={{
-                          flexShrink: 0,
-                          fontSize: 18,
-                          lineHeight: 1,
-                          cursor: "pointer",
-                          color: s.isFavorite ? "oklch(0.78 0.16 85)" : "var(--muted-2)",
-                          userSelect: "none",
-                        }}
-                      >
-                        {s.isFavorite ? "★" : "☆"}
-                      </span>
-                      <Avatar url={s.photoUrl} name={s.name} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                          <strong style={{ fontSize: 14 }}>{s.name}</strong>
-                          {s.position && <span style={{ color: "var(--muted)", fontSize: 12 }}>{s.position}</span>}
+              <>
+                <div className="sm-list">
+                  {pageItems.map((s) => {
+                    const on = present.has(s.id);
+                    return (
+                      <button key={s.id} type="button" className={`sm-row ${on ? "on" : ""}`} onClick={() => toggle(s)} aria-pressed={on}>
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          className={`sm-star ${s.isFavorite ? "on" : ""}`}
+                          aria-label={s.isFavorite ? "즐겨찾기 해제" : "즐겨찾기"}
+                          aria-pressed={s.isFavorite}
+                          onClick={(e) => { e.stopPropagation(); void toggleFavorite(s); }}
+                          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); void toggleFavorite(s); } }}
+                        >
+                          {s.isFavorite ? "★" : "☆"}
+                        </span>
+                        <Avatar url={s.photoUrl} name={s.name} />
+                        <div className="sm-row-main">
+                          <div className="sm-row-title">
+                            {s.name}
+                            {s.position && <span className="sm-muted">{s.position}</span>}
+                          </div>
                         </div>
-                      </div>
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          width: 26,
-                          height: 26,
-                          borderRadius: "50%",
-                          display: "grid",
-                          placeItems: "center",
-                          flexShrink: 0,
-                          background: on ? "var(--primary)" : "transparent",
-                          border: `1.5px solid ${on ? "var(--primary)" : "var(--muted-2)"}`,
-                          color: "#fff",
-                          fontSize: 15,
-                          fontWeight: 700,
-                        }}
-                      >
-                        {on ? "✓" : ""}
-                      </span>
-                    </button>
-                  );
-                })}
+                        <span className="sm-check" aria-hidden="true">{on ? "✓" : ""}</span>
+                      </button>
+                    );
+                  })}
+                </div>
                 <Pager page={page} pageCount={pageCount} onChange={setPage} />
-              </div>
+              </>
             )}
           </>
         )}

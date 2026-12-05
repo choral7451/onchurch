@@ -11,6 +11,7 @@ import {
   type ChurchSaint,
 } from "@/lib/api-client";
 import { Pager, PageSizeSelect } from "@/components/admin-pager";
+import { SmDetailList, SmSearch } from "./sm-ui";
 
 type Status = "idle" | "loading" | "saving" | "deleting";
 
@@ -88,64 +89,35 @@ function TypeManager({
   }
 
   return (
-    <div
-      style={{
-        padding: 16,
-        border: "1px solid var(--line)",
-        borderRadius: "var(--r-md)",
-        background: "var(--surface)",
-        display: "flex",
-        flexDirection: "column",
-        gap: 12,
-      }}
-    >
-      <strong style={{ fontSize: 14 }}>심방 종류 관리</strong>
-      {errMsg && <div className="phone-msg phone-msg-error">{errMsg}</div>}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+    <div className="sm-card">
+      <div className="sm-card-title">심방 종류 관리</div>
+      {errMsg && <div className="phone-msg phone-msg-error" style={{ marginBottom: 10 }}>{errMsg}</div>}
+      <div className="sm-chipset">
         {types.length === 0 ? (
-          <span style={{ color: "var(--muted)", fontSize: 13 }}>등록된 종류가 없습니다.</span>
+          <span className="sm-hint">등록된 종류가 없습니다.</span>
         ) : (
           types.map((t) => (
-            <span
-              key={t.id}
-              style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 8px 5px 12px", border: "1px solid var(--line)", borderRadius: 999, fontSize: 13, background: "var(--surface-2)" }}
-            >
+            <span key={t.id} className="sm-chip-x">
               {t.name}
-              <button
-                type="button"
-                aria-label={`${t.name} 삭제`}
-                onClick={() => remove(t.id)}
-                disabled={status === "deleting"}
-                style={{ border: "none", background: "transparent", cursor: "pointer", color: "var(--muted)", fontSize: 15, lineHeight: 1, padding: "0 2px" }}
-              >
-                ×
-              </button>
+              <button type="button" aria-label={`${t.name} 삭제`} onClick={() => remove(t.id)} disabled={status === "deleting"}>×</button>
             </span>
           ))
         )}
       </div>
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <div className="sm-inline" style={{ marginTop: 12 }}>
         <input
+          className="sm-input"
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void add(); } }}
           placeholder="새 종류 (예: 구역심방)"
+          aria-label="새 심방 종류"
           maxLength={40}
-          style={{ flex: "1 1 160px", minWidth: 140, padding: "9px 14px", fontSize: 13, border: "1px solid var(--line)", borderRadius: "var(--r-md)", background: "var(--surface)", fontFamily: "inherit" }}
         />
         <button type="button" className="btn btn-secondary" onClick={add} disabled={status === "saving" || !name.trim()}>
           {status === "saving" ? "추가 중..." : "종류 추가"}
         </button>
       </div>
-    </div>
-  );
-}
-
-function DetailItem({ label, value, full }: { label: string; value: React.ReactNode; full?: boolean }) {
-  return (
-    <div className={`saint-detail-item${full ? " full" : ""}`}>
-      <span className="saint-detail-k">{label}</span>
-      <span className="saint-detail-v">{value || <span style={{ color: "var(--muted-2)" }}>—</span>}</span>
     </div>
   );
 }
@@ -337,47 +309,51 @@ export function VisitationsEditor({
   const detailVisit = detailId != null ? visitations.find((v) => v.id === detailId) ?? null : null;
 
   return (
-    <section className="admin-section">
+    <section className="admin-section sm">
       <div className="admin-section-head">
         <div className="admin-section-eyebrow">VISITATION</div>
         <h2>심방 관리</h2>
         <p>성도 심방 기록을 남기고 관리합니다. 성도명부에서 대상을 선택해 기록하고, 심방 종류도 직접 추가할 수 있습니다.</p>
       </div>
 
-      <div className="admin-section-body" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="admin-section-body sm-stack">
         {detailVisit && editing === null ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => {
-                  if (arrivedFromSaint && onBackToOrigin) onBackToOrigin();
-                  else setDetailId(null);
-                }}
-              >
-                {arrivedFromSaint && onBackToOrigin ? "← 성도 상세" : "← 목록"}
-              </button>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" className="btn btn-primary" onClick={() => startEdit(detailVisit)} disabled={busy}>편집</button>
-                <button type="button" className="btn btn-ghost" onClick={() => remove(detailVisit)} disabled={busy}>삭제</button>
-              </div>
-            </div>
+          <div className="sm-stack">
+            <button
+              type="button"
+              className="sm-back"
+              onClick={() => {
+                if (arrivedFromSaint && onBackToOrigin) onBackToOrigin();
+                else setDetailId(null);
+              }}
+            >
+              {arrivedFromSaint && onBackToOrigin ? "← 성도 상세" : "← 목록"}
+            </button>
 
-            <div className="admin-banner-card" style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 18 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <strong style={{ fontSize: 20 }}>{detailVisit.saintName}</strong>
-                <span className="admin-sidebar-pill optional" style={{ fontSize: 11 }}>{detailVisit.type}</span>
-                <span style={{ color: "var(--muted)", fontSize: 13, fontVariantNumeric: "tabular-nums" }}>{detailVisit.date}</span>
+            <div className="sm-card">
+              <div className="sm-detail-head">
+                <div className="sm-detail-name">
+                  <h3>{detailVisit.saintName}</h3>
+                  <div className="sm-row-title" style={{ fontWeight: 400 }}>
+                    <span className="sm-badge accent">{detailVisit.type}</span>
+                    <span className="sm-muted">{detailVisit.date} · {detailVisit.minister}</span>
+                  </div>
+                </div>
+                <div className="sm-detail-actions">
+                  <button type="button" className="btn btn-secondary" onClick={() => startEdit(detailVisit)} disabled={busy}>편집</button>
+                  <button type="button" className="btn btn-ghost" onClick={() => remove(detailVisit)} disabled={busy}>삭제</button>
+                </div>
               </div>
-              <div className="saint-detail-grid">
-                <DetailItem label="심방 대상" value={detailVisit.saintName} />
-                <DetailItem label="교역자" value={detailVisit.minister} />
-                <DetailItem label="심방 종류" value={detailVisit.type} />
-                <DetailItem label="날짜" value={detailVisit.date} />
-                <DetailItem label="참여 성도" value={detailVisit.participants} full />
-                <DetailItem label="내용" value={detailVisit.content ? <span style={{ whiteSpace: "pre-wrap" }}>{detailVisit.content}</span> : null} full />
-              </div>
+              <SmDetailList
+                items={[
+                  { label: "심방 대상", value: detailVisit.saintName },
+                  { label: "교역자", value: detailVisit.minister },
+                  { label: "심방 종류", value: detailVisit.type },
+                  { label: "날짜", value: detailVisit.date },
+                  { label: "참여 성도", value: detailVisit.participants, full: true },
+                  { label: "내용", value: detailVisit.content ? <span style={{ whiteSpace: "pre-wrap" }}>{detailVisit.content}</span> : null, full: true },
+                ]}
+              />
             </div>
           </div>
         ) : (
@@ -385,20 +361,14 @@ export function VisitationsEditor({
         {errMsg && editing === null && <div className="phone-msg phone-msg-error">{errMsg}</div>}
 
         {editing === null && (
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-              <span style={{ color: "var(--muted)", fontSize: 13 }}>총 {visitations.length}건</span>
+          <div className="sm-toolbar">
+            <div className="sm-toolbar-left">
+              <span>전체 <b>{visitations.length}</b>건</span>
               <PageSizeSelect pageSize={pageSize} onChange={setPageSize} />
             </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="성도·교역자·종류·내용 검색"
-                className="member-search"
-                style={{ padding: "9px 14px", fontSize: 13, border: "1px solid var(--line)", borderRadius: 999, background: "var(--surface)", fontFamily: "inherit" }}
-              />
-              <button type="button" className="btn btn-secondary" onClick={() => setShowTypes((s) => !s)}>
+            <div className="sm-toolbar-right">
+              <SmSearch value={query} onChange={setQuery} placeholder="성도·교역자·종류·내용 검색" />
+              <button type="button" className="btn btn-ghost" onClick={() => setShowTypes((s) => !s)} aria-expanded={showTypes}>
                 {showTypes ? "종류 닫기" : "종류 관리"}
               </button>
               <button type="button" className="btn btn-primary" onClick={startNew}>
@@ -411,7 +381,8 @@ export function VisitationsEditor({
         {editing === null && showTypes && <TypeManager types={types} onChanged={reloadTypes} />}
 
         {editing !== null && (
-          <div className="admin-banner-card editing">
+          <div className="sm-form">
+            <h3 className="sm-form-title">{editing && editing > 0 ? "심방 기록 수정" : "새 심방 기록"}</h3>
             {errMsg && <div className="phone-msg phone-msg-error" style={{ marginBottom: 12 }}>{errMsg}</div>}
             <div className="form-grid">
               <div className="form-row">
@@ -480,7 +451,7 @@ export function VisitationsEditor({
               </div>
             </div>
 
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12 }}>
+            <div className="sm-form-actions">
               <button type="button" className="btn btn-ghost" onClick={cancel} disabled={status === "saving"}>닫기</button>
               <button type="button" className="btn btn-primary" onClick={save} disabled={status === "saving"}>
                 {status === "saving" ? "저장 중..." : editing && editing > 0 ? "수정 저장" : "등록"}
@@ -490,28 +461,28 @@ export function VisitationsEditor({
         )}
 
         {editing === null && (status === "loading" ? (
-          <p style={{ color: "var(--muted)" }}>불러오는 중...</p>
+          <p className="sm-hint">불러오는 중...</p>
         ) : filtered.length === 0 ? (
-          <p style={{ color: "var(--muted)" }}>{visitations.length === 0 ? "아직 등록된 심방 기록이 없습니다." : "검색 결과가 없습니다."}</p>
+          <div className="sm-empty">{visitations.length === 0 ? "아직 등록된 심방 기록이 없습니다. ‘+ 심방 기록’으로 남겨 보세요." : "검색 결과가 없습니다."}</div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {pageItems.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => openDetail(v)}
-                className="admin-banner-card"
-                style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", cursor: "pointer", fontFamily: "inherit", background: "var(--surface)", padding: "10px 14px" }}
-              >
-                <strong style={{ fontSize: 14, flexShrink: 0 }}>{v.saintName}</strong>
-                <span className="admin-sidebar-pill optional" style={{ fontSize: 10, flexShrink: 0 }}>{v.type}</span>
-                <span style={{ color: "var(--muted)", fontSize: 12, flexShrink: 0 }}>{v.minister}</span>
-                <span style={{ color: "var(--muted)", fontSize: 12, fontVariantNumeric: "tabular-nums", marginLeft: "auto", flexShrink: 0 }}>{v.date}</span>
-                <span aria-hidden="true" style={{ color: "var(--muted-2)", fontSize: 18, flexShrink: 0 }}>›</span>
-              </button>
-            ))}
+          <>
+            <div className="sm-list">
+              {pageItems.map((v) => (
+                <button key={v.id} type="button" className="sm-row" onClick={() => openDetail(v)}>
+                  <div className="sm-row-main">
+                    <div className="sm-row-title">
+                      {v.saintName}
+                      <span className="sm-badge">{v.type}</span>
+                    </div>
+                    <div className="sm-row-sub">{[v.minister, v.content?.split("\n")[0]].filter(Boolean).join(" · ")}</div>
+                  </div>
+                  <span className="sm-row-end">{v.date}</span>
+                  <span className="sm-chev" aria-hidden="true">›</span>
+                </button>
+              ))}
+            </div>
             <Pager page={page} pageCount={pageCount} onChange={setPage} />
-          </div>
+          </>
         ))}
         </>
         )}
