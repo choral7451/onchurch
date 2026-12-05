@@ -11,7 +11,7 @@ import {
   type WorshipServiceItem,
 } from "@/lib/api-client";
 import { Pager, PageSizeSelect } from "@/components/admin-pager";
-import { SmAvatar, SmSearch } from "./sm-ui";
+import { SmAvatar, SmDrawer, SmSearch } from "./sm-ui";
 
 function todayStr(): string {
   const d = new Date();
@@ -20,10 +20,32 @@ function todayStr(): string {
 
 const Avatar = SmAvatar;
 
-function HistoryView() {
+function HistoryView({ saints, canEdit, onEdit }: { saints: ChurchSaint[]; canEdit: (s: AttendanceSession) => boolean; onEdit: (s: AttendanceSession) => void }) {
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [errMsg, setErrMsg] = useState("");
+  const [opened, setOpened] = useState<AttendanceSession | null>(null);
+  const [attendees, setAttendees] = useState<number[] | null>(null);
+  const [rosterTab, setRosterTab] = useState<"present" | "absent">("present");
+
+  async function open(s: AttendanceSession) {
+    setOpened(s);
+    setAttendees(null);
+    setRosterTab("present");
+    try {
+      setAttendees(await onchurchAttendance.getSession(s.date, s.serviceType));
+    } catch (err) {
+      setErrMsg(err instanceof ApiError ? err.message : "출석자 명단을 불러오지 못했습니다.");
+      setOpened(null);
+    }
+  }
+
+  const presentSet = new Set(attendees ?? []);
+  const presentSaints = saints.filter((s) => presentSet.has(s.id));
+  const absentSaints = saints.filter((s) => !presentSet.has(s.id));
+  // 명부에서 지운 성도는 이름을 알 수 없어 수만 보여준다
+  const unknownCount = (attendees ?? []).filter((id) => !saints.some((s) => s.id === id)).length;
+  const listed = rosterTab === "present" ? presentSaints : absentSaints;
 
   useEffect(() => {
     (async () => {
@@ -40,30 +62,84 @@ function HistoryView() {
   }, []);
 
   if (loading) return <p className="sm-loading">불러오는 중...</p>;
-  if (errMsg) return <div className="phone-msg phone-msg-error">{errMsg}</div>;
+  if (errMsg && sessions.length === 0) return <div className="phone-msg phone-msg-error">{errMsg}</div>;
   if (sessions.length === 0) return <div className="sm-empty">아직 출석 기록이 없습니다.</div>;
 
   return (
-    <div className="sm-table-wrap">
-      <table className="sm-table">
-        <thead>
-          <tr>
-            <th>날짜</th>
-            <th>예배</th>
-            <th className="end">출석</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sessions.map((s, i) => (
-            <tr key={`${s.date}-${s.serviceType}-${i}`}>
-              <td className="num">{s.date}</td>
-              <td>{s.serviceType}</td>
-              <td className="end num"><b style={{ color: "var(--ink)", fontSize: 16 }}>{s.count}</b>명</td>
+    <>
+      {errMsg && <div className="phone-msg phone-msg-error">{errMsg}</div>}
+      <div className="sm-table-wrap">
+        <table className="sm-table">
+          <thead>
+            <tr>
+              <th>날짜</th>
+              <th>예배</th>
+              <th className="end">출석</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {sessions.map((s, i) => (
+              <tr key={`${s.date}-${s.serviceType}-${i}`} className="click" onClick={() => void open(s)}>
+                <td className="num">
+                  <button type="button" className="sm-name" style={{ fontSize: 15 }} onClick={(e) => { e.stopPropagation(); void open(s); }}>
+                    {s.date}
+                  </button>
+                </td>
+                <td>{s.serviceType}</td>
+                <td className="end num"><b style={{ color: "var(--ink)", fontSize: 16 }}>{s.count}</b>명 ›</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <SmDrawer
+        open={opened !== null}
+        title={opened ? `${opened.date} ${opened.serviceType}` : ""}
+        onClose={() => setOpened(null)}
+        footer={
+          opened && canEdit(opened) ? (
+            <button type="button" className="btn btn-primary" onClick={() => { onEdit(opened); setOpened(null); }}>
+              이 날 출석 고치기
+            </button>
+          ) : null
+        }
+      >
+        {attendees === null ? (
+          <p className="sm-loading">불러오는 중...</p>
+        ) : (
+          <div>
+            <div className="sm-tabs" role="tablist">
+              <button type="button" role="tab" aria-selected={rosterTab === "present"} className={`sm-tab ${rosterTab === "present" ? "active" : ""}`} onClick={() => setRosterTab("present")}>
+                출석 {attendees.length}
+              </button>
+              <button type="button" role="tab" aria-selected={rosterTab === "absent"} className={`sm-tab ${rosterTab === "absent" ? "active" : ""}`} onClick={() => setRosterTab("absent")}>
+                결석 {absentSaints.length}
+              </button>
+            </div>
+            {listed.length === 0 ? (
+              <p className="sm-hint">{rosterTab === "present" ? "출석한 성도가 없습니다." : "모두 출석했습니다."}</p>
+            ) : (
+              <div className="sm-items">
+                {listed.map((s) => (
+                  <div key={s.id} className="sm-item">
+                    <Avatar url={s.photoUrl} name={s.name} size={34} />
+                    <span className="sm-item-main">
+                      <b>{s.name}</b> {s.position && <span className="sm-hint">{s.position}</span>}
+                    </span>
+                    {s.phone && <span className="sm-item-meta">{s.phone}</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+            {rosterTab === "present" && unknownCount > 0 && (
+              <p className="sm-note">명부에서 지운 성도 {unknownCount}명은 이름 없이 출석 수에만 들어 있습니다.</p>
+            )}
+            {rosterTab === "absent" && <p className="sm-note">결석은 지금 성도 명부 기준입니다(그 뒤에 등록한 성도도 포함).</p>}
+          </div>
+        )}
+      </SmDrawer>
+    </>
   );
 }
 
@@ -268,7 +344,16 @@ export function AttendanceEditor() {
         {errMsg && <div className="phone-msg phone-msg-error">{errMsg}</div>}
 
         {view === "history" ? (
-          <HistoryView />
+          <HistoryView
+            saints={saints}
+            // 지금 예배안내에 없는 예배(이름을 바꿨거나 지움)는 출석체크 화면에서 고를 수 없어 고치기를 막는다
+            canEdit={(s) => services.some((svc) => svc.name === s.serviceType)}
+            onEdit={(s) => {
+              setDate(s.date);
+              setServiceType(s.serviceType);
+              setView("check");
+            }}
+          />
         ) : (
           <>
             <div className="sm-att-controls">
