@@ -13,6 +13,7 @@ import type { Sermon } from "@/lib/types";
 import { isHomeSectionHidden, normalizeHomeSectionOrder, type HomeSectionKey } from "@/lib/home-sections";
 import { QUICK_LINK_DEFS, DEFAULT_QUICK_LINK_KEYS, quickLinkImageSrc, quickLinkLabels, isCustomLinkReady, normalizeCustomLinkUrl } from "@/lib/quick-links";
 import { type Lang, pick } from "@/lib/i18n";
+import type { SectionDesignId } from "@/lib/site-design";
 
 const GRAD_CYCLE: Sermon["grad"][] = ["ph-grad-1", "ph-grad-2", "ph-grad-3", "ph-grad-4"];
 
@@ -30,6 +31,9 @@ type PublicNotice = {
   id: number;
   category: string | null;
   title: string;
+  content?: string | null;
+  author?: string | null;
+  isPinned?: boolean;
   publishedAt: string | null;
   createdAt: string;
 };
@@ -275,10 +279,53 @@ function NoticesListSkeleton() {
   );
 }
 
-async function WorshipScheduleSection({ slug, url, lang }: { slug: string; url: (p: string) => string; lang: Lang }) {
+// 요일 타임라인: 이름·시간에 적힌 요일로 묶는다(주일 → 월~토 → 매일). 요일이 없는 주중 예배는 주일로 본다.
+const DAYS = ["주일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"] as const;
+const DAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const DAY_RE = [/주일|일요/, /월요/, /화요/, /수요/, /목요/, /금요/, /토요/];
+
+function worshipDay(w: PublicWorshipService): number {
+  if (w.tag === "DAILY") return 7;
+  const i = DAY_RE.findIndex((re) => re.test(`${w.name} ${w.time}`));
+  return i < 0 ? 0 : i;
+}
+
+function WorshipTimeline({ services, lang }: { services: PublicWorshipService[]; lang: Lang }) {
+  const groups = new Map<number, PublicWorshipService[]>();
+  for (const w of services) {
+    const d = worshipDay(w);
+    groups.set(d, [...(groups.get(d) ?? []), w]);
+  }
+  const label = (d: number) => (d === 7 ? pick(lang, { ko: "매일", en: "Daily" }) : lang === "en" ? DAYS_EN[d] : DAYS[d]);
+  return (
+    <div className="worship-tl">
+      {[...groups.keys()].sort((a, b) => a - b).map((d) => (
+        <div key={d} className="worship-tl-group">
+          <div className="worship-tl-day">{label(d)}</div>
+          <div>
+            {(groups.get(d) ?? []).map((w) => (
+              <div key={w.id} className={`worship-tl-row ${w.isFeatured ? "feat" : ""}`}>
+                {/* 묶은 요일과 같은 요일 글자는 시간에서 뺀다('수요일 오후 7:30' → '오후 7:30'). */}
+                <div className="worship-tl-time">{d > 0 && d < 7 ? w.time.replace(new RegExp(`^${DAYS[d]}\\s*`), "") : w.time}</div>
+                <div className="worship-tl-name">
+                  {w.name}
+                  {w.isFeatured && <span className="worship-tl-pill">{pick(lang, { ko: "대표", en: "Main" })}</span>}
+                </div>
+                {w.meta && <div className="worship-tl-meta">{w.meta}</div>}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+async function WorshipScheduleSection({ slug, url, lang, design }: { slug: string; url: (p: string) => string; lang: Lang; design?: SectionDesignId }) {
   const data = await fetchJson<{ services: PublicWorshipService[] }>(`/onchurch/sites/${slug}/worship`, { services: [] });
   const allServices = data.services;
   if (allServices.length === 0) return null;
+  const timeline = design === "timeline";
   // 대표 예배를 중심으로 최대 3개만 노출 (대표 앞뒤로 채우되 목록 범위 안에서 클램프).
   // 대표가 없으면 앞에서 3개.
   const featuredIndex = allServices.findIndex((w) => w.isFeatured);
@@ -297,6 +344,7 @@ async function WorshipScheduleSection({ slug, url, lang }: { slug: string; url: 
             <Link href={url("/worship")}>{pick(lang, { ko: "전체 예배 안내", en: "All services" })} <Icon.arrow style={{ width: 12, height: 12 }} /></Link>
           </div>
         </div>
+        {timeline ? <WorshipTimeline services={allServices} lang={lang} /> : (
         <div className="worship-grid">
           {worshipServices.map((w) => (
             <div key={w.id} className={`worship-card ${w.isFeatured ? "feat" : ""}`}>
@@ -308,6 +356,7 @@ async function WorshipScheduleSection({ slug, url, lang }: { slug: string; url: 
             </div>
           ))}
         </div>
+        )}
       </div>
     </section>
   );
@@ -325,14 +374,16 @@ function SectionSkeleton({ tinted = false, height = 220 }: { tinted?: boolean; h
   );
 }
 
-async function HomeSermonsSection({ slug, url, lang }: { slug: string; url: (p: string) => string; lang: Lang }) {
+async function HomeSermonsSection({ slug, url, lang, design }: { slug: string; url: (p: string) => string; lang: Lang; design?: SectionDesignId }) {
+  const featured = design === "featured";
   const data = await fetchJson<{ series: PublicSermonSeries[]; sermons: PublicSermon[] }>(
     `/onchurch/sites/${slug}/sermons`,
     { series: [], sermons: [] },
   );
   const uncategorized = pick(lang, { ko: "미분류", en: "Uncategorized" });
   const seriesById = new Map(data.series.map((s) => [s.id, s.name] as const));
-  const sermons: Sermon[] = data.sermons.slice(0, 3).map((s, i) => ({
+  // 최신 설교 크게: 큰 설교 1 + 지난 설교 4.
+  const sermons: Sermon[] = data.sermons.slice(0, featured ? 5 : 3).map((s, i) => ({
     series: s.seriesId != null ? seriesById.get(s.seriesId) ?? uncategorized : uncategorized,
     title: s.title,
     pastor: s.pastor ?? "",
@@ -354,7 +405,11 @@ async function HomeSermonsSection({ slug, url, lang }: { slug: string; url: (p: 
             <Link href={url("/sermons")}>{pick(lang, { ko: "설교 전체 보기", en: "All sermons" })} <Icon.arrow style={{ width: 12, height: 12 }} /></Link>
           </div>
         </div>
-        <SermonFeatureGrid sermons={sermons} />
+        <SermonFeatureGrid
+          sermons={sermons}
+          layout={featured ? "featured" : undefined}
+          labels={pick(lang, { ko: { latest: "최신 설교", watch: "말씀 영상 보기", past: "지난 설교" }, en: { latest: "Latest", watch: "Watch", past: "Past sermons" } })}
+        />
       </div>
     </section>
   );
@@ -420,10 +475,52 @@ export type HomeSectionsInput = {
   initialLive: boolean;
   bannerLayout?: "standard" | "carousel";
   quickLayout?: "standard" | "image-card";
+  // 섹션별 디자인(기본 템플릿의 추가 모양: 예배 timeline, 말씀 featured, 소식 card·list, 갤러리 magazine).
+  designs?: Partial<Record<HomeSectionKey, SectionDesignId>>;
 };
 
 // 교회 소식(기본 디자인): 공지 카테고리별 최신 글을 카드로 묶어 보여준다. 카테고리 규칙은 모던 섹션과 같다.
-async function HomeNewsSection({ slug, url, lang }: { slug: string; url: (p: string) => string; lang: Lang }) {
+function noticeDate(n: PublicNotice): string {
+  const p = seoulParts(n.publishedAt ?? n.createdAt);
+  return p ? `${p.year}.${String(p.month).padStart(2, "0")}.${String(p.day).padStart(2, "0")}` : "";
+}
+
+// 교회 소식 카드형·목록형: 최신 글(고정글 먼저) 6개. 카드형은 고정글을 진한 카드로, 모바일은 4개까지만(CSS).
+function HomeNewsAlt({ notices, url, lang, design }: { notices: PublicNotice[]; url: (p: string) => string; lang: Lang; design: "card" | "list" }) {
+  const items = [...notices.filter((n) => n.isPinned), ...notices.filter((n) => !n.isPinned)].slice(0, 6);
+  const general = pick(lang, { ko: "일반", en: "General" });
+  const noticeLabel = pick(lang, { ko: "공지", en: "Notice" });
+  if (design === "list") {
+    return (
+      <div className="home-news-lines">
+        {items.map((n) => (
+          <Link key={n.id} href={url("/notices")} className="home-news-line">
+            <span className="home-news-line-title">
+              {n.isPinned && <span className="home-news-line-pin">{noticeLabel}</span>}
+              {n.title}
+            </span>
+            <span className="home-news-line-date">{noticeDate(n)}</span>
+            <span className="home-news-line-meta">{n.category?.trim() || general}{n.author ? ` · ${n.author}` : ""}</span>
+          </Link>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="home-news-cards">
+      {items.map((n) => (
+        <Link key={n.id} href={url("/notices")} className={`home-news-cardx ${n.isPinned ? "pinned" : ""}`}>
+          <span className="home-news-cardx-cat">{n.isPinned ? `📌 ${n.category?.trim() || noticeLabel}` : n.category?.trim() || general}</span>
+          <span className="home-news-cardx-title">{n.title}</span>
+          {n.content && <span className="home-news-cardx-text">{n.content}</span>}
+          <span className="home-news-cardx-meta">{n.author ? `${n.author} · ` : ""}{noticeDate(n)}</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+async function HomeNewsSection({ slug, url, lang, design }: { slug: string; url: (p: string) => string; lang: Lang; design?: SectionDesignId }) {
   const [data, catData] = await Promise.all([
     fetchJson<{ notices: PublicNotice[] }>(`/onchurch/sites/${slug}/notices?page=1&size=40`, { notices: [] }),
     fetchJson<{ categories: PublicNoticeCategory[] }>(`/onchurch/sites/${slug}/notice-categories`, { categories: [] }),
@@ -449,6 +546,7 @@ async function HomeNewsSection({ slug, url, lang }: { slug: string; url: (p: str
             <Link href={url("/notices")}>{pick(lang, { ko: "소식 전체 보기", en: "All news" })} <Icon.arrow style={{ width: 12, height: 12 }} /></Link>
           </div>
         </div>
+        {design === "card" || design === "list" ? <HomeNewsAlt notices={data.notices} url={url} lang={lang} design={design} /> : (
         <div className="home-news-grid" style={{ "--news-cols": cards.length } as CSSProperties}>
           {cards.map(([cat, items]) => (
             <div key={cat} className="news-list-card home-news-card">
@@ -479,15 +577,18 @@ async function HomeNewsSection({ slug, url, lang }: { slug: string; url: (p: str
             </div>
           ))}
         </div>
+        )}
       </div>
     </section>
   );
 }
 
 // 갤러리(기본 디자인): 최근 앨범 3개를 둥근 카드로 보여준다.
-async function HomeGallerySection({ slug, url, lang }: { slug: string; url: (p: string) => string; lang: Lang }) {
+// 매거진형: 큰 앨범 하나 + 작은 앨범 넷, 제목은 사진 위에 늘 보인다.
+async function HomeGallerySection({ slug, url, lang, design }: { slug: string; url: (p: string) => string; lang: Lang; design?: SectionDesignId }) {
   const data = await fetchJson<{ groups: GalleryGroup[] }>(`/onchurch/sites/${slug}/galleries?page=1&size=8`, { groups: [] });
-  const tiles = data.groups.slice(0, 3);
+  const magazine = design === "magazine";
+  const tiles = data.groups.slice(0, magazine ? 5 : 3);
   if (tiles.length === 0) return null;
   return (
     <section className="section">
@@ -501,6 +602,21 @@ async function HomeGallerySection({ slug, url, lang }: { slug: string; url: (p: 
             <Link href={url("/gallery")}>{pick(lang, { ko: "갤러리 전체 보기", en: "View gallery" })} <Icon.arrow style={{ width: 12, height: 12 }} /></Link>
           </div>
         </div>
+        {magazine ? (
+          <div className="home-gallery-mag">
+            {tiles.map((g, i) => (
+              <Link
+                key={g.groupKey}
+                href={url("/gallery")}
+                className={`home-gallery-mag-item ${g.coverUrl ? "" : GRAD_CYCLE[i % GRAD_CYCLE.length]}`}
+                style={g.coverUrl ? { backgroundImage: `url("${g.coverUrl}")` } : undefined}
+              >
+                <span className="home-gallery-mag-title">{g.title}</span>
+                {g.count > 0 && <span className="home-gallery-mag-count">{pick(lang, { ko: `사진 ${g.count}장`, en: `${g.count} photos` })}</span>}
+              </Link>
+            ))}
+          </div>
+        ) : (
         <div className="home-gallery-grid">
           {tiles.map((g, i) => (
             <Link key={g.groupKey} href={url("/gallery")} className="home-gallery-card">
@@ -515,12 +631,13 @@ async function HomeGallerySection({ slug, url, lang }: { slug: string; url: (p: 
             </Link>
           ))}
         </div>
+        )}
       </div>
     </section>
   );
 }
 
-export function buildDefaultHomeSections({ church, tenant, lang, pathPrefix, bannerLayout, quickLayout }: HomeSectionsInput): Partial<Record<HomeSectionKey, ReactNode>> {
+export function buildDefaultHomeSections({ church, tenant, lang, pathPrefix, bannerLayout, quickLayout, designs = {} }: HomeSectionsInput): Partial<Record<HomeSectionKey, ReactNode>> {
   const url = (path: string) => `${pathPrefix}${path}`;
   const slug = encodeURIComponent(tenant);
   const enabled = church.enabledPages ?? [];
@@ -618,12 +735,12 @@ export function buildDefaultHomeSections({ church, tenant, lang, pathPrefix, ban
     ) : null,
     worship: isPageEnabled("worship") ? (
       <Suspense fallback={<SectionSkeleton tinted height={200} />}>
-        <WorshipScheduleSection slug={slug} url={url} lang={lang} />
+        <WorshipScheduleSection slug={slug} url={url} lang={lang} design={designs.worship} />
       </Suspense>
     ) : null,
     sermons: isPageEnabled("sermons") ? (
       <Suspense fallback={<SectionSkeleton height={320} />}>
-        <HomeSermonsSection slug={slug} url={url} lang={lang} />
+        <HomeSermonsSection slug={slug} url={url} lang={lang} design={designs.sermons} />
       </Suspense>
     ) : null,
     visit: (
@@ -654,12 +771,12 @@ export function buildDefaultHomeSections({ church, tenant, lang, pathPrefix, ban
     // 소식·갤러리의 기본 디자인. 관리자 '메뉴 · 홈 구성'이 두 섹션을 모든 교회에 보여주므로 기본 템플릿 홈에도 그린다.
     news: isPageEnabled("notices") ? (
       <Suspense fallback={<SectionSkeleton tinted height={260} />}>
-        <HomeNewsSection slug={slug} url={url} lang={lang} />
+        <HomeNewsSection slug={slug} url={url} lang={lang} design={designs.news} />
       </Suspense>
     ) : null,
     gallery: isPageEnabled("gallery") ? (
       <Suspense fallback={<SectionSkeleton height={260} />}>
-        <HomeGallerySection slug={slug} url={url} lang={lang} />
+        <HomeGallerySection slug={slug} url={url} lang={lang} design={designs.gallery} />
       </Suspense>
     ) : null,
   };

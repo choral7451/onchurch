@@ -35,6 +35,7 @@ export async function MixedHome({ church, tenant, lang, pathPrefix, design, orde
     ...input,
     bannerLayout: bannerDesign === "carousel" ? "carousel" : "standard",
     quickLayout: quickDesign === "image-card" ? "image-card" : "standard",
+    designs: Object.fromEntries(mixedSectionOrder(order).map((k) => [k, resolveSectionDesign(design, church.siteTemplate, k)])),
   });
   const moderns = buildModernHomeSections(input);
 

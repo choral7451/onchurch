@@ -10,12 +10,12 @@ export const SECTION_DESIGN_DESCS: Record<HomeSectionKey, Partial<Record<Section
   banner: { default: "여백을 둔 둥근 배너", modern: "화면을 꽉 채운 배너 + 예배·주소·전화 띠", carousel: "넓은 16:9 배너와 양옆에 살짝 보이는 이웃 배너" },
   events: { default: "큰 일정 카드 + 옆에 목록", modern: "날짜 카드 3개를 나란히" },
   quick: { default: "아이콘이 있는 카드", modern: "선으로 나눈 글자 메뉴", "image-card": "위에는 항목별 사진, 아래에는 제목과 설명" },
-  worship: { default: "큰 예배 카드 3개", modern: "작은 예배 카드를 한 줄로" },
-  sermons: { default: "같은 크기 영상 3개", modern: "큰 영상 2개 + 작은 영상 4개" },
-  news: { default: "카드 안에 날짜와 글 목록", modern: "선만 있는 깔끔한 목록" },
+  worship: { default: "큰 예배 카드 3개", modern: "작은 예배 카드를 한 줄로", timeline: "주일·수요일·매일로 묶은 전체 예배 시간표" },
+  sermons: { default: "같은 크기 영상 3개", modern: "큰 영상 2개 + 작은 영상 4개", featured: "최신 설교 크게 + 지난 설교 목록" },
+  news: { default: "카드 안에 날짜와 글 목록", modern: "선만 있는 깔끔한 목록", card: "공지는 진한 카드, 소식은 내용이 보이는 카드 (모바일 4개)", list: "제목·날짜만 있는 목록" },
   visit: { default: "한 줄 안내 카드", modern: "진한 배경 + 지도" },
   pastor: { default: "사진 왼쪽, 인사말 오른쪽", modern: "인사말 왼쪽, 사진 오른쪽" },
-  gallery: { default: "사진 + 제목 카드", modern: "테두리 없이 사진을 크게" },
+  gallery: { default: "사진 + 제목 카드", modern: "테두리 없이 사진을 크게", magazine: "큰 앨범 하나 + 작은 앨범 넷" },
 };
 
 const MAIN = "#1f3a5f";
@@ -47,7 +47,98 @@ function Heading({ variant }: { variant: SectionDesignId }) {
   );
 }
 
+// 기본 템플릿의 추가 모양(예배 타임라인·최신 설교 크게·소식 카드/목록·갤러리 매거진).
+function extraShapes(v: SectionDesignId): ReactNode {
+  const head = <Heading variant="default" />;
+  switch (v) {
+    case "timeline":
+      return (
+        <>
+          {head}
+          <Text x={10} y={32} w={180} h={1.5} fill={MAIN} />
+          {[[38, 3], [78, 1], [96, 1]].map(([y, n], g) => (
+            <g key={y}>
+              <Text x={10} y={y + 2} w={20} h={5} fill={MAIN} />
+              {Array.from({ length: n }).map((_, i) => (
+                <g key={i}>
+                  <Text x={60} y={y + i * 12 + 2} w={28} h={5} fill={g === 0 && i === 1 ? "#5b9bd5" : "#3a4658"} />
+                  <Text x={100} y={y + i * 12 + 3} w={36} h={3} fill="#3a4658" />
+                  <Text x={160} y={y + i * 12 + 3} w={24} h={3} />
+                </g>
+              ))}
+            </g>
+          ))}
+        </>
+      );
+    case "featured":
+      return (
+        <>
+          {head}
+          <Box x={10} y={32} w={104} h={56} fill={IMG} r={6} />
+          <circle cx={62} cy={60} r={8} fill="#fff" />
+          <Text x={124} y={46} w={20} h={4} fill="#c7dbf0" />
+          <Text x={124} y={56} w={60} h={6} fill={MAIN} />
+          <Text x={124} y={68} w={40} />
+          <Box x={124} y={76} w={34} h={9} fill={MAIN} r={4.5} />
+          {[10, 104].map((x) => (
+            <g key={x}>
+              <Box x={x} y={98} w={26} h={15} fill={IMG} r={3} />
+              <Text x={x + 32} y={102} w={50} h={3.5} fill="#3a4658" />
+              <Text x={x + 32} y={109} w={30} />
+            </g>
+          ))}
+        </>
+      );
+    case "card":
+      return (
+        <>
+          {head}
+          {[10, 102].map((x) => <Box key={x} x={x} y={32} w={88} h={26} fill={MAIN} r={6} />)}
+          {[10, 102].map((x) => <Text key={x} x={x + 8} y={42} w={56} h={4} fill="#fff" />)}
+          {[10, 72, 134].map((x) => (
+            <g key={x}>
+              <Box x={x} y={64} w={56} h={46} stroke r={6} />
+              <Text x={x + 7} y={72} w={14} h={4} fill="#d6e4f3" />
+              <Text x={x + 7} y={82} w={40} h={4} fill="#3a4658" />
+              <Text x={x + 7} y={91} w={36} />
+              <Text x={x + 7} y={98} w={28} />
+            </g>
+          ))}
+        </>
+      );
+    case "list":
+      return (
+        <>
+          {head}
+          {[34, 50, 66, 82, 98].map((y, i) => (
+            <g key={y}>
+              {i < 2 && <Text x={10} y={y + 1} w={10} h={4} fill="#e06a6a" />}
+              <Text x={i < 2 ? 24 : 10} y={y} w={i % 2 ? 70 : 90} h={5} fill="#3a4658" />
+              <Text x={10} y={y + 8} w={30} />
+              <Text x={162} y={y + 3} w={28} />
+              <Text x={10} y={y + 14} w={180} h={0.8} />
+            </g>
+          ))}
+        </>
+      );
+    case "magazine":
+      return (
+        <>
+          {head}
+          <Box x={10} y={32} w={88} h={80} fill={IMG} r={6} />
+          {[[102, 32], [148, 32], [102, 74], [148, 74]].map(([x, y]) => <Box key={`${x}-${y}`} x={x} y={y} w={42} h={38} fill="#d7e1ec" r={6} />)}
+          <Text x={18} y={100} w={40} h={5} fill="#fff" />
+          {[[108, 62], [154, 62], [108, 104], [154, 104]].map(([x, y]) => <Text key={`${x}-${y}`} x={x} y={y} w={24} h={3} fill="#fff" />)}
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
 function shapes(section: HomeSectionKey, v: SectionDesignId): ReactNode {
+  const extra = extraShapes(v);
+  if (extra) return extra;
   const m = v === "modern";
   switch (section) {
     case "banner":
