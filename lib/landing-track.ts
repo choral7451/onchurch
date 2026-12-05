@@ -22,6 +22,8 @@ export type TrackEvent = {
     | "click_contact"
     | "click_site"
     | "click_other"
+    | "click_signup_link"
+    | "click_signup_link_sent"
     | "signup_visit"
     | "signup_step"
     | "signup_field"

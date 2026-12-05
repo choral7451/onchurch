@@ -14,4 +14,7 @@ export const SIGNUP_STEP_IDS = ["basic", "site", "contact", "verify"] as const;
 
 // 전환 분석은 랜딩과 가입 화면을 한 묶음 버전으로 본다. 단계 이름·제목이 바뀌면 이 값이 바뀌어 랜딩 버전도 새로 생긴다.
 // 입력칸만 다른 단계로 옮길 때는 제목도 함께 바꿔야 버전이 나뉜다.
-export const SIGNUP_FORM_SIGNATURE = JSON.stringify(STEP_HEAD.map((h, i) => [SIGNUP_STEP_IDS[i], h.title]));
+// 단계 밖의 기능을 넣고 따로 비교하려면 SIGNUP_FORM_FEATURES 에 이름을 더한다.
+// signup-link: 인스타 앱에서 가입 1단계에 '가입 링크 문자로 받기'를 보여줌 (2026-12-05, v3)
+const SIGNUP_FORM_FEATURES = ["signup-link"];
+export const SIGNUP_FORM_SIGNATURE = JSON.stringify([...STEP_HEAD.map((h, i) => [SIGNUP_STEP_IDS[i], h.title]), ...SIGNUP_FORM_FEATURES]);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { ApiError, onchurchAuth, saveLogin } from "@/lib/api-client";
 import { AddressPicker } from "@/components/address-picker";
@@ -52,6 +52,101 @@ function digitsOnly(s: string) {
 // 서브도메인 = 로그인 아이디. 소문자/숫자/하이픈, 4자 이상(처음·끝은 하이픈 불가).
 const SLUG_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// 인스타·페이스북 앱 안에서 연 화면 — 그 자리에서 가입하기 부담스러운 사람에게 링크를 문자로 보내 둔다.
+// 테스트용으로 주소에 ?link_offer=1 을 붙이면 PC 에서도 보인다.
+const IN_APP = /Instagram|FBAN|FBAV/i;
+const noSubscribe = () => () => {};
+function useShowSignupLink(): boolean {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => IN_APP.test(navigator.userAgent) || new URLSearchParams(location.search).has("link_offer"),
+    () => false,
+  );
+}
+
+function SignupLinkOffer() {
+  const show = useShowSignupLink();
+  const [open, setOpen] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [msg, setMsg] = useState("");
+
+  if (!show) return null;
+
+  async function send() {
+    const digits = digitsOnly(phone);
+    if (!/^01\d{8,9}$/.test(digits)) {
+      setMsg("휴대폰 번호를 다시 확인해 주세요.");
+      return;
+    }
+    setState("sending");
+    setMsg("");
+    try {
+      await onchurchAuth.sendSignupLink(digits);
+      track({ name: "click_signup_link_sent", key: "signup-link-sent", label: "가입 링크 문자 받음" });
+      flushTrack();
+      setState("sent");
+    } catch (err) {
+      setMsg(err instanceof ApiError ? err.message : "문자를 보내지 못했습니다. 잠시 뒤 다시 눌러 주세요.");
+      setState("idle");
+    }
+  }
+
+  if (state === "sent") {
+    return (
+      <div className="signup-link-offer" role="status">
+        <p className="signup-link-done">문자로 가입 링크를 보냈어요.</p>
+        <p className="form-hint">편하실 때 문자 속 링크를 눌러 이어서 가입하세요. PC에서 열면 더 편합니다.</p>
+      </div>
+    );
+  }
+
+  if (!open) {
+    return (
+      <div className="signup-link-offer">
+        <p className="form-hint">지금은 바쁘신가요?</p>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => {
+            setOpen(true);
+            track({ name: "click_signup_link", key: "signup-link-open", label: "가입 링크 받기 열기" });
+          }}
+        >
+          가입 링크 문자로 받기
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="signup-link-offer">
+      <p className="form-hint">휴대폰 번호를 남기시면 가입 링크를 문자로 보내드려요. 링크 발송에만 쓰고 저장하지 않습니다.</p>
+      <div className="signup-link-row">
+        <input
+          type="tel"
+          inputMode="numeric"
+          autoComplete="tel"
+          placeholder="010-0000-0000"
+          aria-label="가입 링크를 받을 휴대폰 번호"
+          value={phone}
+          onChange={(e) => setPhone(formatPhone(e.target.value))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void send();
+            }
+          }}
+        />
+        <button type="button" className="btn btn-primary" onClick={send} disabled={state === "sending"}>
+          {state === "sending" ? "보내는 중..." : "받기"}
+        </button>
+      </div>
+      {msg && <p className="phone-msg phone-msg-error">{msg}</p>}
+    </div>
+  );
+}
 
 export function SignupForm() {
   const [step, setStep] = useState(0);
@@ -445,6 +540,7 @@ export function SignupForm() {
               </a>
               .
             </p>
+            <SignupLinkOffer />
           </>
         )}
 

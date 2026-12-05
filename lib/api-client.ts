@@ -542,6 +542,9 @@ export const onchurchAuth = {
       method: "POST",
       body: JSON.stringify({ phone }),
     }),
+  // 가입 링크를 문자로 보내 두기(비회원, 하루 한도). 인스타 앱에서 본 사람이 나중에 이어서 가입하도록.
+  sendSignupLink: (phone: string) =>
+    request<unknown>("/onchurch/landing/signup-link", { method: "POST", body: JSON.stringify({ phone }) }),
   verifyCode: (phone: string, code: string) =>
     request<{ verified: boolean }>("/onchurch/auths/verifications/mobile", {
       method: "PUT",
@@ -942,6 +945,8 @@ export type LandingStats = {
     medianSecondsToComplete: number | null;
   };
   direct: { visitors: number; completed: number };
+  /** 가입 링크 문자 — 서버 배포 전 응답에는 없다 */
+  signupLink?: { opened: number; sent: number; returned: number; returnedStarted: number; returnedCompleted: number };
   outcomes: { outcome: string; visitors: number }[];
   steps: LandingProgress[];
   fields: LandingProgress[];

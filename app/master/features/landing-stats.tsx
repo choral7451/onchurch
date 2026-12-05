@@ -15,6 +15,7 @@ const OUTCOMES: { key: string; label: string; check: string }[] = [
   { key: "viewed_site", label: "예시 교회로 나가서 가입 안 함", check: "예시 교회를 본 뒤 가입으로 돌아올 길이 잘 보이는지 확인해 보세요." },
   { key: "contacted", label: "문의를 누르고 가입 안 함", check: "자주 받는 문의를 랜딩에서 미리 답하고 있는지 확인해 보세요." },
   { key: "clicked_only", label: "가입 버튼을 눌렀지만 가입 화면을 못 봄", check: "가입 화면이 늦게 뜨거나 열리지 않는 환경이 있는지 확인해 보세요." },
+  { key: "link_sent", label: "가입 링크 문자를 받고 나감", check: "위 '가입 링크 문자'에서 문자 링크로 돌아와 가입한 사람이 있는지 확인해 보세요." },
   { key: "signup_left", label: "가입하다가 나감", check: "아래 '가입 단계'와 '멈춘 입력칸', '가입 중 오류'를 확인해 보세요." },
 ];
 
@@ -45,6 +46,8 @@ const CLICK_NAMES: Record<string, string> = {
   click_contact: "문의",
   click_site: "외부 사이트",
   click_other: "기타",
+  click_signup_link: "가입 링크 열기",
+  click_signup_link_sent: "가입 링크 문자 받음",
 };
 
 // 가입하지 않은 사람이 가입 화면에 머문 시간
@@ -338,6 +341,7 @@ function Report({ data }: { data: LandingStats }) {
           <Stat label="가입 화면에서 완료까지" value={duration(summary.medianSecondsToComplete)} sub="완료한 사람의 중간값" />
         </div>
         {direct.visitors > 0 && <DirectNote direct={direct} />}
+        {data.signupLink && (data.signupLink.opened > 0 || data.signupLink.returned > 0) && <SignupLinkNote link={data.signupLink} />}
       </section>
 
       <section>
@@ -556,6 +560,17 @@ function DirectNote({ direct }: { direct: LandingStats["direct"] }) {
       랜딩을 보지 않고 가입 화면으로 바로 온 사람은 위 숫자에서 뺐습니다: {num(direct.visitors)}명 중{" "}
       {num(direct.completed)}명 가입 (전환 버전 조건은 적용되지 않음)
     </p>
+  );
+}
+
+/** 가입 1단계 '가입 링크 문자로 받기'(인스타·페이스북 앱, 2026-12-05~) */
+function SignupLinkNote({ link }: { link: NonNullable<LandingStats["signupLink"]> }) {
+  return (
+    <div className="mt-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
+      <b className="text-gray-900">가입 링크 문자</b> — 버튼 누름 {num(link.opened)}명 → 문자 받음 {num(link.sent)}명 · 문자 링크로 돌아옴{" "}
+      {num(link.returned)}명 → 가입 시작 {num(link.returnedStarted)}명 → <b className="text-gray-900">가입 완료 {num(link.returnedCompleted)}명</b>
+      <p className="mt-1 text-xs text-gray-500">돌아온 방문은 기간·방문 경로만 적용됩니다(다른 기기에서 열면 새 방문으로 잡혀 전환 버전·접속 환경이 다를 수 있음).</p>
+    </div>
   );
 }
 
