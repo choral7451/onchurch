@@ -11,9 +11,9 @@ export const SECTION_DESIGN_DESCS: Record<HomeSectionKey, Partial<Record<Section
   events: { default: "큰 일정 카드 + 옆에 목록", modern: "날짜 카드 3개를 나란히" },
   quick: { default: "아이콘이 있는 카드", modern: "선으로 나눈 글자 메뉴", "image-card": "위에는 항목별 사진, 아래에는 제목과 설명" },
   worship: { default: "큰 예배 카드 3개", modern: "작은 예배 카드를 한 줄로", timeline: "주일·수요일·매일로 묶은 전체 예배 시간표" },
-  sermons: { default: "같은 크기 영상 3개", modern: "큰 영상 2개 + 작은 영상 4개", featured: "최신 설교 크게 + 지난 설교 목록" },
+  sermons: { default: "같은 크기 영상 3개", modern: "큰 영상 2개 + 작은 영상 4개", magazine: "왼쪽에 최신 설교 크게, 오른쪽에 지난 설교 목록" },
   news: { default: "카드 안에 날짜와 글 목록", modern: "선만 있는 깔끔한 목록", card: "공지는 진한 카드, 소식은 내용이 보이는 카드 (모바일 4개)", list: "제목·날짜만 있는 목록" },
-  visit: { default: "한 줄 안내 카드", modern: "진한 배경 + 지도" },
+  visit: { default: "한 줄 안내 카드", modern: "진한 배경 + 지도", "map-card": "큰 지도 위에 주소·예배·전화 카드, 네이버·카카오 길찾기" },
   pastor: { default: "사진 왼쪽, 인사말 오른쪽", modern: "인사말 왼쪽, 사진 오른쪽" },
   gallery: { default: "사진 + 제목 카드", modern: "테두리 없이 사진을 크게", magazine: "큰 앨범 하나 + 작은 앨범 넷" },
 };
@@ -48,8 +48,43 @@ function Heading({ variant }: { variant: SectionDesignId }) {
 }
 
 // 기본 템플릿의 추가 모양(예배 타임라인·최신 설교 크게·소식 카드/목록·갤러리 매거진).
-function extraShapes(v: SectionDesignId): ReactNode {
+function extraShapes(section: HomeSectionKey, v: SectionDesignId): ReactNode {
   const head = <Heading variant="default" />;
+  if (section === "sermons" && v === "magazine") return (
+    <>
+      {head}
+      <Box x={10} y={32} w={110} h={80} fill={IMG} r={6} />
+      <circle cx={65} cy={62} r={8} fill="#fff" />
+      <Text x={18} y={92} w={18} h={4} fill="#5b9bd5" />
+      <Text x={18} y={100} w={56} h={5} fill="#fff" />
+      <Text x={128} y={32} w={30} h={3.5} fill="#3a4658" />
+      <Text x={128} y={38} w={62} h={1.2} fill={MAIN} />
+      {[44, 61, 78, 95].map((y) => (
+        <g key={y}>
+          <Box x={128} y={y} w={24} h={13} fill="#d7e1ec" r={2} />
+          <Text x={156} y={y + 3} w={32} h={3} fill="#3a4658" />
+          <Text x={156} y={y + 9} w={22} h={2.5} />
+        </g>
+      ))}
+    </>
+  );
+  if (section === "visit" && v === "map-card") return (
+    <>
+      {head}
+      <Box x={10} y={32} w={180} h={80} fill="#e3e9ee" r={6} />
+      <path d="M10 92 L190 64" stroke="#fff" strokeWidth={6} />
+      <path d="M128 32 L146 112" stroke="#fff" strokeWidth={4} />
+      <circle cx={140} cy={74} r={5} fill="#d9342b" />
+      <Box x={18} y={40} w={72} h={64} r={6} />
+      <Text x={25} y={47} w={30} h={2.5} fill="#8fb3dc" />
+      <Text x={25} y={54} w={36} h={5} fill={MAIN} />
+      <Text x={25} y={65} w={52} />
+      <Text x={25} y={71} w={44} />
+      <Text x={25} y={77} w={34} />
+      <Box x={25} y={88} w={20} h={8} fill={MAIN} r={4} />
+      <Box x={48} y={88} w={18} h={8} fill={SOFT} r={4} />
+    </>
+  );
   switch (v) {
     case "timeline":
       return (
@@ -66,25 +101,6 @@ function extraShapes(v: SectionDesignId): ReactNode {
                   <Text x={160} y={y + i * 12 + 3} w={24} h={3} />
                 </g>
               ))}
-            </g>
-          ))}
-        </>
-      );
-    case "featured":
-      return (
-        <>
-          {head}
-          <Box x={10} y={32} w={104} h={56} fill={IMG} r={6} />
-          <circle cx={62} cy={60} r={8} fill="#fff" />
-          <Text x={124} y={46} w={20} h={4} fill="#c7dbf0" />
-          <Text x={124} y={56} w={60} h={6} fill={MAIN} />
-          <Text x={124} y={68} w={40} />
-          <Box x={124} y={76} w={34} h={9} fill={MAIN} r={4.5} />
-          {[10, 104].map((x) => (
-            <g key={x}>
-              <Box x={x} y={98} w={26} h={15} fill={IMG} r={3} />
-              <Text x={x + 32} y={102} w={50} h={3.5} fill="#3a4658" />
-              <Text x={x + 32} y={109} w={30} />
             </g>
           ))}
         </>
@@ -137,7 +153,7 @@ function extraShapes(v: SectionDesignId): ReactNode {
 }
 
 function shapes(section: HomeSectionKey, v: SectionDesignId): ReactNode {
-  const extra = extraShapes(v);
+  const extra = extraShapes(section, v);
   if (extra) return extra;
   const m = v === "modern";
   switch (section) {

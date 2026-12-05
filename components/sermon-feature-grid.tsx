@@ -8,9 +8,9 @@ import { Icon } from "@/components/icons";
 
 type Props = {
   sermons: Sermon[];
-  // "featured": 맨 위 설교를 크게, 나머지는 작은 썸네일 목록(홈 말씀 '최신 설교 크게').
-  layout?: "featured";
-  labels?: { latest: string; watch: string; past: string };
+  // "magazine": 왼쪽에 최신 설교(제목은 사진 위), 오른쪽에 지난 설교 목록(홈 말씀 '매거진').
+  layout?: "magazine";
+  labels?: { latest: string; past: string };
 };
 
 function Thumb({ sermon, big }: { sermon: Sermon; big?: boolean }) {
@@ -53,56 +53,53 @@ export function SermonFeatureGrid({ sermons, layout, labels }: Props) {
 
   return (
     <>
-      {layout === "featured" && sermons[0] ? (
-        <>
+      {layout === "magazine" && sermons[0] ? (
+        <div className="sermon-mag">
           {(() => {
             const head = sermons[0];
             const playable = !!parseYouTubeId(head.videoUrl);
             return (
               <div
-                className={`sermon-feature ${playable ? "clickable" : ""}`}
+                className={`sermon-mag-big ${playable ? "clickable" : ""}`}
                 role={playable ? "button" : undefined}
                 tabIndex={playable ? 0 : undefined}
                 onClick={playable ? () => setActive(head) : undefined}
                 onKeyDown={playable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActive(head); } } : undefined}
               >
                 <Thumb sermon={head} big />
-                <div className="sermon-feature-body">
-                  <span className="sermon-feature-tag">{labels?.latest ?? "최신 설교"}</span>
-                  <h3 className="sermon-feature-title">{head.title}</h3>
-                  <Meta sermon={head} />
-                  {playable && <span className="btn btn-primary sermon-feature-btn">{labels?.watch ?? "말씀 영상 보기"}</span>}
+                <div className="sermon-mag-cap">
+                  <span className="sermon-mag-tag">{labels?.latest ?? "최신 설교"}</span>
+                  <h3 className="sermon-mag-title">{head.title}</h3>
+                  <div className="sermon-mag-meta">{[head.pastor, head.date].filter(Boolean).join(" · ")}</div>
                 </div>
               </div>
             );
           })()}
           {sermons.length > 1 && (
-            <>
-              <div className="sermon-rows-heading">{labels?.past ?? "지난 설교"}</div>
-              <div className="sermon-rows">
-                {sermons.slice(1).map((s, i) => {
-                  const playable = !!parseYouTubeId(s.videoUrl);
-                  return (
-                    <div
-                      key={`${s.title}-${i}`}
-                      className={`sermon-row ${playable ? "clickable" : ""}`}
-                      role={playable ? "button" : undefined}
-                      tabIndex={playable ? 0 : undefined}
-                      onClick={playable ? () => setActive(s) : undefined}
-                      onKeyDown={playable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActive(s); } } : undefined}
-                    >
-                      <Thumb sermon={s} />
-                      <div style={{ minWidth: 0 }}>
-                        <div className="sermon-row-title">{s.title}</div>
-                        <Meta sermon={s} />
-                      </div>
+            <div className="sermon-mag-list">
+              <div className="sermon-mag-list-head">{labels?.past ?? "지난 설교"}</div>
+              {sermons.slice(1).map((s, i) => {
+                const playable = !!parseYouTubeId(s.videoUrl);
+                return (
+                  <div
+                    key={`${s.title}-${i}`}
+                    className={`sermon-row ${playable ? "clickable" : ""}`}
+                    role={playable ? "button" : undefined}
+                    tabIndex={playable ? 0 : undefined}
+                    onClick={playable ? () => setActive(s) : undefined}
+                    onKeyDown={playable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActive(s); } } : undefined}
+                  >
+                    <Thumb sermon={s} />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="sermon-row-title">{s.title}</div>
+                      <Meta sermon={s} />
                     </div>
-                  );
-                })}
-              </div>
-            </>
+                  </div>
+                );
+              })}
+            </div>
           )}
-        </>
+        </div>
       ) : (
         <div className="sermon-grid">
           {sermons[0] && <SermonCard sermon={sermons[0]} feat onPlay={setActive} />}

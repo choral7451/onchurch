@@ -2976,21 +2976,44 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 .worship-tl-pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--primary); }
 .worship-tl-meta { font-size: 14px; color: var(--muted); }
 
-/* 말씀 · 최신 설교 크게 + 목록 */
-.sermon-feature { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 32px; align-items: center; margin-bottom: 36px; }
-.sermon-feature .sermon-thumb { border-radius: var(--r-lg); }
-.sermon-feature.clickable, .sermon-row.clickable { cursor: pointer; }
-.sermon-feature.clickable:hover .play-btn { transform: scale(1.06); }
-.sermon-feature:focus-visible, .sermon-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r-md); }
-.sermon-feature-tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--accent); background: oklch(0.62 0.14 245 / 0.1); padding: 3px 9px; border-radius: 6px; }
-.sermon-feature-title { margin: 12px 0 8px; font-family: var(--font-display); font-size: clamp(22px, 2.6vw, 30px); font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; color: var(--ink); text-wrap: balance; }
-.sermon-feature-btn { margin-top: 18px; pointer-events: none; }
-.sermon-rows-heading { margin: 0 0 8px; font-family: var(--font-display); font-size: 18px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
-.sermon-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
-.sermon-row { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+/* 말씀 · 매거진형: 왼쪽 최신 설교(제목은 사진 위), 오른쪽 지난 설교 목록 */
+.sermon-mag { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 28px; align-items: stretch; }
+.sermon-mag-big { position: relative; min-height: 340px; border-radius: var(--r-lg); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; color: white; }
+.sermon-mag-big .sermon-thumb { position: absolute; inset: 0; aspect-ratio: auto; }
+.sermon-mag-big::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, oklch(0 0 0 / 0.72)); pointer-events: none; }
+.sermon-mag-big .play-btn { width: 60px; height: 60px; z-index: 2; bottom: 18%; }
+.sermon-mag-big.clickable { cursor: pointer; }
+.sermon-mag-big.clickable:hover .play-btn { transform: scale(1.06); }
+.sermon-mag-big:focus-visible, .sermon-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.sermon-mag-cap { position: relative; z-index: 1; padding: 26px 28px; }
+.sermon-mag-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 6px; background: var(--accent); color: white; }
+.sermon-mag-title { margin: 10px 0 4px; font-family: var(--font-display); font-size: clamp(22px, 2.4vw, 28px); font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; color: white; text-wrap: balance; }
+.sermon-mag-meta { font-size: 14px; opacity: 0.85; }
+.sermon-mag-list { display: flex; flex-direction: column; }
+.sermon-mag-list-head { padding-bottom: 10px; border-bottom: 2px solid var(--primary); font-family: var(--font-display); font-size: 15px; font-weight: 800; color: var(--ink); }
+.sermon-mag-list .sermon-row { flex: 1; border-top: none; border-bottom: 1px solid var(--line); }
+.sermon-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 0; }
 .sermon-row .sermon-thumb { border-radius: 8px; }
+.sermon-row.clickable { cursor: pointer; }
 .sermon-row-title { margin-bottom: 4px; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sermon-row.clickable:hover .sermon-row-title { color: var(--primary); }
+
+/* 찾아오시는 길 · 지도 + 정보 카드 */
+.visit-mapcard { position: relative; height: 440px; border-radius: var(--r-lg); overflow: hidden; background: var(--surface-2); }
+.visit-mapcard-map { position: absolute; inset: 0; }
+.visit-mapcard-map .map-placeholder { position: absolute; inset: 0; aspect-ratio: auto; border: none; border-radius: 0; }
+.visit-mapcard-card { position: absolute; left: 28px; top: 28px; bottom: 28px; width: 380px; display: flex; flex-direction: column; padding: 28px; border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 12px 30px oklch(0 0 0 / 0.14); }
+.visit-mapcard.no-map { height: auto; background: none; }
+.visit-mapcard.no-map .visit-mapcard-card { position: relative; inset: auto; width: auto; max-width: 520px; }
+.visit-mapcard-eyebrow { font-size: 12px; font-weight: 700; color: var(--accent); }
+.visit-mapcard-name { margin: 6px 0 16px; font-family: var(--font-display); font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+.visit-mapcard-info { margin: 0; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px 10px; font-size: 14px; }
+.visit-mapcard-info dt { color: var(--muted); }
+.visit-mapcard-info dd { margin: 0; font-weight: 500; color: var(--ink); word-break: keep-all; }
+.visit-mapcard-info a { color: inherit; }
+.visit-mapcard-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 20px; }
+.visit-mapcard-btn { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: oklch(0.62 0.14 245 / 0.1); color: var(--primary); font: inherit; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.visit-mapcard-btn.primary { background: var(--primary); color: white; }
 
 /* 교회 소식 · 카드형 */
 .home-news-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
@@ -3036,11 +3059,19 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .worship-tl-row { grid-template-columns: 96px minmax(0, 1fr); gap: 2px 12px; }
   .worship-tl-time { font-size: 17px; white-space: normal; word-break: keep-all; line-height: 1.3; }
   .worship-tl-meta { grid-column: 2; font-size: 13px; }
-  .sermon-feature { grid-template-columns: 1fr; gap: 14px; margin-bottom: 24px; }
-  .sermon-rows { grid-template-columns: 1fr; }
+  .sermon-mag { grid-template-columns: 1fr; gap: 16px; }
+  .sermon-mag-big { min-height: 0; aspect-ratio: 4 / 3; }
+  .sermon-mag-big .play-btn { width: 48px; height: 48px; bottom: 30%; }
+  .sermon-mag-cap { padding: 18px; }
+  .sermon-mag-title { font-size: 20px; }
   .sermon-row { grid-template-columns: 108px minmax(0, 1fr); }
-  /* 모바일 지난 설교는 3개까지만 */
-  .sermon-row:nth-child(n + 4) { display: none; }
+  /* 모바일 지난 설교는 3개까지만(첫 칸은 '지난 설교' 제목) */
+  .sermon-mag-list .sermon-row:nth-child(n + 5) { display: none; }
+  .visit-mapcard { height: auto; overflow: visible; background: none; }
+  .visit-mapcard-map { position: relative; height: 220px; border-radius: var(--r-lg); overflow: hidden; }
+  .visit-mapcard-card { position: relative; inset: auto; width: auto; margin: -40px 12px 0; padding: 20px; }
+  .visit-mapcard.no-map .visit-mapcard-card { margin: 0; }
+  .visit-mapcard-name { font-size: 20px; }
   .home-news-cards { grid-template-columns: 1fr; gap: 10px; }
   .home-news-cardx { padding: 16px; }
   /* 모바일은 4개까지만 */

@@ -13,6 +13,8 @@ import type { Sermon } from "@/lib/types";
 import { isHomeSectionHidden, normalizeHomeSectionOrder, type HomeSectionKey } from "@/lib/home-sections";
 import { QUICK_LINK_DEFS, DEFAULT_QUICK_LINK_KEYS, quickLinkImageSrc, quickLinkLabels, isCustomLinkReady, normalizeCustomLinkUrl } from "@/lib/quick-links";
 import { type Lang, pick } from "@/lib/i18n";
+import { GoogleMap } from "@/components/google-map";
+import { CopyAddressButton } from "@/components/copy-address-button";
 import type { SectionDesignId } from "@/lib/site-design";
 
 const GRAD_CYCLE: Sermon["grad"][] = ["ph-grad-1", "ph-grad-2", "ph-grad-3", "ph-grad-4"];
@@ -375,15 +377,15 @@ function SectionSkeleton({ tinted = false, height = 220 }: { tinted?: boolean; h
 }
 
 async function HomeSermonsSection({ slug, url, lang, design }: { slug: string; url: (p: string) => string; lang: Lang; design?: SectionDesignId }) {
-  const featured = design === "featured";
+  const magazine = design === "magazine";
   const data = await fetchJson<{ series: PublicSermonSeries[]; sermons: PublicSermon[] }>(
     `/onchurch/sites/${slug}/sermons`,
     { series: [], sermons: [] },
   );
   const uncategorized = pick(lang, { ko: "미분류", en: "Uncategorized" });
   const seriesById = new Map(data.series.map((s) => [s.id, s.name] as const));
-  // 최신 설교 크게: 큰 설교 1 + 지난 설교 4.
-  const sermons: Sermon[] = data.sermons.slice(0, featured ? 5 : 3).map((s, i) => ({
+  // 매거진형: 큰 설교 1 + 지난 설교 4.
+  const sermons: Sermon[] = data.sermons.slice(0, magazine ? 5 : 3).map((s, i) => ({
     series: s.seriesId != null ? seriesById.get(s.seriesId) ?? uncategorized : uncategorized,
     title: s.title,
     pastor: s.pastor ?? "",
@@ -407,8 +409,8 @@ async function HomeSermonsSection({ slug, url, lang, design }: { slug: string; u
         </div>
         <SermonFeatureGrid
           sermons={sermons}
-          layout={featured ? "featured" : undefined}
-          labels={pick(lang, { ko: { latest: "최신 설교", watch: "말씀 영상 보기", past: "지난 설교" }, en: { latest: "Latest", watch: "Watch", past: "Past sermons" } })}
+          layout={magazine ? "magazine" : undefined}
+          labels={pick(lang, { ko: { latest: "최신 설교", past: "지난 설교" }, en: { latest: "Latest", past: "Past sermons" } })}
         />
       </div>
     </section>
@@ -637,6 +639,55 @@ async function HomeGallerySection({ slug, url, lang, design }: { slug: string; u
   );
 }
 
+// 찾아오시는 길 · 지도 + 정보 카드: 구글 지도를 섹션에 크게 깔고 주소·대표 예배·전화 카드를 올린다.
+// 버튼은 네이버 지도·카카오맵 앱(웹)으로 주소 검색을 연다. 주소가 없으면 지도 없이 카드만.
+async function VisitMapCardSection({ church, slug, url, lang, worshipEnabled }: { church: PublicChurch; slug: string; url: (p: string) => string; lang: Lang; worshipEnabled: boolean }) {
+  const address = church.address?.trim() || null;
+  const phone = church.phone?.trim() || null;
+  const data = worshipEnabled ? await fetchJson<{ services: PublicWorshipService[] }>(`/onchurch/sites/${slug}/worship`, { services: [] }) : { services: [] };
+  const main = data.services.find((w) => w.isFeatured) ?? data.services[0] ?? null;
+  const q = address ? encodeURIComponent(address) : "";
+  return (
+    <section className="section">
+      <div className="container">
+        <div className="section-head">
+          <div>
+            <span className="eyebrow">Visit</span>
+            <h2>{pick(lang, { ko: "찾아오시는 길", en: "Directions" })}</h2>
+          </div>
+        </div>
+        <div className={`visit-mapcard ${address ? "" : "no-map"}`}>
+          {address && (
+            <div className="visit-mapcard-map">
+              <GoogleMap address={address} name={church.name} />
+            </div>
+          )}
+          <div className="visit-mapcard-card">
+            <span className="visit-mapcard-eyebrow">{pick(lang, { ko: "처음 오시는 분을 환영합니다", en: "Welcome, first-time visitors" })}</span>
+            <h3 className="visit-mapcard-name">{church.name}</h3>
+            <dl className="visit-mapcard-info">
+              {address && (<><dt>{pick(lang, { ko: "주소", en: "Address" })}</dt><dd>{address}</dd></>)}
+              {main && (<><dt>{pick(lang, { ko: "예배", en: "Worship" })}</dt><dd>{main.name} {main.time}</dd></>)}
+              {phone && (<><dt>{pick(lang, { ko: "전화", en: "Phone" })}</dt><dd><a href={`tel:${phone.replace(/[^0-9+]/g, "")}`}>{phone}</a></dd></>)}
+            </dl>
+            <div className="visit-mapcard-actions">
+              {address ? (
+                <>
+                  <a className="visit-mapcard-btn primary" href={`https://map.naver.com/p/search/${q}`} target="_blank" rel="noopener noreferrer">{pick(lang, { ko: "네이버 지도", en: "Naver Map" })}</a>
+                  <a className="visit-mapcard-btn" href={`https://map.kakao.com/link/search/${q}`} target="_blank" rel="noopener noreferrer">{pick(lang, { ko: "카카오맵", en: "Kakao Map" })}</a>
+                  <CopyAddressButton address={address} label={pick(lang, { ko: "주소 복사", en: "Copy address" })} done={pick(lang, { ko: "복사됨", en: "Copied" })} />
+                </>
+              ) : (
+                <Link className="visit-mapcard-btn primary" href={url("/directions")}>{pick(lang, { ko: "찾아오시는 길", en: "Directions" })}</Link>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function buildDefaultHomeSections({ church, tenant, lang, pathPrefix, bannerLayout, quickLayout, designs = {} }: HomeSectionsInput): Partial<Record<HomeSectionKey, ReactNode>> {
   const url = (path: string) => `${pathPrefix}${path}`;
   const slug = encodeURIComponent(tenant);
@@ -743,7 +794,11 @@ export function buildDefaultHomeSections({ church, tenant, lang, pathPrefix, ban
         <HomeSermonsSection slug={slug} url={url} lang={lang} design={designs.sermons} />
       </Suspense>
     ) : null,
-    visit: (
+    visit: designs.visit === "map-card" ? (
+      <Suspense fallback={<SectionSkeleton height={360} />}>
+        <VisitMapCardSection church={church} slug={slug} url={url} lang={lang} worshipEnabled={isPageEnabled("worship")} />
+      </Suspense>
+    ) : (
       <section className="section section-tinted section-compact">
         <div className="container">
           <div className="pray-cta">

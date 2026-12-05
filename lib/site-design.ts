@@ -9,7 +9,7 @@ import { HOME_SECTION_LABELS, normalizeHomeSectionOrder, type HomeSectionKey } f
 // 미설정(null) 교회는 기존처럼 site_template(기본/모던) 홈을 통째로 렌더한다 — 기존 교회에 영향 없음.
 // 설정이 있는 교회만 섹션마다 기본/모던 구현을 골라 섞어 렌더한다(components/templates/mixed-home.tsx).
 
-export type SectionDesignId = "default" | "modern" | "carousel" | "image-card" | "timeline" | "featured" | "card" | "list" | "magazine";
+export type SectionDesignId = "default" | "modern" | "carousel" | "image-card" | "timeline" | "card" | "list" | "magazine" | "map-card";
 
 export type SiteDesignColors = { main: string; point: string };
 
@@ -32,16 +32,17 @@ export const SECTION_DESIGN_IDS: readonly SectionDesignId[] = ["default", "moder
 // 섹션별로 고를 수 있는 디자인. 모든 섹션에 기본·모던 구현이 있고, 일부 섹션은 기본 템플릿 기반의 추가 모양이 있다.
 export const SECTION_DESIGN_LABELS: Record<SectionDesignId, string> = {
   default: "기본", modern: "모던", carousel: "갤러리", "image-card": "이미지 카드",
-  timeline: "요일 타임라인", featured: "최신 설교 크게", card: "카드", list: "목록", magazine: "매거진",
+  timeline: "요일 타임라인", card: "카드", list: "목록", magazine: "매거진", "map-card": "지도 + 정보 카드",
 };
 
 export function sectionDesignOptions(key: HomeSectionKey): readonly SectionDesignId[] {
   if (key === "banner") return [...SECTION_DESIGN_IDS, "carousel"];
   if (key === "quick") return [...SECTION_DESIGN_IDS, "image-card"];
   if (key === "worship") return [...SECTION_DESIGN_IDS, "timeline"];
-  if (key === "sermons") return [...SECTION_DESIGN_IDS, "featured"];
+  if (key === "sermons") return [...SECTION_DESIGN_IDS, "magazine"];
   if (key === "news") return [...SECTION_DESIGN_IDS, "card", "list"];
   if (key === "gallery") return [...SECTION_DESIGN_IDS, "magazine"];
+  if (key === "visit") return [...SECTION_DESIGN_IDS, "map-card"];
   return SECTION_DESIGN_IDS;
 }
 
@@ -73,7 +74,9 @@ export function normalizeSiteDesign(input: unknown): SiteDesign | null {
     for (const [k, v] of Object.entries(raw.sections as Record<string, unknown>)) {
       if (!Object.hasOwn(HOME_SECTION_LABELS, k)) continue;
       const key = k as HomeSectionKey;
-      const id = sectionDesignOptions(key).find((option) => option === v);
+      // 말씀 '최신 설교 크게'(featured)는 매거진형으로 바뀌었다(2026-12-05). 저장된 값은 매거진으로 읽는다.
+      const value = key === "sermons" && v === "featured" ? "magazine" : v;
+      const id = sectionDesignOptions(key).find((option) => option === value);
       if (id) sections[key] = id;
     }
   }
