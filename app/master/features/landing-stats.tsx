@@ -341,7 +341,7 @@ function Report({ data }: { data: LandingStats }) {
           <Stat label="가입 화면에서 완료까지" value={duration(summary.medianSecondsToComplete)} sub="완료한 사람의 중간값" />
         </div>
         {direct.visitors > 0 && <DirectNote direct={direct} />}
-        {data.signupLink && (data.signupLink.opened > 0 || data.signupLink.returned > 0) && <SignupLinkNote link={data.signupLink} />}
+        {data.signupLink && (data.signupLink.opened > 0 || data.signupLink.returned > 0 || (data.signupLink.signedUpByPhone ?? 0) > 0) && <SignupLinkNote link={data.signupLink} />}
       </section>
 
       <section>
@@ -568,8 +568,15 @@ function SignupLinkNote({ link }: { link: NonNullable<LandingStats["signupLink"]
   return (
     <div className="mt-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
       <b className="text-gray-900">가입 링크 문자</b> — 버튼 누름 {num(link.opened)}명 → 문자 받음 {num(link.sent)}명 · 문자 링크로 돌아옴{" "}
-      {num(link.returned)}명 → 가입 시작 {num(link.returnedStarted)}명 → <b className="text-gray-900">가입 완료 {num(link.returnedCompleted)}명</b>
-      <p className="mt-1 text-xs text-gray-500">돌아온 방문은 기간·방문 경로만 적용됩니다(다른 기기에서 열면 새 방문으로 잡혀 전환 버전·접속 환경이 다를 수 있음).</p>
+      {num(link.returned)}명 → 가입 시작 {num(link.returnedStarted)}명 → 가입 완료 {num(link.returnedCompleted)}명
+      {link.signedUpByPhone !== undefined && (
+        <>
+          {" "}· <b className="text-gray-900">문자 받은 번호로 가입 {num(link.signedUpByPhone)}명</b>
+        </>
+      )}
+      <p className="mt-1 text-xs text-gray-500">
+        돌아온 방문·번호 가입은 기간만 적용됩니다(다른 기기에서 열면 새 방문으로 잡혀 전환 버전·접속 환경이 다를 수 있음). 번호 가입은 주소를 직접 쳐서 온 사람도 셉니다.
+      </p>
     </div>
   );
 }

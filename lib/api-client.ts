@@ -946,7 +946,7 @@ export type LandingStats = {
   };
   direct: { visitors: number; completed: number };
   /** 가입 링크 문자 — 서버 배포 전 응답에는 없다 */
-  signupLink?: { opened: number; sent: number; returned: number; returnedStarted: number; returnedCompleted: number };
+  signupLink?: { opened: number; sent: number; returned: number; returnedStarted: number; returnedCompleted: number; signedUpByPhone?: number };
   outcomes: { outcome: string; visitors: number }[];
   steps: LandingProgress[];
   fields: LandingProgress[];

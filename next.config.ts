@@ -16,14 +16,23 @@ const nextConfig: NextConfig = {
     remotePatterns: [{ protocol: "https", hostname: "artinfo.s3.ap-northeast-2.amazonaws.com", pathname: "/prod/upload/**", search: "" }],
   },
   async redirects() {
-    return DOMAIN_REDIRECTS.flatMap(({ hosts, destination }) =>
-      hosts.map((host) => ({
-        source: "/:path*",
+    return [
+      // 가입 링크 문자(서버 signup-link.ts)에 넣는 짧은 주소 — 보고 직접 쳐도 되게. 전환 분석에서 '가입 링크 문자' 경로로 잡히게 utm 을 붙인다.
+      ...["everychurch.co.kr", "www.everychurch.co.kr"].map((host) => ({
+        source: "/join",
         has: [{ type: "host" as const, value: host }],
-        destination,
+        destination: "/signup?utm_source=sms&utm_medium=signup_link",
         permanent: false,
       })),
-    );
+      ...DOMAIN_REDIRECTS.flatMap(({ hosts, destination }) =>
+        hosts.map((host) => ({
+          source: "/:path*",
+          has: [{ type: "host" as const, value: host }],
+          destination,
+          permanent: false,
+        })),
+      ),
+    ];
   },
 };
 

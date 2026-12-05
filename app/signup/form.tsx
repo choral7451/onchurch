@@ -93,36 +93,51 @@ function SignupLinkOffer() {
     }
   }
 
+  const mail = (
+    <svg className="signup-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="m4 7 8 6 8-6" />
+    </svg>
+  );
+
   if (state === "sent") {
     return (
-      <div className="signup-link-offer" role="status">
-        <p className="signup-link-done">문자로 가입 링크를 보냈어요.</p>
-        <p className="form-hint">편하실 때 문자 속 링크를 눌러 이어서 가입하세요. PC에서 열면 더 편합니다.</p>
+      <div className="signup-link-card is-done" role="status">
+        {mail}
+        <div className="signup-link-text">
+          <b>문자로 가입 링크를 보냈어요</b>
+          <span>편하실 때 문자 속 주소로 이어서 가입하세요. PC 주소창에 입력해도 됩니다.</span>
+        </div>
       </div>
     );
   }
 
   if (!open) {
     return (
-      <div className="signup-link-offer">
-        <p className="form-hint">지금은 바쁘신가요?</p>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={() => {
-            setOpen(true);
-            track({ name: "click_signup_link", key: "signup-link-open", label: "가입 링크 받기 열기" });
-          }}
-        >
-          가입 링크 문자로 받기
-        </button>
-      </div>
+      <button
+        type="button"
+        className="signup-link-card is-button"
+        onClick={() => {
+          setOpen(true);
+          track({ name: "click_signup_link", key: "signup-link-open", label: "가입 링크 받기 열기" });
+        }}
+      >
+        {mail}
+        <span className="signup-link-text">
+          <b>지금은 바쁘신가요?</b>
+          <span>가입 링크를 문자로 받아 두고 나중에 이어서 하세요.</span>
+        </span>
+        <span className="signup-link-go" aria-hidden="true">›</span>
+      </button>
     );
   }
 
   return (
-    <div className="signup-link-offer">
-      <p className="form-hint">휴대폰 번호를 남기시면 가입 링크를 문자로 보내드려요. 링크 발송에만 쓰고 저장하지 않습니다.</p>
+    <div className="signup-link-card is-open">
+      <div className="signup-link-head">
+        {mail}
+        <b>가입 링크를 문자로 보내드려요</b>
+      </div>
       <div className="signup-link-row">
         <input
           type="tel"
@@ -131,6 +146,7 @@ function SignupLinkOffer() {
           placeholder="010-0000-0000"
           aria-label="가입 링크를 받을 휴대폰 번호"
           value={phone}
+          autoFocus
           onChange={(e) => setPhone(formatPhone(e.target.value))}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -140,10 +156,10 @@ function SignupLinkOffer() {
           }}
         />
         <button type="button" className="btn btn-primary" onClick={send} disabled={state === "sending"}>
-          {state === "sending" ? "보내는 중..." : "받기"}
+          {state === "sending" ? "보내는 중" : "받기"}
         </button>
       </div>
-      {msg && <p className="phone-msg phone-msg-error">{msg}</p>}
+      {msg ? <p className="signup-link-error">{msg}</p> : <p className="signup-link-note">번호는 링크 발송과 가입 확인에만 씁니다.</p>}
     </div>
   );
 }
@@ -540,7 +556,6 @@ export function SignupForm() {
               </a>
               .
             </p>
-            <SignupLinkOffer />
           </>
         )}
 
@@ -783,6 +798,8 @@ export function SignupForm() {
               : "가입하고 시작하기"}
         </button>
       </div>
+
+      {step === 0 && <SignupLinkOffer />}
 
       {validationErrors.length > 0 && (
         <div
