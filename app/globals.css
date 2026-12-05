@@ -1334,7 +1334,8 @@ button.sm-item:hover { background: var(--surface-2); }
 
 @media (max-width: 720px) {
   .admin-section.sm .admin-section-head h2 { font-size: 20px; }
-  .sm-search { width: 100%; flex: 1 1 100%; }
+  .sm-search { width: auto; flex: 1 1 0; }
+  .sm-toolbar > select.sm-input { flex: 0 0 auto; max-width: 40%; }
   .sm-toolbar-end { margin-left: 0; width: 100%; }
   .sm-toolbar-end .btn-primary { margin-left: auto; }
   .sm-table .opt { display: none; }
