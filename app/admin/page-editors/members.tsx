@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, onchurchChurchMember, onchurchChurchSaint, type ChurchMember, type ChurchSaint } from "@/lib/api-client";
-import { SmAvatar, SmSearch } from "./sm-ui";
+import { SmAvatar, SmMenu, SmSearch } from "./sm-ui";
 
 type Status = "idle" | "loading" | "deleting" | "updating" | "registering";
 
@@ -20,11 +20,13 @@ const ROLE_BADGE: Record<string, { label: string; tone: string }> = {
 
 const digits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
 
-/** 회원이 이미 성도 명부에 있는지 — 연락처가 같으면 같은 사람, 연락처가 없으면 이름으로 본다. */
+const sameName = (a: string, b: string) => a.replace(/\s/g, "") === b.replace(/\s/g, "");
+
+/** 회원이 이미 성도 명부에 있는지 — 이름과 연락처가 모두 같아야 같은 사람으로 본다.
+ *  (가족이 한 번호를 같이 쓰는 경우가 많아 연락처만으로는 가르지 않는다. 연락처가 없으면 둘 다 없을 때만.) */
 function findSaint(member: ChurchMember, saints: ChurchSaint[]): ChurchSaint | undefined {
   const phone = digits(member.phone);
-  if (phone) return saints.find((s) => digits(s.phone) === phone);
-  return saints.find((s) => !digits(s.phone) && s.name.trim() === member.name.trim());
+  return saints.find((s) => sameName(s.name, member.name) && digits(s.phone) === phone);
 }
 
 /** 010-1234-5678 형태로 맞춘다(성도 명부와 같은 형식). */
@@ -76,7 +78,7 @@ export function MembersEditor() {
   /** 회원의 이름·연락처로 성도 명부에 새 성도를 만든다. 나머지 정보는 성도 명부에서 채운다. */
   async function register(targets: ChurchMember[]) {
     if (targets.length === 0) return;
-    if (targets.length > 1 && !confirm(`명부에 없는 회원 ${targets.length}명을 성도 명부에 등록할까요?`)) return;
+    if (targets.length > 1 && !confirm(`성도 명부에 없는 회원 ${targets.length}명을 명부로 옮길까요?`)) return;
     setStatus("registering"); setErrMsg(""); setNotice("");
     let done = 0;
     try {
@@ -96,7 +98,7 @@ export function MembersEditor() {
         });
         done++;
       }
-      setNotice(targets.length === 1 ? `${targets[0].name} 님을 성도 명부에 등록했습니다. 직분·생년월일은 성도 명부에서 채워 주세요.` : `${done}명을 성도 명부에 등록했습니다.`);
+      setNotice(targets.length === 1 ? `${targets[0].name} 님을 성도 명부로 옮겼습니다. 직분·생년월일은 성도 명부에서 채워 주세요.` : `${done}명을 성도 명부로 옮겼습니다.`);
     } catch (err) {
       setErrMsg(`${done > 0 ? `${done}명 등록 후 ` : ""}${err instanceof ApiError ? err.message : "성도 명부 등록에 실패했습니다."}`);
     } finally {
@@ -120,69 +122,83 @@ export function MembersEditor() {
       <div className="admin-section-head">
         <div className="admin-section-eyebrow">MEMBERS</div>
         <h2>홈페이지 회원</h2>
-        <p>우리 교회 홈페이지에 가입한 회원입니다. <b>성도 명부에 등록</b>하면 출석·심방을 관리할 수 있고, <b>관리자</b>로 올리면 함께 교회를 관리할 수 있습니다.</p>
+        <p>홈페이지에 가입한 회원입니다. 성도 명부에 옮기면 출석·심방을 함께 관리할 수 있어요.</p>
       </div>
 
-      <div className="admin-section-body sm-stack">
+      <div className="admin-section-body">
         {errMsg && <div className="phone-msg phone-msg-error">{errMsg}</div>}
         {notice && <div className="phone-msg phone-msg-success" role="status">{notice}</div>}
 
         <div className="sm-toolbar">
-          <div className="sm-toolbar-left">
-            <span>전체 <b>{members.length}</b>명</span>
-            {status !== "loading" && members.length > 0 && <span>· 명부 미등록 <b>{unregistered.length}</b>명</span>}
-          </div>
-          <div className="sm-toolbar-right">
-            <SmSearch value={query} onChange={setQuery} placeholder="이름·아이디·연락처 검색" />
-            {unregistered.length > 1 && (
-              <button type="button" className="btn btn-secondary" onClick={() => register(unregistered)} disabled={busy}>
-                {status === "registering" ? "등록 중..." : `미등록 ${unregistered.length}명 모두 등록`}
+          <SmSearch value={query} onChange={setQuery} placeholder="이름·아이디·연락처로 찾기" />
+          <div className="sm-toolbar-end">
+            <span className="sm-total">전체 <b>{members.length}</b>명</span>
+            {unregistered.length > 0 && status !== "loading" && (
+              <button type="button" className="btn btn-primary" onClick={() => register(unregistered)} disabled={busy}>
+                {status === "registering" ? "옮기는 중..." : `명부에 없는 ${unregistered.length}명 옮기기`}
               </button>
             )}
           </div>
         </div>
 
         {status === "loading" ? (
-          <p className="sm-hint">불러오는 중...</p>
+          <p className="sm-loading">불러오는 중...</p>
+        ) : members.length === 0 ? (
+          <div className="sm-empty">아직 가입한 회원이 없습니다.<br />교회 홈페이지 오른쪽 위 ‘로그인’에서 성도님들이 가입할 수 있어요.</div>
         ) : filtered.length === 0 ? (
-          <div className="sm-empty">{members.length === 0 ? "아직 가입한 회원이 없습니다." : "검색 결과가 없습니다."}</div>
+          <div className="sm-empty">찾는 회원이 없습니다.</div>
         ) : (
-          <div className="sm-list">
-            {filtered.map((m) => {
-              const role = ROLE_BADGE[m.churchRole] ?? ROLE_BADGE.member;
-              const inRoster = !!findSaint(m, saints);
-              return (
-                <div key={m.id} className="sm-row">
-                  <SmAvatar url={null} name={m.name} />
-                  <div className="sm-row-main">
-                    <div className="sm-row-title">
-                      {m.name}
-                      <span className="sm-muted">@{m.loginId}</span>
-                      <span className={`sm-badge ${role.tone}`}>{role.label}</span>
-                      {inRoster && <span className="sm-badge ok">명부 등록됨</span>}
-                    </div>
-                    <div className="sm-row-sub">{m.phone || "연락처 없음"} · 가입 {formatDate(m.createdAt)}</div>
-                  </div>
-                  <div className="sm-row-end">
-                    {!inRoster && (
-                      <button type="button" className="btn btn-secondary" onClick={() => register([m])} disabled={busy}>
-                        명부에 등록
-                      </button>
-                    )}
-                    {m.churchRole !== "owner" && (
-                      <>
-                        {m.churchRole === "admin" ? (
-                          <button type="button" className="btn btn-ghost" onClick={() => changeRole(m, "member")} disabled={busy}>멤버로 변경</button>
+          <div className="sm-table-wrap">
+            <table className="sm-table">
+              <thead>
+                <tr>
+                  <th>이름</th>
+                  <th>연락처</th>
+                  <th className="opt">가입일</th>
+                  <th className="opt">권한</th>
+                  <th>성도 명부</th>
+                  <th aria-label="더 보기" />
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((m) => {
+                  const role = ROLE_BADGE[m.churchRole] ?? ROLE_BADGE.member;
+                  const inRoster = !!findSaint(m, saints);
+                  const menu = m.churchRole === "owner" ? [] : [
+                    m.churchRole === "admin"
+                      ? { label: "멤버로 바꾸기", onClick: () => changeRole(m, "member"), disabled: busy }
+                      : { label: "관리자로 올리기", onClick: () => changeRole(m, "admin"), disabled: busy },
+                    { label: "회원 삭제", onClick: () => remove(m), danger: true, disabled: busy },
+                  ];
+                  return (
+                    <tr key={m.id}>
+                      <td>
+                        <div className="sm-person">
+                          <SmAvatar url={null} name={m.name} size={38} />
+                          <div style={{ minWidth: 0 }}>
+                            <span className="sm-name" style={{ cursor: "default" }}>{m.name}</span>
+                            <span className="sm-sub">{m.loginId}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="num">{m.phone || <span className="dim">—</span>}</td>
+                      <td className="num opt">{formatDate(m.createdAt)}</td>
+                      <td className="opt">{m.churchRole === "member" ? <span className="dim">멤버</span> : <span className={`sm-pill ${role.tone === "gold" ? "gold" : "navy"}`}>{role.label}</span>}</td>
+                      <td>
+                        {inRoster ? (
+                          <span className="sm-pill green">등록됨</span>
                         ) : (
-                          <button type="button" className="btn btn-ghost" onClick={() => changeRole(m, "admin")} disabled={busy}>관리자로 승급</button>
+                          <button type="button" className="btn btn-secondary" onClick={() => register([m])} disabled={busy}>
+                            옮기기
+                          </button>
                         )}
-                        <button type="button" className="btn btn-ghost" onClick={() => remove(m)} disabled={busy}>삭제</button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                      </td>
+                      <td className="end">{menu.length > 0 && <SmMenu label={`${m.name} 회원 관리`} items={menu} />}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </div>

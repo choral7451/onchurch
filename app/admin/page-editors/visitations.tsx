@@ -11,7 +11,7 @@ import {
   type ChurchSaint,
 } from "@/lib/api-client";
 import { Pager, PageSizeSelect } from "@/components/admin-pager";
-import { SmDetailList, SmSearch } from "./sm-ui";
+import { SmDetailList, SmDrawer, SmSearch } from "./sm-ui";
 
 type Status = "idle" | "loading" | "saving" | "deleting";
 
@@ -89,28 +89,29 @@ function TypeManager({
   }
 
   return (
-    <div className="sm-card">
-      <div className="sm-card-title">심방 종류 관리</div>
+    <div className="sm-panel">
+      <h4>심방 종류</h4>
+      <p>대심방·병문안처럼 기록할 때 고르는 종류입니다.</p>
       {errMsg && <div className="phone-msg phone-msg-error" style={{ marginBottom: 10 }}>{errMsg}</div>}
-      <div className="sm-chipset">
+      <div className="sm-chips">
         {types.length === 0 ? (
-          <span className="sm-hint">등록된 종류가 없습니다.</span>
+          <span className="sm-hint">아직 종류가 없습니다.</span>
         ) : (
           types.map((t) => (
-            <span key={t.id} className="sm-chip-x">
+            <span key={t.id} className="sm-chip">
               {t.name}
-              <button type="button" aria-label={`${t.name} 삭제`} onClick={() => remove(t.id)} disabled={status === "deleting"}>×</button>
+              <button type="button" aria-label={`${t.name} 종류 삭제`} onClick={() => remove(t.id)} disabled={status === "deleting"}>×</button>
             </span>
           ))
         )}
       </div>
-      <div className="sm-inline" style={{ marginTop: 12 }}>
+      <div className="sm-row-inline">
         <input
           className="sm-input"
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void add(); } }}
-          placeholder="새 종류 (예: 구역심방)"
+          placeholder="새 종류 이름 (예: 구역심방)"
           aria-label="새 심방 종류"
           maxLength={40}
         />
@@ -308,82 +309,106 @@ export function VisitationsEditor({
   const busy = status === "saving" || status === "deleting";
   const detailVisit = detailId != null ? visitations.find((v) => v.id === detailId) ?? null : null;
 
+  const drawerOpen = editing !== null || (detailVisit !== null && editing === null);
+  const closeDrawer = () => {
+    if (editing !== null) cancel();
+    setDetailId(null);
+    setArrivedFromSaint(false);
+  };
+  const backToSaint = arrivedFromSaint && onBackToOrigin && editing === null ? { label: "성도", onClick: () => onBackToOrigin() } : null;
+
   return (
     <section className="admin-section sm">
       <div className="admin-section-head">
         <div className="admin-section-eyebrow">VISITATION</div>
         <h2>심방 관리</h2>
-        <p>성도 심방 기록을 남기고 관리합니다. 성도명부에서 대상을 선택해 기록하고, 심방 종류도 직접 추가할 수 있습니다.</p>
+        <p>심방한 날과 내용을 남겨 두면 성도 명부의 각 성도 화면에서도 함께 볼 수 있습니다.</p>
       </div>
 
-      <div className="admin-section-body sm-stack">
-        {detailVisit && editing === null ? (
-          <div className="sm-stack">
-            <button
-              type="button"
-              className="sm-back"
-              onClick={() => {
-                if (arrivedFromSaint && onBackToOrigin) onBackToOrigin();
-                else setDetailId(null);
-              }}
-            >
-              {arrivedFromSaint && onBackToOrigin ? "← 성도 상세" : "← 목록"}
-            </button>
-
-            <div className="sm-card">
-              <div className="sm-detail-head">
-                <div className="sm-detail-name">
-                  <h3>{detailVisit.saintName}</h3>
-                  <div className="sm-row-title" style={{ fontWeight: 400 }}>
-                    <span className="sm-badge accent">{detailVisit.type}</span>
-                    <span className="sm-muted">{detailVisit.date} · {detailVisit.minister}</span>
-                  </div>
-                </div>
-                <div className="sm-detail-actions">
-                  <button type="button" className="btn btn-secondary" onClick={() => startEdit(detailVisit)} disabled={busy}>편집</button>
-                  <button type="button" className="btn btn-ghost" onClick={() => remove(detailVisit)} disabled={busy}>삭제</button>
-                </div>
-              </div>
-              <SmDetailList
-                items={[
-                  { label: "심방 대상", value: detailVisit.saintName },
-                  { label: "교역자", value: detailVisit.minister },
-                  { label: "심방 종류", value: detailVisit.type },
-                  { label: "날짜", value: detailVisit.date },
-                  { label: "참여 성도", value: detailVisit.participants, full: true },
-                  { label: "내용", value: detailVisit.content ? <span style={{ whiteSpace: "pre-wrap" }}>{detailVisit.content}</span> : null, full: true },
-                ]}
-              />
-            </div>
-          </div>
-        ) : (
-        <>
+      <div className="admin-section-body">
         {errMsg && editing === null && <div className="phone-msg phone-msg-error">{errMsg}</div>}
 
-        {editing === null && (
-          <div className="sm-toolbar">
-            <div className="sm-toolbar-left">
-              <span>전체 <b>{visitations.length}</b>건</span>
-              <PageSizeSelect pageSize={pageSize} onChange={setPageSize} />
-            </div>
-            <div className="sm-toolbar-right">
-              <SmSearch value={query} onChange={setQuery} placeholder="성도·교역자·종류·내용 검색" />
-              <button type="button" className="btn btn-ghost" onClick={() => setShowTypes((s) => !s)} aria-expanded={showTypes}>
-                {showTypes ? "종류 닫기" : "종류 관리"}
-              </button>
-              <button type="button" className="btn btn-primary" onClick={startNew}>
-                + 심방 기록
-              </button>
-            </div>
+        <div className="sm-toolbar">
+          <SmSearch value={query} onChange={setQuery} placeholder="성도·교역자·내용으로 찾기" />
+          <div className="sm-toolbar-end">
+            <span className="sm-total">전체 <b>{visitations.length}</b>건</span>
+            <button type="button" className="btn btn-ghost" onClick={() => setShowTypes((v) => !v)} aria-expanded={showTypes}>
+              종류 관리
+            </button>
+            <button type="button" className="btn btn-primary" onClick={startNew}>
+              + 심방 기록
+            </button>
           </div>
+        </div>
+
+        {showTypes && <TypeManager types={types} onChanged={reloadTypes} />}
+
+        {status === "loading" ? (
+          <p className="sm-loading">불러오는 중...</p>
+        ) : visitations.length === 0 ? (
+          <div className="sm-empty">
+            아직 심방 기록이 없습니다.
+            <div><button type="button" className="btn btn-primary" onClick={startNew}>+ 첫 심방 기록하기</button></div>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="sm-empty">찾는 기록이 없습니다.</div>
+        ) : (
+          <>
+            <div className="sm-table-wrap">
+              <table className="sm-table">
+                <thead>
+                  <tr>
+                    <th>날짜</th>
+                    <th>성도</th>
+                    <th>종류</th>
+                    <th className="opt">교역자</th>
+                    <th className="opt">내용</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageItems.map((v) => (
+                    <tr key={v.id} className="click" onClick={() => openDetail(v)}>
+                      <td className="num">{v.date}</td>
+                      <td>
+                        <button type="button" className="sm-name" onClick={(e) => { e.stopPropagation(); openDetail(v); }}>
+                          {v.saintName}
+                        </button>
+                      </td>
+                      <td><span className="sm-pill">{v.type}</span></td>
+                      <td className="opt">{v.minister}</td>
+                      <td className="opt clip">{v.content?.split("\n")[0] || <span className="dim">—</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="sm-foot">
+              <PageSizeSelect pageSize={pageSize} onChange={setPageSize} />
+              <Pager page={page} pageCount={pageCount} onChange={setPage} />
+            </div>
+          </>
         )}
+      </div>
 
-        {editing === null && showTypes && <TypeManager types={types} onChanged={reloadTypes} />}
-
-        {editing !== null && (
-          <div className="sm-form">
-            <h3 className="sm-form-title">{editing && editing > 0 ? "심방 기록 수정" : "새 심방 기록"}</h3>
-            {errMsg && <div className="phone-msg phone-msg-error" style={{ marginBottom: 12 }}>{errMsg}</div>}
+      <SmDrawer
+        open={drawerOpen}
+        title={editing !== null ? (editing > 0 ? "심방 기록 수정" : "새 심방 기록") : detailVisit ? `${detailVisit.saintName} 심방` : ""}
+        onClose={closeDrawer}
+        back={backToSaint}
+        footer={
+          editing !== null ? (
+            <>
+              <button type="button" className="btn btn-ghost" onClick={closeDrawer} disabled={status === "saving"}>닫기</button>
+              <button type="button" className="btn btn-primary" onClick={save} disabled={status === "saving"}>
+                {status === "saving" ? "저장 중..." : editing > 0 ? "저장" : "등록"}
+              </button>
+            </>
+          ) : null
+        }
+      >
+        {editing !== null ? (
+          <div>
+            {errMsg && <div className="phone-msg phone-msg-error" style={{ marginBottom: 14 }}>{errMsg}</div>}
             <div className="form-grid">
               <div className="form-row">
                 <label>심방 대상 성도 <span className="required-mark" aria-hidden="true">*</span></label>
@@ -450,43 +475,37 @@ export function VisitationsEditor({
                 />
               </div>
             </div>
-
-            <div className="sm-form-actions">
-              <button type="button" className="btn btn-ghost" onClick={cancel} disabled={status === "saving"}>닫기</button>
-              <button type="button" className="btn btn-primary" onClick={save} disabled={status === "saving"}>
-                {status === "saving" ? "저장 중..." : editing && editing > 0 ? "수정 저장" : "등록"}
-              </button>
+          </div>
+        ) : detailVisit ? (
+          <div>
+            <div className="sm-profile-tags" style={{ marginBottom: 6 }}>
+              <span className="sm-pill navy">{detailVisit.type}</span>
+            </div>
+            <section className="sm-sec" style={{ marginTop: 14 }}>
+              <SmDetailList
+                items={[
+                  { label: "날짜", value: detailVisit.date },
+                  { label: "심방 대상", value: detailVisit.saintName },
+                  { label: "교역자", value: detailVisit.minister },
+                  { label: "함께한 성도", value: detailVisit.participants },
+                ]}
+              />
+            </section>
+            <section className="sm-sec">
+              <h5 className="sm-sec-title">내용</h5>
+              {detailVisit.content ? (
+                <p style={{ margin: 0, fontSize: 15, lineHeight: 1.75, whiteSpace: "pre-wrap", color: "var(--ink)" }}>{detailVisit.content}</p>
+              ) : (
+                <p className="sm-hint">적은 내용이 없습니다.</p>
+              )}
+            </section>
+            <div className="sm-profile-actions" style={{ marginTop: 28 }}>
+              <button type="button" className="btn btn-ghost" onClick={() => remove(detailVisit)} disabled={busy} style={{ color: "#c2410c" }}>삭제</button>
+              <button type="button" className="btn btn-primary" onClick={() => startEdit(detailVisit)} disabled={busy}>수정</button>
             </div>
           </div>
-        )}
-
-        {editing === null && (status === "loading" ? (
-          <p className="sm-hint">불러오는 중...</p>
-        ) : filtered.length === 0 ? (
-          <div className="sm-empty">{visitations.length === 0 ? "아직 등록된 심방 기록이 없습니다. ‘+ 심방 기록’으로 남겨 보세요." : "검색 결과가 없습니다."}</div>
-        ) : (
-          <>
-            <div className="sm-list">
-              {pageItems.map((v) => (
-                <button key={v.id} type="button" className="sm-row" onClick={() => openDetail(v)}>
-                  <div className="sm-row-main">
-                    <div className="sm-row-title">
-                      {v.saintName}
-                      <span className="sm-badge">{v.type}</span>
-                    </div>
-                    <div className="sm-row-sub">{[v.minister, v.content?.split("\n")[0]].filter(Boolean).join(" · ")}</div>
-                  </div>
-                  <span className="sm-row-end">{v.date}</span>
-                  <span className="sm-chev" aria-hidden="true">›</span>
-                </button>
-              ))}
-            </div>
-            <Pager page={page} pageCount={pageCount} onChange={setPage} />
-          </>
-        ))}
-        </>
-        )}
-      </div>
+        ) : null}
+      </SmDrawer>
     </section>
   );
 }

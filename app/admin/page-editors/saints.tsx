@@ -16,7 +16,7 @@ import {
 } from "@/lib/api-client";
 import { Pager, PageSizeSelect } from "@/components/admin-pager";
 import { MissingHint } from "@/components/admin/missing-hint";
-import { SmAvatar, SmDetailList, SmSearch } from "./sm-ui";
+import { SmAvatar, SmDetailList, SmDrawer, SmSearch } from "./sm-ui";
 
 type Status = "idle" | "loading" | "saving" | "deleting";
 
@@ -119,20 +119,20 @@ function PhotoUploadField({
     <div className="form-row full">
       <label>사진</label>
       <div className="sm-photo">
-        <SmAvatar url={value} name="?" size={72} />
+        <SmAvatar url={value} name="+" size={72} />
         <div className="sm-photo-actions">
           <input ref={fileRef} type="file" accept="image/*" onChange={onPick} hidden />
-          <div className="sm-inline">
+          <div className="sm-row-inline">
             <button type="button" className="btn btn-secondary" onClick={() => fileRef.current?.click()} disabled={uploading}>
-              {uploading ? "업로드 중..." : value ? "사진 변경" : "사진 올리기"}
+              {uploading ? "올리는 중..." : value ? "사진 바꾸기" : "사진 올리기"}
             </button>
             {value && (
               <button type="button" className="btn btn-ghost" onClick={() => onChange(null)} disabled={uploading}>
-                제거
+                지우기
               </button>
             )}
           </div>
-          <span className="sm-hint">JPG·PNG, 최대 32MB</span>
+          <span className="sm-hint">JPG·PNG, 32MB까지</span>
           {errMsg && <span className="phone-msg phone-msg-error">{errMsg}</span>}
         </div>
       </div>
@@ -201,36 +201,33 @@ function RelationsEditor({ saint, others }: { saint: ChurchSaint; others: Church
   const selectable = others.filter((o) => o.id !== saint.id && !linkedIds.has(o.id));
 
   return (
-    <div className="sm-card" style={{ marginTop: 16 }}>
-      <div className="sm-card-title">가족관계</div>
+    <section className="sm-sec">
+      <h5 className="sm-sec-title">가족관계</h5>
       {errMsg && <div className="phone-msg phone-msg-error" style={{ marginBottom: 10 }}>{errMsg}</div>}
 
       {status === "loading" ? (
         <p className="sm-hint">불러오는 중...</p>
       ) : relations.length === 0 ? (
-        <p className="sm-hint">등록된 가족이 없습니다.</p>
+        <p className="sm-hint" style={{ marginBottom: 12 }}>아직 연결된 가족이 없습니다.</p>
       ) : (
-        <div className="sm-list compact">
+        <div className="sm-items" style={{ marginBottom: 12 }}>
           {relations.map((r) => (
-            <div key={r.id} className="sm-row">
-              <SaintAvatar url={r.relatedSaintPhotoUrl} name={r.relatedSaintName} size={30} />
-              <div className="sm-row-main">
-                <div className="sm-row-title">
-                  {r.relatedSaintName}
-                  <span className="sm-badge">{r.relation}</span>
-                </div>
-              </div>
+            <div key={r.id} className="sm-item">
+              <SaintAvatar url={r.relatedSaintPhotoUrl} name={r.relatedSaintName} size={32} />
+              <span className="sm-item-main">
+                <b>{r.relatedSaintName}</b> <span className="sm-hint">{r.relation}</span>
+              </span>
               <button type="button" className="btn btn-ghost" onClick={() => remove(r.id)} disabled={status === "deleting"}>
-                해제
+                연결 해제
               </button>
             </div>
           ))}
         </div>
       )}
 
-      <div className="sm-inline" style={{ marginTop: 12 }}>
-        <select className="sm-input" value={targetId} onChange={(e) => setTargetId(e.target.value)} style={{ flex: "1 1 160px" }} aria-label="가족으로 연결할 성도">
-          <option value="">성도 선택</option>
+      <div className="sm-row-inline">
+        <select className="sm-input" value={targetId} onChange={(e) => setTargetId(e.target.value)} aria-label="가족으로 연결할 성도">
+          <option value="">가족으로 연결할 성도</option>
           {selectable.map((o) => (
             <option key={o.id} value={o.id}>
               {o.name}
@@ -238,17 +235,17 @@ function RelationsEditor({ saint, others }: { saint: ChurchSaint; others: Church
             </option>
           ))}
         </select>
-        <select className="sm-input" value={relType} onChange={(e) => setRelType(e.target.value)} aria-label="관계">
+        <select className="sm-input" value={relType} onChange={(e) => setRelType(e.target.value)} aria-label="관계" style={{ flex: "0 0 110px" }}>
           {RELATION_TYPES.map((t) => (
             <option key={t} value={t}>{t}</option>
           ))}
         </select>
         <button type="button" className="btn btn-secondary" onClick={add} disabled={status === "saving" || !targetId}>
-          {status === "saving" ? "추가 중..." : "가족 추가"}
+          {status === "saving" ? "연결 중..." : "연결"}
         </button>
       </div>
-      {selectable.length === 0 && others.length > 0 && <p className="sm-hint" style={{ marginTop: 6 }}>연결할 수 있는 다른 성도가 없습니다.</p>}
-    </div>
+      {selectable.length === 0 && others.length > 0 && <p className="sm-note">연결할 수 있는 다른 성도가 없습니다.</p>}
+    </section>
   );
 }
 
@@ -367,74 +364,73 @@ function SaintDetail({
     }
   }
 
+  void onBack;
   return (
-    <div className="sm-stack">
-      <button type="button" className="sm-back" onClick={onBack}>← 목록</button>
-
-      <div className="sm-card">
-        <div className="sm-detail-head">
-          <SaintAvatar url={saint.photoUrl} name={saint.name} size={64} />
-          <div className="sm-detail-name">
-            <h3>{saint.name}</h3>
-            {(saint.position || saint.faithLevel || saint.tags.length > 0) && (
-              <div className="sm-row-title" style={{ fontWeight: 400 }}>
-                {saint.position && <span className="sm-badge accent">{saint.position}</span>}
-                {saint.faithLevel && <span className="sm-badge">{saint.faithLevel}</span>}
-                {saint.tags.map((t) => (
-                  <span key={t.id} className="sm-tag">#{t.name}</span>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="sm-detail-actions">
-            <button type="button" className="btn btn-secondary" onClick={onEdit} disabled={busy}>편집</button>
-            <button type="button" className="btn btn-ghost" onClick={onRemove} disabled={busy}>삭제</button>
-          </div>
+    <div>
+      <div className="sm-profile">
+        <SaintAvatar url={saint.photoUrl} name={saint.name} size={68} />
+        <div style={{ minWidth: 0 }}>
+          <h4>{saint.name}</h4>
+          {(saint.position || saint.tags.length > 0) && (
+            <div className="sm-profile-tags">
+              {saint.position && <span className="sm-pill navy">{saint.position}</span>}
+              {saint.tags.map((t) => (
+                <span key={t.id} className="sm-pill">{t.name}</span>
+              ))}
+            </div>
+          )}
         </div>
+      </div>
+      <div className="sm-profile-actions">
+        {saint.phone && (
+          <a className="btn btn-secondary" href={`tel:${saint.phone}`}>전화하기</a>
+        )}
+        <button type="button" className="btn btn-primary" onClick={onEdit} disabled={busy}>정보 수정</button>
+      </div>
+
+      <section className="sm-sec">
+        <h5 className="sm-sec-title">기본 정보</h5>
         <SmDetailList
           items={[
             { label: "연락처", value: saint.phone },
             { label: "생년월일", value: saint.birthDate },
             { label: "성별", value: saint.gender ? GENDER_LABEL[saint.gender] : null },
-            { label: "이메일", value: saint.email },
-            { label: "임직일", value: saint.ordinationDate },
             { label: "신급", value: saint.faithLevel },
-            { label: "주소", value: saint.address, full: true },
+            { label: "임직일", value: saint.ordinationDate },
+            { label: "이메일", value: saint.email },
+            { label: "주소", value: saint.address },
           ]}
         />
-      </div>
+      </section>
 
-      <div className="sm-card">
-        <div className="sm-card-title">가족관계</div>
+      <section className="sm-sec">
+        <h5 className="sm-sec-title">가족관계</h5>
         {loadingRel ? (
           <p className="sm-hint">불러오는 중...</p>
         ) : relations.length === 0 ? (
-          <p className="sm-hint">등록된 가족이 없습니다. 편집에서 추가할 수 있습니다.</p>
+          <p className="sm-hint">아직 연결된 가족이 없습니다. ‘정보 수정’에서 연결할 수 있습니다.</p>
         ) : (
-          <div className="sm-list compact">
+          <div className="sm-items">
             {relations.map((r) => (
-              <button key={r.id} type="button" className="sm-row" onClick={() => onOpenSaint(r.relatedSaintId)}>
-                <SaintAvatar url={r.relatedSaintPhotoUrl} name={r.relatedSaintName} size={30} />
-                <div className="sm-row-main">
-                  <div className="sm-row-title">
-                    {r.relatedSaintName}
-                    <span className="sm-badge">{r.relation}</span>
-                  </div>
-                </div>
-                <span className="sm-chev" aria-hidden="true">›</span>
+              <button key={r.id} type="button" className="sm-item" onClick={() => onOpenSaint(r.relatedSaintId)}>
+                <SaintAvatar url={r.relatedSaintPhotoUrl} name={r.relatedSaintName} size={32} />
+                <span className="sm-item-main">
+                  <b>{r.relatedSaintName}</b> <span className="sm-hint">{r.relation}</span>
+                </span>
+                <span className="sm-item-meta" aria-hidden="true">›</span>
               </button>
             ))}
           </div>
         )}
-      </div>
+      </section>
 
-      <div className="sm-card">
+      <section className="sm-sec">
         <div className="sm-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === "visitation"} className={`sm-tab ${tab === "visitation" ? "active" : ""}`} onClick={() => setTab("visitation")}>
-            심방{visitations.length > 0 && <span>{visitations.length}</span>}
+            심방 {visitations.length > 0 ? visitations.length : ""}
           </button>
           <button type="button" role="tab" aria-selected={tab === "prayer"} className={`sm-tab ${tab === "prayer" ? "active" : ""}`} onClick={() => setTab("prayer")}>
-            기도제목{prayers.length > 0 && <span>{prayers.length}</span>}
+            기도제목 {prayers.length > 0 ? prayers.length : ""}
           </button>
           <button type="button" role="tab" aria-selected={tab === "memo"} className={`sm-tab ${tab === "memo" ? "active" : ""}`} onClick={() => setTab("memo")}>
             메모
@@ -445,15 +441,15 @@ function SaintDetail({
           loadingVisit ? (
             <p className="sm-hint">불러오는 중...</p>
           ) : visitations.length === 0 ? (
-            <p className="sm-hint">등록된 심방 기록이 없습니다.</p>
+            <p className="sm-hint">아직 심방 기록이 없습니다.</p>
           ) : (
-            <div className="sm-list compact">
+            <div className="sm-items">
               {visitations.map((v) => (
-                <button key={v.id} type="button" className="sm-row" onClick={() => onOpenVisitation(v.id)}>
-                  <span className="sm-badge">{v.type}</span>
-                  <span className="sm-row-main sm-muted">{v.minister}</span>
-                  <span className="sm-row-end">{v.date}</span>
-                  <span className="sm-chev" aria-hidden="true">›</span>
+                <button key={v.id} type="button" className="sm-item" onClick={() => onOpenVisitation(v.id)}>
+                  <span className="sm-item-main">
+                    <b>{v.type}</b> <span className="sm-hint">{v.minister}</span>
+                  </span>
+                  <span className="sm-item-meta">{v.date} ›</span>
                 </button>
               ))}
             </div>
@@ -461,31 +457,31 @@ function SaintDetail({
         )}
 
         {tab === "prayer" && (
-          <div className="sm-stack" style={{ gap: 10 }}>
-            <div className="sm-inline">
+          <div>
+            <div className="sm-row-inline" style={{ marginBottom: 12 }}>
               <input
                 className="sm-input"
                 value={prayerInput}
                 onChange={(e) => setPrayerInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addPrayer(); } }}
-                placeholder="기도제목을 입력하세요"
+                placeholder="기도제목을 적고 Enter"
                 aria-label="기도제목"
                 maxLength={2000}
               />
               <button type="button" className="btn btn-secondary" onClick={addPrayer} disabled={prayerBusy || !prayerInput.trim()}>
-                {prayerBusy ? "처리 중..." : "추가"}
+                {prayerBusy ? "추가 중..." : "추가"}
               </button>
             </div>
             {loadingPrayer ? (
               <p className="sm-hint">불러오는 중...</p>
             ) : prayers.length === 0 ? (
-              <p className="sm-hint">등록된 기도제목이 없습니다.</p>
+              <p className="sm-hint">아직 기도제목이 없습니다.</p>
             ) : (
-              <div className="sm-list compact">
+              <div className="sm-items">
                 {prayers.map((p) => (
-                  <div key={p.id} className="sm-row" style={{ alignItems: "flex-start" }}>
-                    <span className="sm-row-main" style={{ fontSize: 13.5, whiteSpace: "pre-wrap" }}>{p.content}</span>
-                    <span className="sm-row-end">{p.createdAt.slice(0, 10)}</span>
+                  <div key={p.id} className="sm-item" style={{ alignItems: "flex-start" }}>
+                    <span className="sm-item-main" style={{ whiteSpace: "pre-wrap", lineHeight: 1.6 }}>{p.content}</span>
+                    <span className="sm-item-meta">{p.createdAt.slice(0, 10)}</span>
                     <button type="button" className="btn btn-ghost" onClick={() => removePrayer(p.id)} disabled={prayerBusy}>삭제</button>
                   </div>
                 ))}
@@ -495,23 +491,29 @@ function SaintDetail({
         )}
 
         {tab === "memo" && (
-          <div className="sm-stack" style={{ gap: 10 }}>
+          <div>
             <textarea
               className="sm-input"
               value={memoText}
               onChange={(e) => { setMemoText(e.target.value); setMemoSaved(false); }}
-              placeholder="이 성도에 대한 메모를 자유롭게 남기세요."
+              placeholder="이 성도에 대해 기억할 내용을 남겨 두세요."
               aria-label="메모"
-              rows={6}
+              rows={7}
             />
-            <div className="sm-inline" style={{ justifyContent: "flex-end" }}>
-              {memoSaved && <span className="sm-hint">저장되었습니다.</span>}
+            <div className="sm-row-inline" style={{ justifyContent: "flex-end", marginTop: 10 }}>
+              {memoSaved && <span className="sm-hint">저장했습니다.</span>}
               <button type="button" className="btn btn-primary" onClick={saveMemo} disabled={memoSaving}>
                 {memoSaving ? "저장 중..." : "메모 저장"}
               </button>
             </div>
           </div>
         )}
+      </section>
+
+      <div style={{ marginTop: 32, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
+        <button type="button" className="btn btn-ghost" onClick={onRemove} disabled={busy} style={{ color: "#c2410c" }}>
+          이 성도 삭제
+        </button>
       </div>
     </div>
   );
@@ -554,28 +556,29 @@ function TagManager({ tags, onChanged }: { tags: SaintTag[]; onChanged: () => vo
   }
 
   return (
-    <div className="sm-card">
-      <div className="sm-card-title">태그 관리</div>
+    <div className="sm-panel">
+      <h4>태그</h4>
+      <p>찬양대·구역처럼 성도를 묶어 볼 이름입니다. 성도 정보 수정에서 붙일 수 있습니다.</p>
       {errMsg && <div className="phone-msg phone-msg-error" style={{ marginBottom: 10 }}>{errMsg}</div>}
-      <div className="sm-chipset">
+      <div className="sm-chips">
         {tags.length === 0 ? (
-          <span className="sm-hint">등록된 태그가 없습니다.</span>
+          <span className="sm-hint">아직 태그가 없습니다.</span>
         ) : (
           tags.map((t) => (
-            <span key={t.id} className="sm-chip-x">
+            <span key={t.id} className="sm-chip">
               {t.name}
-              <button type="button" aria-label={`${t.name} 삭제`} onClick={() => remove(t.id)} disabled={status === "deleting"}>×</button>
+              <button type="button" aria-label={`${t.name} 태그 삭제`} onClick={() => remove(t.id)} disabled={status === "deleting"}>×</button>
             </span>
           ))
         )}
       </div>
-      <div className="sm-inline" style={{ marginTop: 12 }}>
+      <div className="sm-row-inline">
         <input
           className="sm-input"
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void add(); } }}
-          placeholder="새 태그 (예: 찬양대)"
+          placeholder="새 태그 이름 (예: 찬양대)"
           aria-label="새 태그 이름"
           maxLength={40}
         />
@@ -604,6 +607,7 @@ export function SaintsEditor({
   const [status, setStatus] = useState<Status>("loading");
   const [errMsg, setErrMsg] = useState("");
   const [query, setQuery] = useState("");
+  const [posFilter, setPosFilter] = useState("");
   const [showTags, setShowTags] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -756,73 +760,139 @@ export function SaintsEditor({
     }
   }
 
+  const positions = useMemo(() => Array.from(new Set(saints.map((s) => s.position).filter((p): p is string => !!p))), [saints]);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return saints;
-    return saints.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        (s.phone ?? "").includes(q) ||
-        (s.position ?? "").toLowerCase().includes(q),
-    );
-  }, [saints, query]);
+    return saints.filter((s) => {
+      if (posFilter && s.position !== posFilter) return false;
+      if (!q) return true;
+      return s.name.toLowerCase().includes(q) || (s.phone ?? "").includes(q) || (s.position ?? "").toLowerCase().includes(q);
+    });
+  }, [saints, query, posFilter]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageItems = filtered.slice((page - 1) * pageSize, page * pageSize);
-  useEffect(() => { setPage(1); }, [query, pageSize]);
+  useEffect(() => { setPage(1); }, [query, pageSize, posFilter]);
   useEffect(() => { if (page > pageCount) setPage(pageCount); }, [page, pageCount]);
 
   const editingSaint = editing && editing > 0 ? saints.find((s) => s.id === editing) ?? null : null;
   const detailSaint = detailId != null ? saints.find((s) => s.id === detailId) ?? null : null;
   const busy = status === "saving" || status === "deleting";
 
+  const drawerOpen = editing !== null || (detailSaint !== null && editing === null);
+  const closeDrawer = () => {
+    if (editing !== null) cancel();
+    setDetailId(null);
+  };
+
   return (
     <section className="admin-section sm">
       <div className="admin-section-head">
         <div className="admin-section-eyebrow">SAINTS</div>
         <h2>성도 명부</h2>
-        <p>우리 교회 성도를 등록하고 관리합니다. 직분 · 신급 · 가족관계까지 한곳에서 관리할 수 있습니다.</p>
+        <p>이름을 누르면 오른쪽에서 자세한 정보·가족·심방·기도제목을 볼 수 있습니다.</p>
       </div>
 
-      <div className="admin-section-body sm-stack">
-        {detailSaint && editing === null ? (
-          <SaintDetail
-            saint={detailSaint}
-            onEdit={() => startEdit(detailSaint)}
-            onRemove={() => remove(detailSaint)}
-            onBack={() => setDetailId(null)}
-            onOpenSaint={(id) => { setDetailId(id); setEditing(null); setErrMsg(""); }}
-            onOpenVisitation={(vid) => onOpenVisitation(vid, detailSaint.id)}
-            busy={busy}
-          />
-        ) : (
-        <>
+      <div className="admin-section-body">
         {errMsg && editing === null && <div className="phone-msg phone-msg-error">{errMsg}</div>}
 
-        {editing === null && (
-          <div className="sm-toolbar">
-            <div className="sm-toolbar-left">
-              <span>전체 <b>{saints.length}</b>명</span>
-              <PageSizeSelect pageSize={pageSize} onChange={setPageSize} />
-            </div>
-            <div className="sm-toolbar-right">
-              <SmSearch value={query} onChange={setQuery} placeholder="이름·연락처·직분 검색" />
-              <button type="button" className="btn btn-ghost" onClick={() => setShowTags((v) => !v)} aria-expanded={showTags}>
-                {showTags ? "태그 닫기" : "태그 관리"}
-              </button>
-              <button type="button" className="btn btn-primary" onClick={startNew} disabled={editing !== null}>
-                + 성도 추가
-              </button>
-            </div>
+        <div className="sm-toolbar">
+          <SmSearch value={query} onChange={setQuery} placeholder="이름·연락처로 찾기" />
+          {positions.length > 0 && (
+            <select className="sm-input" value={posFilter} onChange={(e) => setPosFilter(e.target.value)} aria-label="직분으로 거르기">
+              <option value="">모든 직분</option>
+              {positions.map((p) => (
+                <option key={p} value={p}>{p}</option>
+              ))}
+            </select>
+          )}
+          <div className="sm-toolbar-end">
+            <span className="sm-total">
+              {filtered.length === saints.length ? <>전체 <b>{saints.length}</b>명</> : <><b>{filtered.length}</b>명 / {saints.length}명</>}
+            </span>
+            <button type="button" className="btn btn-ghost" onClick={() => setShowTags((v) => !v)} aria-expanded={showTags}>
+              태그 관리
+            </button>
+            <button type="button" className="btn btn-primary" onClick={startNew}>
+              + 성도 추가
+            </button>
           </div>
+        </div>
+
+        {showTags && <TagManager tags={tags} onChanged={reloadTags} />}
+
+        {status === "loading" ? (
+          <p className="sm-loading">불러오는 중...</p>
+        ) : saints.length === 0 ? (
+          <div className="sm-empty">
+            아직 등록된 성도가 없습니다.
+            <br />
+            홈페이지 회원 탭에서 가입한 회원을 바로 옮겨 올 수도 있습니다.
+            <div><button type="button" className="btn btn-primary" onClick={startNew}>+ 첫 성도 등록하기</button></div>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="sm-empty">찾는 성도가 없습니다. 이름이나 연락처를 다시 확인해 주세요.</div>
+        ) : (
+          <>
+            <div className="sm-table-wrap">
+              <table className="sm-table">
+                <thead>
+                  <tr>
+                    <th>이름</th>
+                    <th>직분</th>
+                    <th>연락처</th>
+                    <th className="opt">생년월일</th>
+                    <th className="opt">태그</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageItems.map((s) => (
+                    <tr key={s.id} className="click" onClick={() => openDetail(s)}>
+                      <td>
+                        <div className="sm-person">
+                          <SaintAvatar url={s.photoUrl} name={s.name} size={38} />
+                          <button type="button" className="sm-name" onClick={(e) => { e.stopPropagation(); openDetail(s); }}>
+                            {s.name}
+                          </button>
+                        </div>
+                      </td>
+                      <td>{s.position ?? <span className="dim">—</span>}</td>
+                      <td className="num">{s.phone ?? <span className="dim">—</span>}</td>
+                      <td className="num opt">{s.birthDate ?? <span className="dim">—</span>}</td>
+                      <td className="opt clip">{s.tags.length > 0 ? s.tags.map((t) => t.name).join(", ") : <span className="dim">—</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="sm-foot">
+              <PageSizeSelect pageSize={pageSize} onChange={setPageSize} />
+              <Pager page={page} pageCount={pageCount} onChange={setPage} />
+            </div>
+          </>
         )}
+      </div>
 
-        {editing === null && showTags && <TagManager tags={tags} onChanged={reloadTags} />}
-
-        {editing !== null && (
-          <div className="sm-form">
-            <h3 className="sm-form-title">{editingSaint ? `${editingSaint.name} 정보 수정` : "새 성도 등록"}</h3>
-            {errMsg && <div className="phone-msg phone-msg-error" style={{ marginBottom: 12 }}>{errMsg}</div>}
+      <SmDrawer
+        open={drawerOpen}
+        title={editing !== null ? (editingSaint ? "정보 수정" : "새 성도 등록") : detailSaint?.name ?? ""}
+        onClose={closeDrawer}
+        back={editingSaint ? { label: "취소", onClick: () => { setDetailId(editingSaint.id); cancel(); } } : null}
+        footer={
+          editing !== null ? (
+            <>
+              <MissingHint fields={[["이름", !draft.name.trim()]]} />
+              <button type="button" className="btn btn-ghost" onClick={closeDrawer} disabled={status === "saving"}>닫기</button>
+              <button type="button" className="btn btn-primary" onClick={save} disabled={status === "saving" || !draft.name.trim()}>
+                {status === "saving" ? "저장 중..." : editingSaint ? "저장" : "등록"}
+              </button>
+            </>
+          ) : null
+        }
+      >
+        {editing !== null ? (
+          <div>
+            {errMsg && <div className="phone-msg phone-msg-error" style={{ marginBottom: 14 }}>{errMsg}</div>}
             <div className="form-grid">
               <div className="form-row">
                 <label>이름 <span className="required-mark" aria-hidden="true">*</span></label>
@@ -923,56 +993,24 @@ export function SaintsEditor({
               </div>
               <PhotoUploadField value={draft.photoUrl} onChange={(url) => setDraft({ ...draft, photoUrl: url })} />
             </div>
-
-            <div className="sm-form-actions">
-              <button type="button" className="btn btn-ghost" onClick={cancel} disabled={status === "saving"}>닫기</button>
-              <MissingHint fields={[["이름", !draft.name.trim()]]} />
-              <button type="button" className="btn btn-primary" onClick={save} disabled={status === "saving" || !draft.name.trim()}>
-                {status === "saving" ? "저장 중..." : editingSaint ? "수정 저장" : "등록"}
-              </button>
-            </div>
-
             {editingSaint ? (
               <RelationsEditor saint={editingSaint} others={saints} />
             ) : (
-              <p className="sm-hint" style={{ marginTop: 10 }}>먼저 성도를 등록하면 가족관계를 추가할 수 있습니다.</p>
+              <p className="sm-note">등록하고 나면 가족을 연결할 수 있습니다.</p>
             )}
           </div>
-        )}
-
-        {editing === null && (status === "loading" ? (
-          <p className="sm-hint">불러오는 중...</p>
-        ) : filtered.length === 0 ? (
-          <div className="sm-empty">{saints.length === 0 ? "아직 등록된 성도가 없습니다. ‘+ 성도 추가’로 첫 성도를 등록해 보세요." : "검색 결과가 없습니다."}</div>
-        ) : (
-          <>
-            <div className="sm-list">
-              {pageItems.map((s) => (
-                <button key={s.id} type="button" className="sm-row" onClick={() => openDetail(s)}>
-                  <SaintAvatar url={s.photoUrl} name={s.name} />
-                  <div className="sm-row-main">
-                    <div className="sm-row-title">
-                      {s.name}
-                      {s.position && <span className="sm-badge accent">{s.position}</span>}
-                      {s.faithLevel && <span className="sm-badge">{s.faithLevel}</span>}
-                      {s.tags.map((t) => (
-                        <span key={t.id} className="sm-tag">#{t.name}</span>
-                      ))}
-                    </div>
-                    <div className="sm-row-sub">
-                      {[s.gender ? GENDER_LABEL[s.gender] : null, s.phone, s.birthDate].filter(Boolean).join(" · ") || "정보 없음"}
-                    </div>
-                  </div>
-                  <span className="sm-chev" aria-hidden="true">›</span>
-                </button>
-              ))}
-            </div>
-            <Pager page={page} pageCount={pageCount} onChange={setPage} />
-          </>
-        ))}
-        </>
-        )}
-      </div>
+        ) : detailSaint ? (
+          <SaintDetail
+            saint={detailSaint}
+            onEdit={() => startEdit(detailSaint)}
+            onRemove={() => remove(detailSaint)}
+            onBack={() => setDetailId(null)}
+            onOpenSaint={(id) => { setDetailId(id); setEditing(null); setErrMsg(""); }}
+            onOpenVisitation={(vid) => onOpenVisitation(vid, detailSaint.id)}
+            busy={busy}
+          />
+        ) : null}
+      </SmDrawer>
     </section>
   );
 }

@@ -39,23 +39,30 @@ function HistoryView() {
     })();
   }, []);
 
-  if (loading) return <p className="sm-hint">불러오는 중...</p>;
+  if (loading) return <p className="sm-loading">불러오는 중...</p>;
   if (errMsg) return <div className="phone-msg phone-msg-error">{errMsg}</div>;
   if (sessions.length === 0) return <div className="sm-empty">아직 출석 기록이 없습니다.</div>;
 
   return (
-    <div className="sm-list">
-      {sessions.map((s, i) => (
-        <div key={`${s.date}-${s.serviceType}-${i}`} className="sm-row">
-          <div className="sm-row-main">
-            <div className="sm-row-title">
-              {s.date}
-              <span className="sm-badge">{s.serviceType}</span>
-            </div>
-          </div>
-          <span className="sm-count"><em>{s.count}</em>명</span>
-        </div>
-      ))}
+    <div className="sm-table-wrap">
+      <table className="sm-table">
+        <thead>
+          <tr>
+            <th>날짜</th>
+            <th>예배</th>
+            <th className="end">출석</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sessions.map((s, i) => (
+            <tr key={`${s.date}-${s.serviceType}-${i}`}>
+              <td className="num">{s.date}</td>
+              <td>{s.serviceType}</td>
+              <td className="end num"><b style={{ color: "var(--ink)", fontSize: 16 }}>{s.count}</b>명</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -96,7 +103,7 @@ export function AttendanceEditor() {
   const [query, setQuery] = useState("");
   const [posFilter, setPosFilter] = useState("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(60);
 
   // 명단 + 예배안내(예배 종류) 로드 — 예배 종류는 홈페이지 예배안내에서 가져온다
   useEffect(() => {
@@ -242,18 +249,20 @@ export function AttendanceEditor() {
     return markMany(favorites, true, "즐겨찾기 {n}명을 모두 출석 처리할까요?");
   }
 
+  const disabled = loadingSession || !serviceType;
+
   return (
     <section className="admin-section sm">
       <div className="admin-section-head">
         <div className="admin-section-eyebrow">ATTENDANCE</div>
         <h2>출석체크</h2>
-        <p>날짜와 예배를 고른 뒤 이름을 눌러 출석을 체크하세요. 누르는 즉시 자동 저장됩니다.</p>
+        <p>이름을 누르면 출석, 한 번 더 누르면 취소됩니다. 누르는 즉시 저장돼요.</p>
       </div>
 
-      <div className="admin-section-body sm-stack">
-        <div className="sm-segment" role="tablist">
+      <div className="admin-section-body">
+        <div className="sm-seg" role="tablist">
           <button type="button" role="tab" aria-selected={view === "check"} className={view === "check" ? "active" : ""} onClick={() => setView("check")}>출석체크</button>
-          <button type="button" role="tab" aria-selected={view === "history"} className={view === "history" ? "active" : ""} onClick={() => setView("history")}>출석 이력</button>
+          <button type="button" role="tab" aria-selected={view === "history"} className={view === "history" ? "active" : ""} onClick={() => setView("history")}>지난 출석</button>
         </div>
 
         {errMsg && <div className="phone-msg phone-msg-error">{errMsg}</div>}
@@ -262,7 +271,7 @@ export function AttendanceEditor() {
           <HistoryView />
         ) : (
           <>
-            <div className="sm-filters">
+            <div className="sm-att-controls">
               <label>
                 날짜
                 <input className="sm-input" type="date" value={date} onChange={(e) => setDate(e.target.value || todayStr())} />
@@ -275,7 +284,7 @@ export function AttendanceEditor() {
                   ) : (
                     services.map((s) => (
                       <option key={s.id} value={s.name}>
-                        {s.name}{s.time ? ` · ${s.time}` : ""}
+                        {s.name}{s.time ? ` (${s.time})` : ""}
                       </option>
                     ))
                   )}
@@ -283,51 +292,62 @@ export function AttendanceEditor() {
               </label>
             </div>
 
-            <div className="sm-bar">
-              <span className="sm-count">
-                출석 <em>{present.size}</em> <span className="sm-muted">/ 전체 {saints.length}명</span>
-              </span>
-              <div className="sm-inline" style={{ gap: 6 }}>
-                <button type="button" className="btn btn-ghost" onClick={markFavorites} disabled={loadingSession || !serviceType}>★ 즐겨찾기 출석</button>
-                <button type="button" className="btn btn-secondary" onClick={() => setAll(true)} disabled={loadingSession || !serviceType}>전체 출석</button>
-                <button type="button" className="btn btn-ghost" onClick={() => setAll(false)} disabled={loadingSession || !serviceType}>전체 해제</button>
+            <div className="sm-att-bar">
+              <div className="sm-att-count" aria-live="polite">
+                <strong>{present.size}</strong>
+                <span>/ {saints.length}명 출석</span>
+              </div>
+              <div className="sm-att-actions">
+                <button type="button" onClick={markFavorites} disabled={disabled}>★ 즐겨찾기 모두 출석</button>
+                <button type="button" onClick={() => setAll(true)} disabled={disabled}>보이는 성도 모두 출석</button>
+                <button type="button" onClick={() => setAll(false)} disabled={disabled}>모두 취소</button>
               </div>
             </div>
 
             <div className="sm-toolbar">
-              <div className="sm-toolbar-right" style={{ flex: 1 }}>
-                <SmSearch value={query} onChange={setQuery} placeholder="이름·연락처 검색" />
-                {positions.length > 0 && (
-                  <select className="sm-input" value={posFilter} onChange={(e) => setPosFilter(e.target.value)} aria-label="직분">
-                    <option value="">직분 전체</option>
-                    {positions.map((p) => (
-                      <option key={p} value={p}>{p}</option>
-                    ))}
-                  </select>
-                )}
-              </div>
-              <PageSizeSelect pageSize={pageSize} onChange={setPageSize} />
+              <SmSearch value={query} onChange={setQuery} placeholder="이름·연락처로 찾기" />
+              {positions.length > 0 && (
+                <select className="sm-input" value={posFilter} onChange={(e) => setPosFilter(e.target.value)} aria-label="직분으로 거르기">
+                  <option value="">모든 직분</option>
+                  {positions.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              )}
             </div>
 
             {loadingRoster ? (
-              <p className="sm-hint">불러오는 중...</p>
+              <p className="sm-loading">불러오는 중...</p>
             ) : services.length === 0 ? (
-              <div className="sm-empty">홈페이지 <b>예배안내</b>에 예배를 먼저 등록해주세요. 등록된 예배가 출석 예배 종류로 표시됩니다.</div>
+              <div className="sm-empty">홈페이지 <b>예배안내</b>에 예배를 먼저 등록해 주세요.<br />등록한 예배를 골라 출석을 체크합니다.</div>
             ) : saints.length === 0 ? (
-              <div className="sm-empty">먼저 성도 명부에 성도를 등록해주세요.</div>
+              <div className="sm-empty">먼저 성도 명부에 성도를 등록해 주세요.</div>
             ) : filtered.length === 0 ? (
-              <div className="sm-empty">검색 결과가 없습니다.</div>
+              <div className="sm-empty">찾는 성도가 없습니다.</div>
             ) : (
               <>
-                <div className="sm-list">
+                <div className="sm-tiles">
                   {pageItems.map((s) => {
                     const on = present.has(s.id);
                     return (
-                      <button key={s.id} type="button" className={`sm-row ${on ? "on" : ""}`} onClick={() => toggle(s)} aria-pressed={on}>
+                      <button
+                        key={s.id}
+                        type="button"
+                        className={`sm-tile ${on ? "on" : ""}`}
+                        onClick={() => toggle(s)}
+                        aria-pressed={on}
+                        aria-label={`${s.name} ${on ? "출석함" : "출석 안 함"}`}
+                        disabled={disabled}
+                      >
+                        <Avatar url={on ? null : s.photoUrl} name={on ? "✓" : s.name} />
+                        <span style={{ minWidth: 0 }}>
+                          <span className="sm-tile-name">{s.name}</span>
+                          {s.position && <span className="sm-tile-pos">{s.position}</span>}
+                        </span>
                         <span
                           role="button"
                           tabIndex={0}
-                          className={`sm-star ${s.isFavorite ? "on" : ""}`}
+                          className={`sm-tile-star ${s.isFavorite ? "on" : ""}`}
                           aria-label={s.isFavorite ? "즐겨찾기 해제" : "즐겨찾기"}
                           aria-pressed={s.isFavorite}
                           onClick={(e) => { e.stopPropagation(); void toggleFavorite(s); }}
@@ -335,19 +355,16 @@ export function AttendanceEditor() {
                         >
                           {s.isFavorite ? "★" : "☆"}
                         </span>
-                        <Avatar url={s.photoUrl} name={s.name} />
-                        <div className="sm-row-main">
-                          <div className="sm-row-title">
-                            {s.name}
-                            {s.position && <span className="sm-muted">{s.position}</span>}
-                          </div>
-                        </div>
-                        <span className="sm-check" aria-hidden="true">{on ? "✓" : ""}</span>
                       </button>
                     );
                   })}
                 </div>
-                <Pager page={page} pageCount={pageCount} onChange={setPage} />
+                {pageCount > 1 && (
+                  <div className="sm-foot">
+                    <PageSizeSelect pageSize={pageSize} onChange={setPageSize} options={[30, 60, 120]} />
+                    <Pager page={page} pageCount={pageCount} onChange={setPage} />
+                  </div>
+                )}
               </>
             )}
           </>
