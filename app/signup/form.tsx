@@ -105,8 +105,8 @@ function SignupLinkOffer() {
       <div className="signup-link-card is-done" role="status">
         {mail}
         <div className="signup-link-text">
-          <b>문자로 가입 링크를 보냈어요</b>
-          <span>편하실 때 문자 속 주소로 이어서 가입하세요. PC 주소창에 입력해도 됩니다.</span>
+          <b>가입 링크를 보냈어요</b>
+          <span>문자 속 주소로 이어서 가입하세요</span>
         </div>
       </div>
     );
@@ -125,7 +125,7 @@ function SignupLinkOffer() {
         {mail}
         <span className="signup-link-text">
           <b>지금은 바쁘신가요?</b>
-          <span>가입 링크를 문자로 받아 두고 나중에 이어서 하세요.</span>
+          <span>가입 링크를 문자로 받아 두세요</span>
         </span>
         <span className="signup-link-go" aria-hidden="true">›</span>
       </button>
