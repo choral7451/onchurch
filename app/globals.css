@@ -3039,6 +3039,8 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .sermon-feature { grid-template-columns: 1fr; gap: 14px; margin-bottom: 24px; }
   .sermon-rows { grid-template-columns: 1fr; }
   .sermon-row { grid-template-columns: 108px minmax(0, 1fr); }
+  /* 모바일 지난 설교는 3개까지만 */
+  .sermon-row:nth-child(n + 4) { display: none; }
   .home-news-cards { grid-template-columns: 1fr; gap: 10px; }
   .home-news-cardx { padding: 16px; }
   /* 모바일은 4개까지만 */
