@@ -3,19 +3,58 @@
 import { useEffect, useState } from "react";
 import { SermonCard } from "@/components/sermon-card";
 import type { Sermon } from "@/lib/types";
-import { parseYouTubeId, youtubeEmbedUrl } from "@/lib/youtube";
+import { parseYouTubeId, youtubeEmbedUrl, youtubeThumbnail } from "@/lib/youtube";
+import { Icon } from "@/components/icons";
 import { type Lang, pick } from "@/lib/i18n";
 
 type Props = {
   sermons: Sermon[];
   filters: string[];
   lang?: Lang;
+  // "featured": 맨 위 설교를 크게, 나머지는 작은 썸네일 목록. 그 외는 카드 격자.
+  design?: string;
 };
 
-export function SermonsList({ sermons, filters, lang = "ko" }: Props) {
+function Thumb({ sermon, big }: { sermon: Sermon; big?: boolean }) {
+  const ytId = parseYouTubeId(sermon.videoUrl);
+  return (
+    <div className={`sermon-thumb ${sermon.grad}`}>
+      {ytId && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={youtubeThumbnail(ytId)} alt="" className="sermon-thumb-img" />
+      )}
+      {ytId && big && <div className="play-btn"><Icon.play /></div>}
+    </div>
+  );
+}
+
+// 영상이 있는 설교만 눌러서 재생한다(카드형과 같은 규칙).
+function playProps(sermon: Sermon, onPlay: (s: Sermon) => void) {
+  if (!parseYouTubeId(sermon.videoUrl)) return {};
+  return {
+    role: "button" as const,
+    tabIndex: 0,
+    onClick: () => onPlay(sermon),
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPlay(sermon); }
+    },
+  };
+}
+
+function SermonMeta({ sermon }: { sermon: Sermon }) {
+  return (
+    <div className="sermon-meta">
+      {sermon.pastor && <span>{sermon.pastor}</span>}
+      {sermon.pastor && sermon.date && <span className="dot" />}
+      {sermon.date && <span>{sermon.date}</span>}
+    </div>
+  );
+}
+
+export function SermonsList({ sermons, filters, lang = "ko", design }: Props) {
   const t = pick(lang, {
-    ko: { searchPlaceholder: "제목·설교자·카테고리 검색", searchLabel: "설교 검색", noResults: "검색 결과가 없습니다.", close: "닫기" },
-    en: { searchPlaceholder: "Search by title, speaker, category", searchLabel: "Search sermons", noResults: "No results found.", close: "Close" },
+    ko: { searchPlaceholder: "제목·설교자·카테고리 검색", searchLabel: "설교 검색", noResults: "검색 결과가 없습니다.", close: "닫기", latest: "최신 설교", watch: "말씀 영상 보기", past: "지난 설교" },
+    en: { searchPlaceholder: "Search by title, speaker, category", searchLabel: "Search sermons", noResults: "No results found.", close: "Close", latest: "Latest", watch: "Watch", past: "Past sermons" },
   });
   const [filter, setFilter] = useState<string>(filters[0] ?? "전체");
   const [query, setQuery] = useState("");
@@ -61,6 +100,35 @@ export function SermonsList({ sermons, filters, lang = "ko" }: Props) {
         />
       </div>
 
+      {design === "featured" && filtered.length > 0 ? (
+        <>
+          <div className={`sermon-feature ${parseYouTubeId(filtered[0].videoUrl) ? "clickable" : ""}`} {...playProps(filtered[0], setActive)}>
+            <Thumb sermon={filtered[0]} big />
+            <div className="sermon-feature-body">
+              <span className="sermon-feature-tag">{filtered[0].series === "미분류" ? t.latest : filtered[0].series}</span>
+              <h2 className="sermon-feature-title">{filtered[0].title}</h2>
+              <SermonMeta sermon={filtered[0]} />
+              {parseYouTubeId(filtered[0].videoUrl) && <span className="btn btn-primary sermon-feature-btn">{t.watch}</span>}
+            </div>
+          </div>
+          {filtered.length > 1 && (
+            <>
+              <h2 className="sermon-rows-heading">{t.past}</h2>
+              <div className="sermon-rows">
+                {filtered.slice(1).map((s, i) => (
+                  <div key={`${s.title}-${i}`} className={`sermon-row ${parseYouTubeId(s.videoUrl) ? "clickable" : ""}`} {...playProps(s, setActive)}>
+                    <Thumb sermon={s} />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="sermon-row-title">{s.title}</div>
+                      <SermonMeta sermon={s} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      ) : (
       <div className="sermons-list-grid">
         {filtered.length === 0 ? (
           <p style={{ gridColumn: "1 / -1", color: "var(--muted)", textAlign: "center", padding: "32px 0" }}>
@@ -70,6 +138,7 @@ export function SermonsList({ sermons, filters, lang = "ko" }: Props) {
           filtered.map((s, i) => <SermonCard key={`${s.title}-${i}`} sermon={s} onPlay={setActive} />)
         )}
       </div>
+      )}
 
       {active && activeId && (
         <div

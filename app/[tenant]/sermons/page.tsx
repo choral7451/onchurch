@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { pageDesignOf } from "@/lib/page-design";
 import { PageHeader } from "@/components/shell/page-header";
 import { SermonsList } from "./list";
 import type { Sermon } from "@/lib/types";
@@ -68,7 +69,7 @@ async function fetchSermons(slug: string): Promise<{ series: ApiSermonSeries[]; 
   }
 }
 
-async function SermonsContent({ tenant, lang }: { tenant: string; lang: Lang }) {
+async function SermonsContent({ tenant, lang, design }: { tenant: string; lang: Lang; design: string }) {
   const [data, church, liveStatus] = await Promise.all([
     fetchSermons(tenant),
     fetchPublicChurch(tenant),
@@ -95,7 +96,7 @@ async function SermonsContent({ tenant, lang }: { tenant: string; lang: Lang }) 
         initialVideoId={liveStatus.videoId}
         liveUrl={church?.liveUrl ?? null}
       />
-      <SermonsList sermons={sermons} filters={filters} lang={lang} />
+      <SermonsList sermons={sermons} filters={filters} lang={lang} design={design} />
     </>
   );
 }
@@ -115,9 +116,10 @@ function SermonsSkeleton() {
   );
 }
 
-export default async function SermonsPage({ params }: { params: Promise<{ tenant: string }> }) {
+export default async function SermonsPage({ params, searchParams }: { params: Promise<{ tenant: string }>; searchParams: Promise<{ design?: string | string[] }> }) {
   const { tenant } = await params;
   const church = await fetchPublicChurch(tenant);
+  const design = pageDesignOf(church, (await searchParams).design, "sermons");
   const lang = normalizeLang(church?.siteLang);
   const t = pick(lang, {
     ko: { title: "함께 드리는 예배", sub: "지난 예배의 말씀을 언제든 다시 들으실 수 있습니다." },
@@ -133,7 +135,7 @@ export default async function SermonsPage({ params }: { params: Promise<{ tenant
       <section className="section">
         <div className="container">
           <Suspense fallback={<SermonsSkeleton />}>
-            <SermonsContent tenant={tenant} lang={lang} />
+            <SermonsContent tenant={tenant} lang={lang} design={design} />
           </Suspense>
         </div>
       </section>

@@ -15,9 +15,11 @@ type Props = {
   pageSize: number;
   layout: Layout[];
   lang?: Lang;
+  // "magazine": 줄 높이를 키우고 제목을 늘 보여 준다.
+  variant?: "magazine";
 };
 
-export function GalleryView({ slug, categories, initialGroups, totalCount, pageSize, layout, lang = "ko" }: Props) {
+export function GalleryView({ slug, categories, initialGroups, totalCount, pageSize, layout, lang = "ko", variant }: Props) {
   // '전체'(isAll) 카테고리가 있으면 그것을, 없으면(삭제한 교회) 첫 카테고리를 기본 선택.
   const allCat = useMemo(() => categories.find((c) => c.isAll) ?? null, [categories]);
   const initialFilter = allCat ? allCat.id : categories[0]?.id ?? null;
@@ -187,7 +189,7 @@ export function GalleryView({ slug, categories, initialGroups, totalCount, pageS
           ))}
         </div>
       )}
-      <div className="gallery-grid">
+      <div className={`gallery-grid ${variant === "magazine" ? "gallery-magazine" : ""}`}>
         {switching
           ? Array.from({ length: pageSize }).map((_, i) => {
               const l = layout[i % layout.length] ?? { col: 4, row: 1 };

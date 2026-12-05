@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { pageDesignOf } from "@/lib/page-design";
 import { PageHeader } from "@/components/shell/page-header";
 import { NoticesList } from "./list";
 import { fetchPublicChurch } from "@/lib/public-site";
@@ -76,7 +77,7 @@ async function fetchNoticesFirstPage(slug: string): Promise<{ notices: Notice[];
   }
 }
 
-async function NoticesContent({ tenant, lang }: { tenant: string; lang: Lang }) {
+async function NoticesContent({ tenant, lang, design }: { tenant: string; lang: Lang; design: string }) {
   const [{ notices, totalCount, categories }, church] = await Promise.all([
     fetchNoticesFirstPage(tenant),
     fetchPublicChurch(tenant),
@@ -90,6 +91,7 @@ async function NoticesContent({ tenant, lang }: { tenant: string; lang: Lang }) 
       categories={categories}
       churchName={church?.name ?? ""}
       lang={lang}
+      design={design}
     />
   );
 }
@@ -106,9 +108,10 @@ function NoticesSkeleton() {
   );
 }
 
-export default async function NoticesPage({ params }: { params: Promise<{ tenant: string }> }) {
+export default async function NoticesPage({ params, searchParams }: { params: Promise<{ tenant: string }>; searchParams: Promise<{ design?: string | string[] }> }) {
   const { tenant } = await params;
   const church = await fetchPublicChurch(tenant);
+  const design = pageDesignOf(church, (await searchParams).design, "notices");
   const lang = normalizeLang(church?.siteLang);
   const t = pick(lang, {
     ko: { title: "공지사항 · 교회 소식", sub: "교회의 공지와 새 소식을 한 곳에서 확인하세요." },
@@ -124,7 +127,7 @@ export default async function NoticesPage({ params }: { params: Promise<{ tenant
       <section className="section">
         <div className="container">
           <Suspense fallback={<NoticesSkeleton />}>
-            <NoticesContent tenant={tenant} lang={lang} />
+            <NoticesContent tenant={tenant} lang={lang} design={design} />
           </Suspense>
         </div>
       </section>

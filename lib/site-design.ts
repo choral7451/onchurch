@@ -16,7 +16,34 @@ export type SiteDesignColors = { main: string; point: string };
 export type SiteDesign = {
   colors: SiteDesignColors | null;
   sections: Partial<Record<HomeSectionKey, SectionDesignId>>;
+  // 메뉴 페이지(예배 안내·말씀·교회 소식·갤러리)의 모양. 없으면 기본 모양.
+  // 서버에는 sections 안에 'page-<키>' 로 함께 저장한다(서버는 키를 가리지 않는다 — toServerSections).
+  pages: Partial<Record<PageDesignKey, string>>;
 };
+
+// 메뉴 페이지별로 고를 수 있는 모양. 첫 번째가 기본(지금까지의 모양)이다.
+export type PageDesignKey = "worship" | "sermons" | "notices" | "gallery";
+export const PAGE_DESIGN_OPTIONS: Record<PageDesignKey, { label: string; options: { id: string; label: string }[] }> = {
+  worship: { label: "예배 안내", options: [{ id: "default", label: "표" }, { id: "timeline", label: "요일 타임라인" }] },
+  sermons: { label: "말씀", options: [{ id: "default", label: "카드" }, { id: "featured", label: "최신 설교 크게" }] },
+  notices: { label: "교회 소식", options: [{ id: "default", label: "게시판" }, { id: "card", label: "카드" }, { id: "list", label: "목록" }] },
+  gallery: { label: "갤러리", options: [{ id: "default", label: "모자이크" }, { id: "magazine", label: "매거진" }] },
+};
+export const PAGE_DESIGN_KEYS = Object.keys(PAGE_DESIGN_OPTIONS) as PageDesignKey[];
+const PAGE_PREFIX = "page-";
+
+export function resolvePageDesign(design: SiteDesign | null, key: PageDesignKey): string {
+  const id = design?.pages[key];
+  return id && PAGE_DESIGN_OPTIONS[key].options.some((o) => o.id === id) ? id : "default";
+}
+
+// 서버 저장용 sections: 홈 섹션 디자인 + 'page-<키>' 페이지 모양.
+export function toServerSections(design: SiteDesign | null): Record<string, string> | null {
+  if (!design) return null;
+  const out: Record<string, string> = { ...design.sections };
+  for (const [k, v] of Object.entries(design.pages)) if (v && v !== "default") out[`${PAGE_PREFIX}${k}`] = v;
+  return out;
+}
 
 // 관리자 미리보기용: 저장 전 초안을 쿼리로 넘길 때 섹션 순서까지 함께 싣는다.
 // 관리자 디자인 화면 초안. 디자인·순서 외에 메뉴 켜기/끄기(pages)·빠른 이동(quick)·자유 페이지 공개(custom)도 저장 전 미리보기에 반영한다.
@@ -53,7 +80,7 @@ function normalizeHex(v: unknown): string | null {
 // 서버 저장값·미리보기 쿼리 등 외부 입력을 안전한 형태로 정리한다. 설정이 하나도 없으면 null.
 export function normalizeSiteDesign(input: unknown): SiteDesign | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
-  const raw = input as { colors?: unknown; sections?: unknown };
+  const raw = input as { colors?: unknown; sections?: unknown; pages?: unknown };
   let colors: SiteDesignColors | null = null;
   if (raw.colors && typeof raw.colors === "object") {
     const c = raw.colors as { main?: unknown; point?: unknown };
@@ -62,16 +89,27 @@ export function normalizeSiteDesign(input: unknown): SiteDesign | null {
     if (main && point) colors = { main, point };
   }
   const sections: Partial<Record<HomeSectionKey, SectionDesignId>> = {};
+  const pages: Partial<Record<PageDesignKey, string>> = {};
+  // 페이지 모양은 서버 값(sections 의 page-<키>)과 초안(pages) 둘 다에서 읽는다.
+  const putPage = (k: string, v: unknown) => {
+    if (!Object.hasOwn(PAGE_DESIGN_OPTIONS, k)) return;
+    const key = k as PageDesignKey;
+    if (typeof v === "string" && v !== "default" && PAGE_DESIGN_OPTIONS[key].options.some((o) => o.id === v)) pages[key] = v;
+  };
+  if (raw.pages && typeof raw.pages === "object" && !Array.isArray(raw.pages)) {
+    for (const [k, v] of Object.entries(raw.pages as Record<string, unknown>)) putPage(k, v);
+  }
   if (raw.sections && typeof raw.sections === "object" && !Array.isArray(raw.sections)) {
     for (const [k, v] of Object.entries(raw.sections as Record<string, unknown>)) {
+      if (k.startsWith(PAGE_PREFIX)) { putPage(k.slice(PAGE_PREFIX.length), v); continue; }
       if (!Object.hasOwn(HOME_SECTION_LABELS, k)) continue;
       const key = k as HomeSectionKey;
       const id = sectionDesignOptions(key).find((option) => option === v);
       if (id) sections[key] = id;
     }
   }
-  if (!colors && Object.keys(sections).length === 0) return null;
-  return { colors, sections };
+  if (!colors && Object.keys(sections).length === 0 && Object.keys(pages).length === 0) return null;
+  return { colors, sections, pages };
 }
 
 // 템플릿이 기본이면 모든 섹션 기본, 모던이면 모든 섹션 모던 — 설정이 없을 때의 섹션별 기본값.

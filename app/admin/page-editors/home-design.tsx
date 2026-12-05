@@ -19,6 +19,9 @@ import {
   type SiteDesign,
   type SiteDesignColors,
   type DesignPreviewSite,
+  PAGE_DESIGN_KEYS,
+  PAGE_DESIGN_OPTIONS,
+  type PageDesignKey,
 } from "@/lib/site-design";
 import { SECTION_DESIGN_DESCS, SectionDesignMock } from "./section-design-mock";
 
@@ -29,6 +32,7 @@ import { SECTION_DESIGN_DESCS, SectionDesignMock } from "./section-design-mock";
 type Draft = {
   colors: SiteDesignColors | null;
   sections: Partial<Record<HomeSectionKey, SectionDesignId>>;
+  pages: Partial<Record<PageDesignKey, string>>;
   order: HomeSectionKey[];
 };
 
@@ -62,11 +66,11 @@ type Props = {
 };
 
 function draftFrom(saved: SiteDesign | null, order: HomeSectionKey[]): Draft {
-  return { colors: saved?.colors ?? null, sections: { ...(saved?.sections ?? {}) }, order: mixedSectionOrder(order) };
+  return { colors: saved?.colors ?? null, sections: { ...(saved?.sections ?? {}) }, pages: { ...(saved?.pages ?? {}) }, order: mixedSectionOrder(order) };
 }
 
 function toDesign(d: Draft): SiteDesign | null {
-  return normalizeSiteDesign({ colors: d.colors, sections: d.sections });
+  return normalizeSiteDesign({ colors: d.colors, sections: d.sections, pages: d.pages });
 }
 
 export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, pages, menuOnly, saving, onApply, afterSlot, refreshKey = 0, extraDirty = 0, onRevertExtra, previewLogo = null, settingsKeys, onSectionSettings, previewSite }: Props) {
@@ -129,6 +133,9 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
     for (const k of keys) {
       if ((draft.sections[k] ?? base) !== (savedDraft.sections[k] ?? base)) n++;
     }
+    for (const k of PAGE_DESIGN_KEYS) {
+      if ((draft.pages[k] ?? "default") !== (savedDraft.pages[k] ?? "default")) n++;
+    }
     return n;
   }, [draft, saved, savedOrder, base]);
   const dirty = ownDirty + extraDirty;
@@ -143,18 +150,27 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
   const sentRefreshKey = useRef(refreshKey);
   // 방금 디자인을 바꾼 섹션. 다음 미리보기 메시지에 실어 보내면 미리보기가 그 섹션으로 스크롤해 강조한다.
   const focusRef = useRef<{ key: HomeSectionKey; variant: SectionDesignId } | null>(null);
+  // 미리보기를 옮길 페이지('' = 홈). 페이지 모양을 고르면 그 페이지로, 홈 섹션 디자인을 고르면 홈으로 옮긴다.
+  const pathRef = useRef<string | null>(null);
   const previewSiteKey = JSON.stringify(previewSite ?? null);
   useEffect(() => {
     if (!previewUrl) return;
     const t = window.setTimeout(() => {
       const site = JSON.parse(previewSiteKey) as DesignPreviewSite | null;
-      const q = encodeDesignPreview({ colors: draft.colors, sections: draft.sections, order: draft.order, ...(site ? { site } : {}) });
+      const q = encodeDesignPreview({ colors: draft.colors, sections: draft.sections, pages: draft.pages, order: draft.order, ...(site ? { site } : {}) });
       const win = iframeRef.current?.contentWindow;
       if (loadedRef.current && win) {
         let origin = window.location.origin;
-        try { origin = new URL(previewUrl, window.location.href).origin; } catch { /* 상대 주소면 현재 출처 */ }
-        win.postMessage({ type: "onchurch:design-preview", design: q, refresh: sentRefreshKey.current !== refreshKey, logo: previewLogo, focus: focusRef.current }, origin);
+        let home = "";
+        try {
+          const u = new URL(previewUrl, window.location.href);
+          origin = u.origin;
+          home = u.pathname.replace(/\/$/, "");
+        } catch { /* 상대 주소면 현재 출처 */ }
+        const path = pathRef.current === null ? undefined : `${home}${pathRef.current}` || "/";
+        win.postMessage({ type: "onchurch:design-preview", design: q, refresh: sentRefreshKey.current !== refreshKey, logo: previewLogo, focus: focusRef.current, path }, origin);
         focusRef.current = null;
+        pathRef.current = null;
       } else {
         setPreviewSrc(`${previewUrl}${previewUrl.includes("?") ? "&" : "?"}design=${q}`);
       }
@@ -171,8 +187,20 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
     setDraft((d) => ({ ...d, order: next }));
   });
 
+  function setPage(key: PageDesignKey, id: string) {
+    pathRef.current = `/${key}`;
+    if (window.matchMedia("(max-width: 768px)").matches) setSheetOpen(true);
+    setDraft((d) => {
+      const pages = { ...d.pages };
+      if (id === "default") delete pages[key];
+      else pages[key] = id;
+      return { ...d, pages };
+    });
+  }
+
   function setSection(key: HomeSectionKey, id: SectionDesignId) {
     focusRef.current = { key, variant: id };
+    pathRef.current = "";
     // 휴대폰에서는 미리보기가 닫힌 시트라 바뀐 걸 볼 수 없으니 바로 열어 준다.
     if (window.matchMedia("(max-width: 768px)").matches) setSheetOpen(true);
     setDraft((d) => {
@@ -415,6 +443,33 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
                   </li>
                 ))}
               </ol>
+            </div>
+          </section>
+
+          <section className="admin-section">
+            <div className="admin-section-head">
+              <div className="admin-section-eyebrow">PAGES</div>
+              <h2>페이지 모양</h2>
+              <p>메뉴 페이지의 모양을 골라요. 누르면 미리보기가 그 페이지로 바뀝니다.</p>
+            </div>
+            <div className="admin-section-body">
+              <ul className="admin-page-designs">
+                {PAGE_DESIGN_KEYS.map((key) => {
+                  const current = draft.pages[key] ?? "default";
+                  return (
+                    <li key={key}>
+                      <span>{PAGE_DESIGN_OPTIONS[key].label}</span>
+                      <div className="admin-design-seg" role="group" aria-label={`${PAGE_DESIGN_OPTIONS[key].label} 모양`}>
+                        {PAGE_DESIGN_OPTIONS[key].options.map((o) => (
+                          <button key={o.id} type="button" aria-pressed={current === o.id} onClick={() => setPage(key, o.id)}>
+                            {o.label}
+                          </button>
+                        ))}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           </section>
 
