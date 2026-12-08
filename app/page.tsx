@@ -8,7 +8,7 @@ import { SectionTracker } from "@/components/marketing/section-tracker";
 import { LandingTracker } from "@/components/marketing/landing-tracker";
 import Image from "next/image";
 import { Coin3D, Cross3D, Orb, OrbRibbon } from "@/components/marketing/landing-3d";
-import bannerImage from "@/public/landing/banner-v3.jpg";
+import bannerImage from "@/public/landing/banner.jpg";
 import { fetchPublicChurchList } from "@/lib/public-site";
 import { fetchPublicBanners } from "@/lib/seo";
 
