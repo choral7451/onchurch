@@ -283,7 +283,7 @@ export default async function LandingPage() {
             </div>
 
             <div className="l3-live-cta">
-              <p>가입 후 교회 이름과 주소를 정해 홈페이지를 만들 수 있어요.</p>
+              <p><span className="l3-nb">가입 후 교회 이름과 주소를 정해</span> <span className="l3-nb">홈페이지를 만들 수 있어요.</span></p>
               <Link href="/signup" className="l3-btn l3-btn-dark">우리 교회 홈페이지 만들기</Link>
             </div>
 
@@ -390,7 +390,7 @@ export default async function LandingPage() {
           <div>
             <h2 className="l3-h2"><span className="l3-nb">세 가지 모두,</span> <span className="l3-nb">한 달 1만원</span></h2>
             <div className="l3-amount"><strong>₩10,000</strong><span>/ 월</span></div>
-            <p className="l3-lead">교회 규모와 상관없이 같은 가격입니다. 홈페이지·성도 관리·교회 앱이 모두 들어 있고, 추가 결제는 없습니다.</p>
+            <p className="l3-lead">교회 규모와 상관없이 같은 가격입니다. <span className="l3-nb">홈페이지·성도 관리·교회 앱이</span> 모두 들어 있고, 추가 결제는 없습니다.</p>
             <ul className="l3-feat">
               {[
                 "교회 홈페이지 8종 페이지와 네이버·구글 검색 최적화",
@@ -428,7 +428,7 @@ export default async function LandingPage() {
       <section id="cta" className="l3-end" data-section="cta" data-section-index={7}>
         <div className="l3-wrap">
           <h2 className="l3-h2"><span className="l3-nb">홈페이지부터 교회 앱까지,</span> <span className="l3-nb">오늘 바로 시작하세요</span></h2>
-          <p className="l3-end-desc">월 1만원, 첫 7일 무료. 가입 후 5분이면 홈페이지와 앱이 함께 열립니다.</p>
+          <p className="l3-end-desc"><span className="l3-nb">월 1만원, 첫 7일 무료.</span> <span className="l3-nb">가입 후 5분이면 홈페이지와 앱이 함께 열립니다.</span></p>
           <HideWhenAuthed>
             <Link href="/signup" className="l3-btn l3-btn-dark">체험 시작하기</Link>
           </HideWhenAuthed>

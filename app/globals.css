@@ -3310,6 +3310,8 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .l3-end { padding: 96px 0 170px; }
   .l3-end-desc { font-size: 16px; margin: 16px auto 28px; }
   .l3-ribbon { height: 110px; }
+  .l3-ribbon .l3-orb:nth-child(even) { display: none; }
+  .l3-sum-part:last-child { flex-basis: 100%; margin-top: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .l3-bob, .l3-cross, .l3-coin { animation: none; }
