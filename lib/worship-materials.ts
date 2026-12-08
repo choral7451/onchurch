@@ -22,8 +22,6 @@ export type ContentNote = { ok: boolean; text: string; needsCatalog?: true };
 
 const CATALOG_REQUIRED: ContentNote = { ok: true, text: "기본 자료를 불러오는 중…", needsCatalog: true };
 
-export const READING_FOLDER_URL = "https://drive.google.com/drive/folders/1-WKnF_vQ5aiCAmwEs5rls83No6jDyzRw";
-
 export function readingNumber(row: { item: string; detail: string }): number {
   const label = `${row.item} ${row.detail}`;
   return Number(

@@ -5,7 +5,7 @@ import { Icon } from "@/components/icons";
 import { ApiError, onchurchWorshipPpt, type WorshipMaterialCatalog, type WorshipOrderItem, type WorshipPptUsage } from "@/lib/api-client";
 import { isValidRange, rangeLabel, type BibleRange } from "@/lib/bible-text";
 import { clearMaterialFiles, deletePptHistory, loadMaterialFiles, loadPptHistory, MAX_HISTORY, saveMaterialFiles, savePptHistory, type WorshipPptHistory } from "@/lib/worship-material-store";
-import { addMaterials, bibleRanges, EMPTY_MATERIALS, findContent, isMaterialFile, readingNumber, READING_FOLDER_URL, slideCount, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
+import { addMaterials, bibleRanges, EMPTY_MATERIALS, findContent, isMaterialFile, readingNumber, slideCount, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
 import { createWorshipPptx, downloadFile } from "@/lib/worship-pptx";
 import { DEFAULT_TEMPLATE_ID, SLIDE_H, SLIDE_W, worshipTemplates, type Decor, type WorshipTemplate } from "@/lib/worship-templates";
 
@@ -485,7 +485,6 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
                   }}>주보 분석 결과</h3>
                   <p className="worship-ppt-check">{fileName}</p>
                 </div>
-                <a href={READING_FOLDER_URL} target="_blank" rel="noreferrer">교독문 원본</a>
               </div>
               {services.length > 1 && (
                 <div className="worship-ppt-tabs" role="group" aria-label="PPT로 만들 예배">
