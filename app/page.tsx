@@ -10,6 +10,7 @@ import Image from "next/image";
 import { Coin3D, Cross3D, Orb, OrbRibbon } from "@/components/marketing/landing-3d";
 import bannerImage from "@/public/landing/banner-v3.jpg";
 import { fetchPublicChurchList } from "@/lib/public-site";
+import { fetchPublicBanners } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: { absolute: "교회 홈페이지·성도 관리·교회 앱, 월 1만원 | 온교회" },
@@ -190,6 +191,10 @@ export default async function LandingPage() {
   const churches = (await fetchPublicChurchList()).filter((c) => !TEST_CHURCH_SLUGS.includes(c.slug));
   // 앞의 4곳은 눌러서 둘러보는 예시, 나머지는 로고·이름만 보여준다.
   const examples = churches.slice(0, 4);
+  // 예시 카드 윗부분에 쓸 각 교회 홈 배너(첫 이미지). 없으면 로고만 보여준다.
+  const exampleBanners = await Promise.all(
+    examples.map(async (c) => (await fetchPublicBanners(c.slug)).find((b) => b.imageUrl)?.imageUrl ?? null),
+  );
   const members = churches.slice(4);
 
   return (
@@ -261,9 +266,13 @@ export default async function LandingPage() {
               <p className="l3-live-count">현재 <strong>{churches.length}개</strong> 교회가 온교회를 사용하고 있어요</p>
             </div>
             <div className="l3-live">
-              {examples.map((c) => (
+              {examples.map((c, i) => (
                 <a key={c.id} href={churchUrl(c.slug)} className="l3-lc">
-                  <span className="l3-lc-shot">
+                  <span className={`l3-lc-shot${exampleBanners[i] ? " has-banner" : ""}`}>
+                    {exampleBanners[i] && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img className="l3-lc-banner" src={exampleBanners[i]!} alt="" loading="lazy" decoding="async" />
+                    )}
                     <span className="l3-lc-logo">
                       {c.logoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
