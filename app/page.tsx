@@ -8,9 +8,12 @@ import { buildAdminUrl } from "@/lib/site-host";
 import { ContactSticky } from "@/components/marketing/contact-sticky";
 import { SectionTracker } from "@/components/marketing/section-tracker";
 import { LandingTracker } from "@/components/marketing/landing-tracker";
-import Image from "next/image";
 import { Coin3D, Cross3D, Orb, OrbRibbon } from "@/components/marketing/landing-3d";
 import bannerImage from "@/public/landing/banner.jpg";
+import bannerAllInOne from "@/public/landing/banner-all-in-one.jpg";
+import bannerLaunch from "@/public/landing/banner-launch.jpg";
+import bannerTrial from "@/public/landing/banner-trial.jpg";
+import { LandingBannerGallery } from "@/components/marketing/landing-banner-gallery";
 import { fetchPublicChurchList } from "@/lib/public-site";
 import { fetchPublicBanners } from "@/lib/seo";
 
@@ -209,17 +212,14 @@ export default async function LandingPage() {
 
       {/* 맨 위: 배너 이미지(문구가 이미지 안에 있어 자르지 않는다) + 그 아래 한 줄 제목·가입 버튼 */}
       <section className="l3-hero" data-section="hero" data-section-index={0}>
-        <div className="l3-wrap l3-banner-wrap">
-          <div className="l3-banner">
-            <Image
-              src={bannerImage}
-              alt="온교회 — 고르고, 조합하고, 우리 교회답게"
-              priority
-              sizes="(max-width: 760px) 100vw, 1096px"
-              placeholder="blur"
-            />
-          </div>
-        </div>
+        <LandingBannerGallery
+          banners={[
+            { src: bannerImage, alt: "온교회 — 고르고, 조합하고, 우리 교회답게" },
+            { src: bannerAllInOne, alt: "온교회 — 교회 운영을 한곳에서. 교회 홈페이지 · 성도 관리 · 교회 앱" },
+            { src: bannerLaunch, alt: "온교회 — 5분 만에 만드는 교회 홈페이지" },
+            { src: bannerTrial, alt: "온교회 — 7일 무료 체험" },
+          ]}
+        />
         <div className="l3-intro">
           <div className="l3-wrap l3-intro-inner">
             <div>
