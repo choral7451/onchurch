@@ -2783,6 +2783,8 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .chc-worship-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   /* 예배가 하나뿐이면 반쪽만 차지하지 않게 가로를 다 채운다 */
   .chc-worship-card:only-child { grid-column: 1 / -1; }
+  /* 모바일은 4개까지(대표 예배는 남기고 나머지 중 뒤에서부터 숨김) */
+  .chc-worship-card.m-hide { display: none; }
   .chc-worship-card { padding: 18px 16px; gap: 6px; }
   .chc-worship-time { font-size: 20px; }
   .chc-worship-meta { font-size: 12.5px; }

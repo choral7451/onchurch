@@ -193,6 +193,9 @@ async function WorshipSection({ slug, tenant, url, lang, enabled, initialLive, s
   const picked = new Set([...featured, ...others].slice(0, 5));
   const services = data.services.filter((w) => picked.has(w));
   if (services.length === 0) return null;
+  // 모바일은 4개까지(2열 두 줄). 대표 예배가 빠지지 않게 대표가 아닌 것 중 마지막부터 숨긴다.
+  const extra = services.length - 4;
+  const mobileHidden = new Set(extra > 0 ? services.filter((w) => !w.isFeatured).slice(-extra) : []);
 
   return (
     <section className="chc-section chc-tinted">
@@ -205,7 +208,7 @@ async function WorshipSection({ slug, tenant, url, lang, enabled, initialLive, s
         />
         <ul className="chc-worship-list">
           {services.map((w) => (
-            <li key={w.id} className={`chc-worship-card ${w.isFeatured ? "feat" : ""}`}>
+            <li key={w.id} className={`chc-worship-card ${w.isFeatured ? "feat" : ""} ${mobileHidden.has(w) ? "m-hide" : ""}`}>
               <span className="chc-worship-name">
                 {w.name}
                 {w.isFeatured && ` · ${pick(lang, { ko: "대표 예배", en: "Main" })}`}
