@@ -5,7 +5,7 @@ import { DragHandle } from "@/components/admin/drag-handle";
 import { useDragSort } from "@/lib/use-drag-sort";
 import { HOME_SECTION_LABELS, type HomeSectionKey } from "@/lib/home-sections";
 import {
-  SECTION_DESIGN_IDS,
+  RECOMMENDED_SECTIONS,
   sectionDesignOptions,
   SITE_COLOR_PRESETS,
   SITE_COLOR_TONE_LABELS,
@@ -184,11 +184,14 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
     });
   }
 
-  // 모든 섹션을 한 번에 같은 디자인으로 맞춘다. 템플릿 기본값과 같으면 저장할 값이 없으므로 비운다.
-  function setAllSections(id: SectionDesignId) {
-    setDraft((d) => ({ ...d, sections: id === base ? {} : Object.fromEntries(d.order.map((k) => [k, id])) }));
+  // 추천 조합으로 모든 섹션 디자인을 한 번에 맞춘다(색·순서는 그대로). 템플릿 기본값과 같은 섹션은 저장하지 않는다(폴백).
+  function applyRecommended() {
+    setDraft((d) => ({
+      ...d,
+      sections: Object.fromEntries(Object.entries(RECOMMENDED_SECTIONS).filter(([, id]) => id !== base)) as Draft["sections"],
+    }));
   }
-  const allSame = (id: SectionDesignId) => draft.order.every((k) => (draft.sections[k] ?? base) === id);
+  const isRecommended = draft.order.every((k) => (draft.sections[k] ?? base) === (RECOMMENDED_SECTIONS[k] ?? base));
 
   function setColors(colors: SiteDesignColors | null) {
     setDraft((d) => ({ ...d, colors }));
@@ -296,6 +299,7 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
                   <SectionDesignMock section={pickKey} variant={id} />
                   <span className="admin-pick-name">
                     {sectionDesignLabel(pickKey, id)}
+                    {RECOMMENDED_SECTIONS[pickKey] === id && <span className="admin-template-badge best">베스트</span>}
                     {pickCurrent === id && <span className="admin-template-badge">사용 중</span>}
                   </span>
                   <span className="admin-template-desc">{SECTION_DESIGN_DESCS[pickKey][id]}</span>
@@ -308,12 +312,21 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
 
       <div className="admin-design-layout">
         <div className="admin-design-side">
+          {afterSlot}
+
           <section className="admin-section">
             <div className="admin-section-head">
-              <div className="admin-section-eyebrow">COLORS</div>
-              <h2>교회 색상</h2>
+              <div className="admin-section-eyebrow">MENU · HOME</div>
+              <div className="admin-design-head-row">
+                <h2>메뉴 · 홈 구성</h2>
+                <button type="button" className={`btn btn-secondary admin-design-recommend ${isRecommended ? "active" : ""}`} aria-pressed={isRecommended} onClick={applyRecommended} title="모든 섹션을 추천 디자인으로 맞춰요(색·순서는 그대로)">
+                  {isRecommended ? "✓ 추천 조합" : "추천 조합"}
+                </button>
+              </div>
+              <p>이름을 누르면 그 페이지 내용을 관리하고, 오른쪽 스위치로 페이지를 켜고 끄고, 드래그해서 홈 순서를 바꿔요.</p>
             </div>
             <div className="admin-section-body">
+              <div className="admin-design-colorhead">교회 색상</div>
               <div className="admin-design-colorbar">
                 {(["main", "point"] as const).map((part) => (
                   <label key={part} className="admin-design-colorpick" title={`${part === "main" ? "메인" : "포인트"} 색 고르기`}>
@@ -325,32 +338,8 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
                     </span>
                   </label>
                 ))}
-                <button type="button" className="btn btn-secondary" onClick={() => setColorModal(true)}>추천</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setColorModal(true)}>추천 색</button>
               </div>
-            </div>
-          </section>
-
-          {afterSlot}
-
-          <section className="admin-section">
-            <div className="admin-section-head">
-              <div className="admin-section-eyebrow">MENU · HOME</div>
-              <div className="admin-design-head-row">
-                <h2>메뉴 · 홈 구성</h2>
-                <div className="admin-design-all">
-                  <span>전체</span>
-                  <div className="admin-design-seg" role="group" aria-label="모든 섹션 디자인 한 번에 바꾸기">
-                    {SECTION_DESIGN_IDS.map((id) => (
-                      <button key={id} type="button" aria-pressed={allSame(id)} onClick={() => setAllSections(id)}>
-                        {sectionDesignLabel("banner", id)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <p>이름을 누르면 그 페이지 내용을 관리하고, 오른쪽 스위치로 페이지를 켜고 끄고, 드래그해서 홈 순서를 바꿔요.</p>
-            </div>
-            <div className="admin-section-body">
               <ol className="admin-design-rows">
                 {visible.map((key, idx) => {
                   const meta = HOME_SECTION_LABELS[key];

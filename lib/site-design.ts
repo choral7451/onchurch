@@ -29,6 +29,21 @@ export type SiteDesignPreview = SiteDesign & { order?: string[]; site?: DesignPr
 
 export const SECTION_DESIGN_IDS: readonly SectionDesignId[] = ["default", "modern"] as const;
 
+// 추천 조합 — 관리자 '메뉴 · 홈 구성'의 '추천' 버튼과 디자인 고르기의 '베스트' 표시, 신규 가입 교회의 기본값.
+// 서버 artinfo-server onchurch-site-design.ts 의 RECOMMENDED_SITE_TEMPLATE · RECOMMENDED_SITE_DESIGN 과 맞춰 둔다(2026-12-08, 온교회 데모 조합).
+export const RECOMMENDED_SITE_TEMPLATE = "modern";
+export const RECOMMENDED_SECTIONS: Record<HomeSectionKey, SectionDesignId> = {
+  banner: "modern",
+  quick: "image-card",
+  worship: "modern",
+  sermons: "magazine",
+  news: "modern",
+  pastor: "modern",
+  gallery: "magazine",
+  events: "modern",
+  visit: "modern",
+};
+
 // 섹션별로 고를 수 있는 디자인. 모든 섹션에 기본·모던 구현이 있고, 일부 섹션은 기본 템플릿 기반의 추가 모양이 있다.
 export const SECTION_DESIGN_LABELS: Record<SectionDesignId, string> = {
   default: "기본", modern: "모던", carousel: "갤러리", "image-card": "이미지 카드",
