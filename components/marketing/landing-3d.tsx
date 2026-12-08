@@ -1,0 +1,71 @@
+import type { CSSProperties } from "react";
+
+// 랜딩의 3D 장식(광택 구슬·입체 십자가·금색 동전·구슬 띠). 그림 파일 없이 CSS 로 그린다. 모두 장식이라 스크린리더에서 숨긴다.
+
+export type OrbTone = "blue" | "sky" | "navy" | "white" | "gold";
+
+export function Orb({ tone, className = "", style }: { tone: OrbTone; className?: string; style?: CSSProperties }) {
+  return <span className={`l3-orb l3-orb-${tone} ${className}`} style={style} aria-hidden="true" />;
+}
+
+const CROSS_LAYERS = 18;
+
+/** 같은 십자가 모양을 1.6px 간격으로 겹겹이 쌓아 두께를 만든다(맨 앞·뒤만 밝은 면). */
+export function Cross3D({ className = "" }: { className?: string }) {
+  return (
+    <div className={`l3-cross-stage ${className}`} aria-hidden="true">
+      <div className="l3-cross">
+        {Array.from({ length: CROSS_LAYERS }, (_, i) => {
+          const t = i / (CROSS_LAYERS - 1);
+          return (
+            <div
+              key={i}
+              className={`l3-cross-layer${i === CROSS_LAYERS - 1 ? " face" : ""}`}
+              style={{ transform: `translateZ(${(i - CROSS_LAYERS / 2) * 1.6}px)`, ["--f" as string]: `hsl(214 32% ${62 + t * 18}%)` }}
+            >
+              <i /><i />
+            </div>
+          );
+        })}
+        <div className="l3-cross-layer face" style={{ transform: "translateZ(-15px) rotateY(180deg)" }}><i /><i /></div>
+      </div>
+    </div>
+  );
+}
+
+const COIN_LAYERS = 14;
+
+export function Coin3D() {
+  return (
+    <div className="l3-coin" aria-hidden="true">
+      {Array.from({ length: COIN_LAYERS }, (_, i) => (
+        <span key={i} className={i === COIN_LAYERS - 1 ? "top" : undefined} style={{ transform: `translateZ(${(i - COIN_LAYERS / 2) * 1.5}px)` }} />
+      ))}
+      <span className="top" style={{ transform: "translateZ(-11px) rotateY(180deg)" }} />
+    </div>
+  );
+}
+
+const RIBBON_TONES: OrbTone[] = ["blue", "sky", "white", "navy", "blue", "sky", "gold"];
+const RIBBON_COUNT = 36;
+
+/** 마지막 CTA 아래로 구슬이 물결처럼 이어진 띠. 위치는 고정 계산이라 서버에서 그대로 그린다. */
+export function OrbRibbon() {
+  return (
+    <div className="l3-ribbon" aria-hidden="true">
+      {Array.from({ length: RIBBON_COUNT }, (_, i) => {
+        const x = i / (RIBBON_COUNT - 1);
+        const size = Math.round(26 + Math.abs(Math.sin(i * 1.7)) * 34);
+        const top = Math.round(48 + Math.sin(x * Math.PI * 2.4) * 34 - size / 2);
+        return (
+          <Orb
+            key={i}
+            tone={RIBBON_TONES[(i * 5) % RIBBON_TONES.length]}
+            className={`l3-bob${i % 3 ? ` l3-d${(i % 3) + 1}` : ""}`}
+            style={{ width: size, height: size, left: `calc(${(x * 100).toFixed(2)}% - ${size / 2}px)`, top }}
+          />
+        );
+      })}
+    </div>
+  );
+}
