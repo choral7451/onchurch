@@ -209,14 +209,16 @@ export default async function LandingPage() {
 
       {/* 맨 위: 배너 이미지(문구가 이미지 안에 있어 자르지 않는다) + 그 아래 한 줄 제목·가입 버튼 */}
       <section className="l3-hero" data-section="hero" data-section-index={0}>
-        <div className="l3-banner">
-          <Image
-            src={bannerImage}
-            alt="온교회 — 고르고, 조합하고, 우리 교회답게"
-            priority
-            sizes="100vw"
-            placeholder="blur"
-          />
+        <div className="l3-wrap l3-banner-wrap">
+          <div className="l3-banner">
+            <Image
+              src={bannerImage}
+              alt="온교회 — 고르고, 조합하고, 우리 교회답게"
+              priority
+              sizes="(max-width: 760px) 100vw, 1096px"
+              placeholder="blur"
+            />
+          </div>
         </div>
         <div className="l3-intro">
           <div className="l3-wrap l3-intro-inner">
