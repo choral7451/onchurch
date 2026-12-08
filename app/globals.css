@@ -3327,7 +3327,12 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .l3-ribbon { height: 110px; }
   .l3-ribbon-pc { display: none; }
   .l3-ribbon-m { display: block; }
-  .l3-sum-part:last-child { flex-basis: 100%; margin-top: 2px; }
+  /* 모바일: 세 가지를 한 줄 작은 식으로, 결과(월 1만원)는 아래 줄에 크게 — 한 상자로 묶는다 */
+  .l3-sum { flex-wrap: wrap; justify-content: center; gap: 0 8px; margin-top: 28px; padding: 20px 16px 18px; border-radius: 18px; background: #f2f6fc; font-size: 16px; letter-spacing: -0.02em; text-align: center; }
+  .l3-sum-part { gap: 8px; }
+  .l3-sum-op { font-size: 15px; }
+  .l3-sum-part:last-child { flex-basis: 100%; justify-content: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid #dde5f0; font-size: 30px; letter-spacing: -0.04em; }
+  .l3-sum-part:last-child .l3-sum-op { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .l3-bob, .l3-wave, .l3-cross, .l3-coin { animation: none; }
