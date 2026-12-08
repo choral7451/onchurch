@@ -3105,7 +3105,8 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .worship-tl-meta { grid-column: 2; font-size: 13px; }
   .sermon-mag { grid-template-columns: 1fr; gap: 16px; }
   /* 유튜브 썸네일(4:3, 위아래 검은 띠)을 16:9 로 잘라 띠가 안 보이게 */
-  .sermon-mag-big { min-height: 0; aspect-ratio: 16 / 9; }
+  /* 사파리는 격자 안 aspect-ratio 칸의 폭을 높이에서 거꾸로 계산해 반쪽으로 줄이므로 폭을 명시한다 */
+  .sermon-mag-big { width: 100%; min-height: 0; aspect-ratio: 16 / 9; align-self: start; }
   .sermon-mag-big .play-btn { width: 44px; height: 44px; bottom: 34%; }
   .sermon-mag-cap { padding: 18px; }
   .sermon-mag-title { font-size: 20px; }
