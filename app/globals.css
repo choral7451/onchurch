@@ -2087,13 +2087,13 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .quick-card { padding: 18px 16px; gap: 10px; }
   .quick-card-title { font-size: 15px; }
   .quick-card-desc { font-size: 12.5px; }
-  /* 이미지 카드: 사진 위에 제목만 얹은 작은 타일 (설명·바로가기 숨김) */
-  .quick-card.quick-card-with-image { aspect-ratio: 4 / 3; border: 0; border-radius: 14px; }
-  .quick-strip .quick-card.quick-card-with-image:last-child:nth-child(odd) { aspect-ratio: 8 / 3; }
+  /* 이미지 카드: 사진을 배경으로 깐 얇은 띠(높이 60px), 왼쪽 제목 · 오른쪽 화살표. 설명·바로가기 글은 숨김 */
+  .quick-card.quick-card-with-image { height: 60px; border: 0; border-radius: 12px; }
   .quick-card-with-image .quick-card-image { position: absolute; inset: 0; height: 100%; }
-  .quick-card-with-image::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgb(10 20 35 / .65)); pointer-events: none; }
-  .quick-card-with-image .quick-card-body { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 10px 12px; gap: 0; }
-  .quick-card-with-image .quick-card-title { color: #fff; font-size: 14px; }
+  .quick-card-with-image::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(15 28 48 / .72), rgb(15 28 48 / .25)); pointer-events: none; }
+  .quick-card-with-image .quick-card-body { position: absolute; inset: 0; z-index: 1; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; }
+  .quick-card-with-image .quick-card-body::after { content: ""; flex: none; width: 7px; height: 7px; border-top: 2px solid #fff; border-right: 2px solid #fff; transform: rotate(45deg); }
+  .quick-card-with-image .quick-card-title { min-width: 0; overflow: hidden; color: #fff; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
   .quick-card-with-image .quick-card-desc, .quick-card-with-image .quick-card-arrow { display: none; }
   .worship-grid { grid-template-columns: 1fr; }
   .worship-card { padding: 22px 22px 24px; }
