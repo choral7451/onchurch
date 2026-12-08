@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { LandingNav } from "@/components/marketing/landing-nav";
 import { LandingFooter } from "@/components/marketing/landing-footer";
@@ -13,6 +14,7 @@ import bannerImage from "@/public/landing/banner.jpg";
 import bannerAllInOne from "@/public/landing/banner-all-in-one.jpg";
 import bannerLaunch from "@/public/landing/banner-launch.jpg";
 import bannerTrial from "@/public/landing/banner-trial.jpg";
+import bannerMobile from "@/public/landing/banner-mobile.jpg";
 import { LandingBannerGallery } from "@/components/marketing/landing-banner-gallery";
 import { fetchPublicChurchList } from "@/lib/public-site";
 import { fetchPublicBanners } from "@/lib/seo";
@@ -212,6 +214,10 @@ export default async function LandingPage() {
 
       {/* 맨 위: 배너 이미지(문구가 이미지 안에 있어 자르지 않는다) + 그 아래 한 줄 제목·가입 버튼 */}
       <section className="l3-hero" data-section="hero" data-section-index={0}>
+        {/* 모바일은 넘기는 배너 대신 세로 이미지 한 장 */}
+        <div className="l3-hero-m">
+          <Image src={bannerMobile} alt="온교회 — 고르고, 조합하고 우리 교회답게. 교회 홈페이지 · 성도관리 · 홈페이지 앱" priority sizes="(max-width: 760px) 100vw, 1px" placeholder="blur" />
+        </div>
         <LandingBannerGallery
           banners={[
             { src: bannerImage, alt: "온교회 — 고르고, 조합하고, 우리 교회답게" },
