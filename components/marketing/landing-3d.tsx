@@ -61,8 +61,8 @@ function RibbonSet({ count, minSize, maxSize, wave, unit, className }: { count: 
           <Orb
             key={i}
             tone={RIBBON_TONES[(i * 5) % RIBBON_TONES.length]}
-            className={`l3-bob${i % 3 ? ` l3-d${(i % 3) + 1}` : ""}`}
-            style={{ width: sz, height: sz, left: `calc(${(x * 100).toFixed(2)}% - ${size / 2}${unit})`, top: `calc(${Math.round(48 + Math.sin(x * Math.PI * 2.4) * wave)}px - ${size / 2}${unit})` }}
+            className={unit === "vw" ? "l3-wave" : `l3-bob${i % 3 ? ` l3-d${(i % 3) + 1}` : ""}`}
+            style={{ animationDelay: unit === "vw" ? `${(-i * 0.3).toFixed(1)}s` : undefined, width: sz, height: sz, left: `calc(${(x * 100).toFixed(2)}% - ${size / 2}${unit})`, top: `calc(${Math.round(48 + Math.sin(x * Math.PI * 2.4) * wave)}px - ${size / 2}${unit})` }}
           />
         );
       })}

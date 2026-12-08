@@ -3,6 +3,8 @@ import Link from "next/link";
 import { LandingNav } from "@/components/marketing/landing-nav";
 import { LandingFooter } from "@/components/marketing/landing-footer";
 import { HideWhenAuthed } from "@/components/marketing/hide-when-authed";
+import { ShowWhenAuthed } from "@/components/marketing/show-when-authed";
+import { buildAdminUrl } from "@/lib/site-host";
 import { ContactSticky } from "@/components/marketing/contact-sticky";
 import { SectionTracker } from "@/components/marketing/section-tracker";
 import { LandingTracker } from "@/components/marketing/landing-tracker";
@@ -441,6 +443,9 @@ export default async function LandingPage() {
           <HideWhenAuthed>
             <Link href="/signup" className="l3-btn l3-btn-dark">체험 시작하기</Link>
           </HideWhenAuthed>
+          <ShowWhenAuthed>
+            <a href={buildAdminUrl()} className="l3-btn l3-btn-dark">관리자 페이지로</a>
+          </ShowWhenAuthed>
         </div>
         <OrbRibbon />
       </section>

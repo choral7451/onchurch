@@ -3119,6 +3119,9 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 .l3-orb-white { --a: #ffffff; --b: #e7edf5; --c: #b6c3d4; }
 .l3-orb-gold { --a: #ffe3a3; --b: #f2b84b; --c: #c27f12; }
 @keyframes l3-bob { 50% { transform: translateY(-14px); } }
+/* 모바일 구슬 줄: 조금씩, 옆 구슬과 순서대로 움직여 물결처럼(이웃과 떨어지지 않게 폭을 작게) */
+@keyframes l3-wave { 50% { transform: translateY(-6px); } }
+.l3-wave { animation: l3-wave 2.4s ease-in-out infinite; }
 .l3-bob { animation: l3-bob 6s ease-in-out infinite; }
 .l3-d2 { animation-delay: -2s; } .l3-d3 { animation-delay: -4s; }
 .l3-floor { position: absolute; left: 22%; right: 22%; bottom: 8%; height: 30px; border-radius: 50%; background: radial-gradient(closest-side, rgba(20,45,90,.16), transparent); }
@@ -3323,11 +3326,9 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .l3-end-desc { font-size: 16px; margin: 16px auto 28px; }
   .l3-ribbon { height: 110px; }
   .l3-ribbon-pc { display: none; }
-  /* 구슬마다 따로 움직이면 사이가 벌어지므로 띠 전체가 함께 움직인다 */
-  .l3-ribbon-m { display: block; animation: l3-bob 6s ease-in-out infinite; }
-  .l3-ribbon-m .l3-orb { animation: none; }
+  .l3-ribbon-m { display: block; }
   .l3-sum-part:last-child { flex-basis: 100%; margin-top: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .l3-bob, .l3-cross, .l3-coin, .l3-ribbon-m { animation: none; }
+  .l3-bob, .l3-wave, .l3-cross, .l3-coin { animation: none; }
 }
