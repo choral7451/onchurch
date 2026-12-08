@@ -141,7 +141,18 @@ export function WorshipSlideEditor({ deck, onChange, onBack, newSlide, download 
   const selected = slide.elements.find((el): el is DeckText => el.kind === "text" && el.id === selectedId) ?? null;
 
   useEffect(() => {
-    thumbs.current?.children[index]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // 목록 안에서만 움직인다(scrollIntoView 는 페이지 전체까지 굴린다).
+    const list = thumbs.current;
+    const item = list?.children[index] as HTMLElement | undefined;
+    if (!list || !item) return;
+    const vertical = list.scrollHeight > list.clientHeight;
+    if (vertical) {
+      if (item.offsetTop < list.scrollTop) list.scrollTop = item.offsetTop;
+      else if (item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = item.offsetTop + item.offsetHeight - list.clientHeight;
+    } else {
+      if (item.offsetLeft < list.scrollLeft) list.scrollLeft = item.offsetLeft;
+      else if (item.offsetLeft + item.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollLeft = item.offsetLeft + item.offsetWidth - list.clientWidth;
+    }
   }, [index]);
 
   function go(next: number) {
