@@ -32,6 +32,8 @@ export const SECTION_DESIGN_IDS: readonly SectionDesignId[] = ["default", "moder
 // 추천 조합 — 관리자 '메뉴 · 홈 구성'의 '추천' 버튼과 디자인 고르기의 '베스트' 표시, 신규 가입 교회의 기본값.
 // 서버 artinfo-server onchurch-site-design.ts 의 RECOMMENDED_SITE_TEMPLATE · RECOMMENDED_SITE_DESIGN 과 맞춰 둔다(2026-12-08, 온교회 데모 조합).
 export const RECOMMENDED_SITE_TEMPLATE = "modern";
+// 추천 색: 슬레이트 · 네이비(SITE_COLOR_PRESETS 의 slate)
+export const RECOMMENDED_COLORS: SiteDesignColors = { main: "#14283d", point: "#1e3a5f" };
 export const RECOMMENDED_SECTIONS: Record<HomeSectionKey, SectionDesignId> = {
   banner: "modern",
   quick: "image-card",

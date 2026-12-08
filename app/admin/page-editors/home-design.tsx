@@ -5,6 +5,7 @@ import { DragHandle } from "@/components/admin/drag-handle";
 import { useDragSort } from "@/lib/use-drag-sort";
 import { HOME_SECTION_LABELS, type HomeSectionKey } from "@/lib/home-sections";
 import {
+  RECOMMENDED_COLORS,
   RECOMMENDED_SECTIONS,
   sectionDesignOptions,
   SITE_COLOR_PRESETS,
@@ -183,14 +184,17 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
     });
   }
 
-  // 추천 조합으로 모든 섹션 디자인을 한 번에 맞춘다(색·순서는 그대로). 템플릿 기본값과 같은 섹션은 저장하지 않는다(폴백).
+  // 추천 조합으로 모든 섹션 디자인과 색(슬레이트 · 네이비)을 한 번에 맞춘다(순서는 그대로). 템플릿 기본값과 같은 섹션은 저장하지 않는다(폴백).
   function applyRecommended() {
     setDraft((d) => ({
       ...d,
+      colors: { ...RECOMMENDED_COLORS },
       sections: Object.fromEntries(Object.entries(RECOMMENDED_SECTIONS).filter(([, id]) => id !== base)) as Draft["sections"],
     }));
   }
-  const isRecommended = draft.order.every((k) => (draft.sections[k] ?? base) === (RECOMMENDED_SECTIONS[k] ?? base));
+  const colors = draft.colors ?? TEMPLATE_COLORS[siteTemplate === "modern" ? "modern" : "default"];
+  const isRecommended = colors.main === RECOMMENDED_COLORS.main && colors.point === RECOMMENDED_COLORS.point
+    && draft.order.every((k) => (draft.sections[k] ?? base) === (RECOMMENDED_SECTIONS[k] ?? base));
 
   function setColors(colors: SiteDesignColors | null) {
     setDraft((d) => ({ ...d, colors }));
@@ -311,7 +315,7 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
               <div className="admin-section-eyebrow">MENU · HOME</div>
               <div className="admin-design-head-row">
                 <h2>메뉴 · 홈 구성</h2>
-                <button type="button" className={`btn btn-secondary admin-design-recommend ${isRecommended ? "active" : ""}`} aria-pressed={isRecommended} onClick={applyRecommended} title="모든 섹션을 추천 디자인으로 맞춰요(색·순서는 그대로)">
+                <button type="button" className={`btn btn-secondary admin-design-recommend ${isRecommended ? "active" : ""}`} aria-pressed={isRecommended} onClick={applyRecommended} title="모든 섹션 디자인과 색을 추천(슬레이트 · 네이비)으로 맞춰요(순서는 그대로)">
                   {isRecommended ? "✓ 추천 조합" : "추천 조합"}
                 </button>
               </div>
