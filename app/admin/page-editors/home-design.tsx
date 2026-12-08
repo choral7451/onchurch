@@ -8,8 +8,7 @@ import {
   RECOMMENDED_SECTIONS,
   sectionDesignOptions,
   SITE_COLOR_PRESETS,
-  SITE_COLOR_TONE_LABELS,
-  type SiteColorTone,
+  TEMPLATE_COLORS,
   baseSectionDesign,
   encodeDesignPreview,
   mixedSectionOrder,
@@ -199,9 +198,8 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
 
   // 추천 색조합 모달: 조합을 고르면 바로 초안(미리보기)에 반영하고 닫는다. 상세 색은 카드의 메인·포인트 칸에서 바로 고른다.
   const [colorModal, setColorModal] = useState(false);
-  // 색을 고르지 않았을 때 보여줄 템플릿의 실제 색(기본 템플릿 = navy, 모던 템플릿 = slate 프리셋과 같다).
-  const TEMPLATE_PRESET = SITE_COLOR_PRESETS.find((p) => p.id === (siteTemplate === "modern" ? "slate" : "navy")) ?? SITE_COLOR_PRESETS[0];
-  const DEFAULT_COLORS: SiteDesignColors = { main: TEMPLATE_PRESET.main, point: TEMPLATE_PRESET.point };
+  // 색을 고르지 않았을 때 보여줄 템플릿의 실제 색.
+  const DEFAULT_COLORS: SiteDesignColors = TEMPLATE_COLORS[siteTemplate === "modern" ? "modern" : "default"];
   function setColorPart(part: "main" | "point", value: string) {
     setDraft((d) => ({ ...d, colors: { ...(d.colors ?? DEFAULT_COLORS), [part]: value.toLowerCase() } }));
   }
@@ -255,26 +253,20 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
               <button type="button" className="admin-color-modal-close" aria-label="닫기" onClick={() => setColorModal(false)}>×</button>
             </div>
             <p className="form-hint" style={{ margin: "0 0 14px" }}>조합을 누르면 바로 미리보기에 적용됩니다. 왼쪽이 메인, 오른쪽이 포인트 색입니다.</p>
-            <button type="button" className={`admin-template-card admin-color-modal-default ${!draft.colors ? "active" : ""}`} aria-pressed={!draft.colors} onClick={() => pickPreset(null)}>
-              <span className="admin-template-name">템플릿 기본색</span>
-              <span className="admin-template-desc">{siteTemplate === "modern" ? "모던" : "기본"} 템플릿의 원래 색</span>
-            </button>
-            {(Object.keys(SITE_COLOR_TONE_LABELS) as SiteColorTone[]).map((tone) => (
-              <div key={tone} className="admin-color-modal-tone">
-                <div className="admin-color-modal-tone-label">{SITE_COLOR_TONE_LABELS[tone]}</div>
-                <div className="admin-design-presets">
-                  {SITE_COLOR_PRESETS.filter((p) => p.tone === tone).map((p) => (
-                    <button key={p.id} type="button" className={`admin-template-card ${sameColors(draft.colors, p) ? "active" : ""}`} aria-pressed={sameColors(draft.colors, p)} onClick={() => pickPreset({ main: p.main, point: p.point })}>
-                      <span className="admin-color-modal-chip" aria-hidden="true">
-                        <i style={{ background: p.main }} />
-                        <i style={{ background: p.point }} />
-                      </span>
-                      <span className="admin-template-desc">{p.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
+            <div className="admin-design-presets">
+              {SITE_COLOR_PRESETS.map((p) => (
+                <button key={p.id} type="button" className={`admin-template-card ${sameColors(draft.colors, p) ? "active" : ""}`} aria-pressed={sameColors(draft.colors, p)} onClick={() => pickPreset({ main: p.main, point: p.point })}>
+                  <span className="admin-color-modal-chip" aria-hidden="true">
+                    <i style={{ background: p.main }} />
+                    <i style={{ background: p.point }} />
+                  </span>
+                  <span className="admin-template-desc">
+                    {p.label}
+                    {p.best && <span className="admin-template-badge best">베스트</span>}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
