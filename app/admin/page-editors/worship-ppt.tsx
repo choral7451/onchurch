@@ -6,7 +6,8 @@ import { ApiError, onchurchWorshipPpt, type WorshipMaterialCatalog, type Worship
 import { isValidRange, rangeLabel, type BibleRange } from "@/lib/bible-text";
 import { clearMaterialFiles, deletePptHistory, loadMaterialFiles, loadPptHistory, MAX_HISTORY, saveMaterialFiles, savePptHistory, type WorshipPptHistory } from "@/lib/worship-material-store";
 import { addMaterials, bibleRanges, EMPTY_MATERIALS, findContent, isMaterialFile, readingNumber, slideCount, type Materials, type VerseEntry, type VerseLookup } from "@/lib/worship-materials";
-import { createWorshipPptx, downloadFile } from "@/lib/worship-pptx";
+import { blankWorshipSlide, buildWorshipDeck, downloadFile, exportWorshipDeck, type WorshipDeck } from "@/lib/worship-pptx";
+import { WorshipSlideEditor } from "./worship-slide-editor";
 import { DEFAULT_TEMPLATE_ID, SLIDE_H, SLIDE_W, worshipTemplates, type Decor, type WorshipTemplate } from "@/lib/worship-templates";
 
 // 주보(PDF·사진)를 올리면 AI 가 예배 순서를 찾아 주고, 확인·수정한 뒤 PPT 로 내려받는 화면.
@@ -146,7 +147,11 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
   const focusResult = useRef(false);
   const [view, setView] = useState<"editor" | "history">("editor");
   const [exportedName, setExportedName] = useState("");
-  const [busy, setBusy] = useState<"loading" | "reading" | "making" | null>(null);
+  const [busy, setBusy] = useState<"loading" | "reading" | "building" | "making" | null>(null);
+  // 만든 슬라이드(편집 중). edited 면 순서에서 다시 만들 때 확인한다.
+  const [deck, setDeck] = useState<WorshipDeck | null>(null);
+  const [deckEdited, setDeckEdited] = useState(false);
+  const [slideMode, setSlideMode] = useState(false);
   const [error, setError] = useState("");
   const [fileName, setFileName] = useState("");
   const [usage, setUsage] = useState<WorshipPptUsage | null>(null);
@@ -330,6 +335,8 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
       setServiceDate(res.serviceDate ?? "");
       setServices(res.services.map((s) => ({ name: s.name, rows: s.items.map(toRow) })));
       setActive(0);
+      setDeck(null);
+      setSlideMode(false);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "주보를 읽지 못했어요. 잠시 후 다시 시도해 주세요.");
     } finally {
@@ -371,24 +378,44 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
     }));
   const totalSlides = 1 + items.reduce((n, it) => n + 1 + slideCount(it.blocks), 0);
   const hasMaterials = materials.hymns.size > 0 || materials.readings.size > 0 || Boolean(materials.creed);
-  let downloadLabel = `PPT 내려받기 (${totalSlides}장)`;
-  if (busy === "making") downloadLabel = "PPT 만드는 중…";
+  let downloadLabel = `슬라이드 만들기 (${totalSlides}장)`;
+  if (busy === "building") downloadLabel = "슬라이드 만드는 중…";
   else if (needsCatalog) downloadLabel = currentCatalog ? "기본 자료를 불러오지 못했어요" : "기본 자료 불러오는 중…";
   else if (waiting.size > 0) downloadLabel = "성경 본문 불러오는 중…";
 
+  async function onBuild() {
+    if (deck && deckEdited && !window.confirm("슬라이드에서 고친 내용이 지워지고 지금 예배 순서로 다시 만들어져요. 다시 만들까요?")) {
+      setSlideMode(true);
+      return;
+    }
+    setError("");
+    setExportedName("");
+    setBusy("building");
+    try {
+      setDeck(await buildWorshipDeck({ churchName, serviceName: service.name.trim() || "예배", serviceDate, items, template, logoUrl }));
+      setDeckEdited(false);
+      setSlideMode(true);
+    } catch (e) {
+      setError(e instanceof Error && e.message.endsWith("확인해 주세요.") ? e.message : "슬라이드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function onDownload() {
+    if (!deck) return;
     setError("");
     setHistoryError("");
     setExportedName("");
     setBusy("making");
     try {
-      const { file, fileName: pptName } = await createWorshipPptx({ churchName, serviceName: service.name.trim() || "예배", serviceDate, items, template, logoUrl });
+      const { file, fileName: pptName } = await exportWorshipDeck(deck);
       downloadFile(file, pptName);
       setExportedName(pptName);
       // 마스터 사용 현황에 쓰는 횟수. 기록하지 못해도 PPT 는 그대로 쓸 수 있다.
       void onchurchWorshipPpt.recordCreated().catch(() => {});
       try {
-        await savePptHistory(churchKey, { fileName: pptName, templateName: template.name, slides: totalSlides, file });
+        await savePptHistory(churchKey, { fileName: pptName, templateName: template.name, slides: deck.slides.length, file });
         setHistory(await loadPptHistory(churchKey));
       } catch {
         setHistoryError("PPT는 만들었지만 이 브라우저에 저장하지 못했어요. 내려받은 파일을 보관해 주세요.");
@@ -473,7 +500,37 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
           )}
           {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
 
-          {service && (
+          {service && deck && slideMode && (
+            <>
+              <WorshipSlideEditor
+                deck={deck}
+                onChange={(update) => {
+                  setDeck((d) => (d ? update(d) : d));
+                  setDeckEdited(true);
+                }}
+                onBack={() => setSlideMode(false)}
+                newSlide={() => blankWorshipSlide(template)}
+                download={
+                  <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => void onDownload()}>
+                    <Icon.download aria-hidden="true" /> {busy === "making" ? "PPT 만드는 중…" : `PPT 내려받기 (${deck.slides.length}장)`}
+                  </button>
+                }
+              />
+              {exportedName && (
+                <div className="worship-ppt-export-status">
+                  <p className="form-hint" role="status">{exportedName} 다운로드를 시작했어요.</p>
+                  {historyError && <p className="form-hint" role="alert">{historyError}</p>}
+                  {!historyError && history.length > 0 && (
+                    <button type="button" className="worship-ppt-clear" onClick={() => {
+                      setView("history");
+                      document.getElementById("worship-ppt-views-start")?.focus();
+                    }}>만든 PPT 보기</button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+          {service && !(deck && slideMode) && (
             <section className="worship-ppt-result" aria-labelledby="worship-ppt-result-title">
               <div className="worship-ppt-section-heading">
                 <div>
@@ -489,7 +546,7 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
               {services.length > 1 && (
                 <div className="worship-ppt-tabs" role="group" aria-label="PPT로 만들 예배">
                   {services.map((s, i) => (
-                    <button key={i} type="button" aria-pressed={i === active} onClick={() => setActive(i)}>{s.name || `예배 ${i + 1}`}</button>
+                    <button key={i} type="button" aria-pressed={i === active} onClick={() => { setActive(i); setDeck(null); }}>{s.name || `예배 ${i + 1}`}</button>
                   ))}
                 </div>
               )}
@@ -601,22 +658,10 @@ export function WorshipPptEditor({ churchKey, churchName, logoUrl, colors }: Pro
                   <button type="button" className="worship-ppt-clear" onClick={() => setVerses((current) => new Map([...current].filter(([, v]) => !("error" in v))))}>다시 불러오기</button>
                 </p>
               )}
-              {exportedName && (
-                <div className="worship-ppt-export-status">
-                  <p className="form-hint" role="status">{exportedName} 다운로드를 시작했어요.</p>
-                  {historyError && <p className="form-hint" role="alert">{historyError}</p>}
-                  {!historyError && history.length > 0 && (
-                    <button type="button" className="worship-ppt-clear" onClick={() => {
-                      setView("history");
-                      document.getElementById("worship-ppt-views-start")?.focus();
-                    }}>만든 PPT 보기</button>
-                  )}
-                </div>
-              )}
               <div className="worship-ppt-foot">
                 <button type="button" className="btn btn-secondary" onClick={addRow}>+ 순서 추가</button>
-                <button type="button" className="btn btn-primary" disabled={busy !== null || items.length === 0 || waiting.size > 0 || needsCatalog} onClick={() => void onDownload()}>
-                  <Icon.download aria-hidden="true" /> {downloadLabel}
+                <button type="button" className="btn btn-primary" disabled={busy !== null || items.length === 0 || waiting.size > 0 || needsCatalog} onClick={() => void onBuild()}>
+                  {downloadLabel}
                 </button>
               </div>
             </section>

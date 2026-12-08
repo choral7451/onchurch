@@ -2965,6 +2965,39 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .worship-ppt-foot .btn-primary { flex: 1; }
 }
 
+/* 예배 PPT 슬라이드 편집 (worship-slide-editor.tsx) — 왼쪽 슬라이드 목록 + 가운데 큰 슬라이드 */
+.wslide { display: grid; gap: 12px; min-width: 0; margin-top: 20px; }
+.wslide-bar { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.wslide-bar > .btn { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+.wslide-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.wslide-tools button { min-width: 36px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.wslide-tools button:hover:not(:disabled) { background: var(--surface-2); }
+.wslide-tools button:disabled { opacity: .4; cursor: default; }
+.wslide-tools button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); }
+.wslide-size { min-width: 52px; color: var(--muted); font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
+.wslide-body { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 14px; align-items: start; }
+.wslide-thumbs { display: grid; gap: 10px; max-height: 72vh; margin: 0; padding: 2px 6px 2px 2px; overflow-y: auto; list-style: none; }
+.wslide-thumbs button { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 6px; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.wslide-thumbs .wslide-frame { border: 2px solid var(--line); border-radius: 6px; }
+.wslide-thumbs button[aria-current="true"] .wslide-frame { border-color: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent); }
+.wslide-thumb-num { color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.wslide-thumbs button[aria-current="true"] .wslide-thumb-num { color: var(--primary); font-weight: 700; }
+.wslide-stage { display: grid; gap: 8px; min-width: 0; }
+.wslide-stage .wslide-frame { border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgb(0 0 0 / .08); }
+.wslide-stage .form-hint { margin: 0; }
+.wslide-frame { position: relative; width: 100%; aspect-ratio: 13.33 / 7.5; overflow: hidden; background: #fff; }
+.wslide-canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; overflow: hidden; }
+.wslide-text { display: flex; flex-direction: column; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+.wslide-text-body { outline: none; border-radius: 2px; }
+.wslide-text-body[contenteditable] { cursor: text; }
+.wslide-text-body[contenteditable]:hover { box-shadow: 0 0 0 1.5pt rgb(59 130 246 / .45); }
+.wslide-text[data-selected] .wslide-text-body, .wslide-text-body[contenteditable]:focus { box-shadow: 0 0 0 2pt #3b82f6; }
+@media (max-width: 760px) {
+  .wslide-body { grid-template-columns: 1fr; }
+  .wslide-stage { order: -1; }
+  .wslide-thumbs { grid-auto-flow: column; grid-auto-columns: 132px; max-height: none; overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; }
+}
+
 /* ── 홈 섹션 추가 모양 (lib/site-design.ts sectionDesignOptions: timeline · featured · card · list · magazine) ── */
 /* 예배 · 요일 타임라인 */
 .worship-tl { border-top: 2px solid var(--primary); }
