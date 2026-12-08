@@ -47,16 +47,15 @@ export function Coin3D() {
 }
 
 const RIBBON_TONES: OrbTone[] = ["blue", "sky", "white", "navy", "blue", "sky", "gold"];
-const RIBBON_COUNT = 36;
 
-/** 마지막 CTA 아래로 구슬이 물결처럼 이어진 띠. 위치는 고정 계산이라 서버에서 그대로 그린다. */
-export function OrbRibbon() {
+/** 구슬 띠 한 벌. count 개를 고르게 놓고, 크기는 minSize~maxSize, 물결 높이는 wave(px). */
+function RibbonSet({ count, minSize, maxSize, wave, className }: { count: number; minSize: number; maxSize: number; wave: number; className: string }) {
   return (
-    <div className="l3-ribbon" aria-hidden="true">
-      {Array.from({ length: RIBBON_COUNT }, (_, i) => {
-        const x = i / (RIBBON_COUNT - 1);
-        const size = Math.round(26 + Math.abs(Math.sin(i * 1.7)) * 34);
-        const top = Math.round(48 + Math.sin(x * Math.PI * 2.4) * 34 - size / 2);
+    <div className={`l3-ribbon ${className}`} aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => {
+        const x = (i + 0.5) / count;
+        const size = Math.round(minSize + Math.abs(Math.sin(i * 1.7)) * (maxSize - minSize));
+        const top = Math.round(48 + Math.sin(x * Math.PI * 2.4) * wave - size / 2);
         return (
           <Orb
             key={i}
@@ -67,5 +66,15 @@ export function OrbRibbon() {
         );
       })}
     </div>
+  );
+}
+
+/** 마지막 CTA 아래로 구슬이 물결처럼 이어진 띠. PC 는 촘촘히, 모바일은 겹치지 않게 작고 듬성하게. */
+export function OrbRibbon() {
+  return (
+    <>
+      <RibbonSet count={36} minSize={26} maxSize={60} wave={34} className="l3-ribbon-pc" />
+      <RibbonSet count={10} minSize={20} maxSize={32} wave={20} className="l3-ribbon-m" />
+    </>
   );
 }

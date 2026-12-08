@@ -3252,6 +3252,7 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 .l3-end { position: relative; overflow: hidden; padding: 150px 0 250px; text-align: center; }
 .l3-end-desc { margin: 22px auto 36px; font-size: 18px; line-height: 1.75; color: var(--l3-ink2); }
 .l3-ribbon { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; pointer-events: none; }
+.l3-ribbon-m { display: none; }
 
 @media (max-width: 960px) {
   .l3-intro-inner { flex-direction: column; align-items: stretch; }
@@ -3310,7 +3311,8 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .l3-end { padding: 96px 0 170px; }
   .l3-end-desc { font-size: 16px; margin: 16px auto 28px; }
   .l3-ribbon { height: 110px; }
-  .l3-ribbon .l3-orb:nth-child(even) { display: none; }
+  .l3-ribbon-pc { display: none; }
+  .l3-ribbon-m { display: block; }
   .l3-sum-part:last-child { flex-basis: 100%; margin-top: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
