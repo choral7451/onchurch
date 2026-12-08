@@ -3272,8 +3272,13 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .l3-h2 { font-size: 28px; line-height: 1.35; }
   .l3-lead { margin-top: 16px; font-size: 16px; line-height: 1.8; }
   .l3-steps-head { flex-direction: column; align-items: stretch; gap: 0; }
-  .l3-steps-art { order: -1; width: auto; height: 250px; margin: -30px -20px 0; }
-  .l3-cross-stage { width: 130px; height: 176px; margin: -96px 0 0 -65px; }
+  .l3-steps-art { order: -1; width: 260px; height: 170px; margin: -24px auto 8px; }
+  .l3-cross-stage { width: 84px; height: 114px; margin: -64px 0 0 -42px; }
+  .l3-cross-layer i { border-radius: 7px; }
+  .l3-a1 { width: 54px; height: 54px; left: 8%; top: 20%; }
+  .l3-a2 { width: 72px; height: 72px; right: 6%; bottom: 8%; }
+  .l3-a3 { width: 26px; height: 26px; left: 24%; bottom: 12%; }
+  .l3-a4 { width: 20px; height: 20px; right: 24%; top: 10%; }
   .l3-steps { grid-template-columns: 1fr; margin-top: 36px; }
   .l3-step { display: grid; grid-template-columns: 52px 1fr; column-gap: 12px; padding: 22px 0; border-bottom: 1px solid var(--l3-line); }
   .l3-step-num { grid-row: span 2; font-size: 40px; }
@@ -3312,9 +3317,11 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .l3-end-desc { font-size: 16px; margin: 16px auto 28px; }
   .l3-ribbon { height: 110px; }
   .l3-ribbon-pc { display: none; }
-  .l3-ribbon-m { display: block; }
+  /* 구슬마다 따로 움직이면 사이가 벌어지므로 띠 전체가 함께 움직인다 */
+  .l3-ribbon-m { display: block; animation: l3-bob 6s ease-in-out infinite; }
+  .l3-ribbon-m .l3-orb { animation: none; }
   .l3-sum-part:last-child { flex-basis: 100%; margin-top: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .l3-bob, .l3-cross, .l3-coin { animation: none; }
+  .l3-bob, .l3-cross, .l3-coin, .l3-ribbon-m { animation: none; }
 }

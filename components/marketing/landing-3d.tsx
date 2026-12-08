@@ -49,19 +49,20 @@ export function Coin3D() {
 const RIBBON_TONES: OrbTone[] = ["blue", "sky", "white", "navy", "blue", "sky", "gold"];
 
 /** 구슬 띠 한 벌. count 개를 고르게 놓고, 크기는 minSize~maxSize, 물결 높이는 wave(px). */
-function RibbonSet({ count, minSize, maxSize, wave, className }: { count: number; minSize: number; maxSize: number; wave: number; className: string }) {
+/** unit: 크기 단위(px 또는 vw — 모바일은 화면 너비에 맞춰 이웃 구슬과 살짝 겹치게). */
+function RibbonSet({ count, minSize, maxSize, wave, unit, className }: { count: number; minSize: number; maxSize: number; wave: number; unit: "px" | "vw"; className: string }) {
   return (
     <div className={`l3-ribbon ${className}`} aria-hidden="true">
       {Array.from({ length: count }, (_, i) => {
         const x = (i + 0.5) / count;
-        const size = Math.round(minSize + Math.abs(Math.sin(i * 1.7)) * (maxSize - minSize));
-        const top = Math.round(48 + Math.sin(x * Math.PI * 2.4) * wave - size / 2);
+        const size = +(minSize + Math.abs(Math.sin(i * 1.7)) * (maxSize - minSize)).toFixed(2);
+        const sz = `${size}${unit}`;
         return (
           <Orb
             key={i}
             tone={RIBBON_TONES[(i * 5) % RIBBON_TONES.length]}
             className={`l3-bob${i % 3 ? ` l3-d${(i % 3) + 1}` : ""}`}
-            style={{ width: size, height: size, left: `calc(${(x * 100).toFixed(2)}% - ${size / 2}px)`, top }}
+            style={{ width: sz, height: sz, left: `calc(${(x * 100).toFixed(2)}% - ${size / 2}${unit})`, top: `calc(${Math.round(48 + Math.sin(x * Math.PI * 2.4) * wave)}px - ${size / 2}${unit})` }}
           />
         );
       })}
@@ -69,12 +70,12 @@ function RibbonSet({ count, minSize, maxSize, wave, className }: { count: number
   );
 }
 
-/** 마지막 CTA 아래로 구슬이 물결처럼 이어진 띠. PC 는 촘촘히, 모바일은 겹치지 않게 작고 듬성하게. */
+/** 마지막 CTA 아래로 구슬이 물결처럼 이어진 띠. PC 는 크고 촘촘히, 모바일은 화면 너비 기준으로 이웃과 살짝 겹치는 구슬 줄. */
 export function OrbRibbon() {
   return (
     <>
-      <RibbonSet count={36} minSize={26} maxSize={60} wave={34} className="l3-ribbon-pc" />
-      <RibbonSet count={10} minSize={20} maxSize={32} wave={20} className="l3-ribbon-m" />
+      <RibbonSet count={36} minSize={26} maxSize={60} wave={34} unit="px" className="l3-ribbon-pc" />
+      <RibbonSet count={16} minSize={6.6} maxSize={8.6} wave={14} unit="vw" className="l3-ribbon-m" />
     </>
   );
 }
