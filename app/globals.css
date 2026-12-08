@@ -3197,7 +3197,7 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 
 /* 맨 위 배너 + 한 줄 */
 /* 맨 위 갤러리 배너: 가운데 한 장은 아래 콘텐츠 폭, 양옆 배너가 살짝 보인다 */
-.l3-gal { --gal-w: min(1096px, calc(100vw - 64px)); --gal-gap: 16px; position: relative; padding-top: 24px; overflow: hidden; }
+.l3-gal { --gal-w: min(1096px, calc(100vw - 64px)); --gal-gap: 16px; position: relative; padding-top: 40px; overflow: hidden; }
 .l3-gal-track { position: relative; }
 .l3-gal-track::before { content: ""; display: block; width: var(--gal-w); margin: 0 auto; aspect-ratio: 16 / 9; }
 .l3-gal-slide { position: absolute; top: 0; left: 50%; width: var(--gal-w); height: 100%; overflow: hidden; border-radius: 24px; background: #ece8f7; transition: transform 0.6s ease, opacity 0.6s ease; }
