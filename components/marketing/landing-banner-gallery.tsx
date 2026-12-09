@@ -3,7 +3,7 @@
 import Image, { type StaticImageData } from "next/image";
 import { useEffect, useRef, useState } from "react";
 
-// 랜딩 맨 위 배너. 관리자 홈 배너의 '갤러리' 모양처럼 가운데 한 장, 양옆 배너가 살짝 보이고 5초마다 넘어간다.
+// 랜딩 맨 위 배너. 콘텐츠 폭으로 한 장만 보이고, 5초마다 옆 배너가 밀려 들어온다.
 
 const AUTO_ADVANCE_MS = 5000;
 const SWIPE_THRESHOLD = 40;
@@ -61,12 +61,11 @@ export function LandingBannerGallery({ banners }: { banners: { src: StaticImageD
               aria-hidden={offset !== 0}
               style={{
                 transform: `translateX(calc(-50% + ${offset} * (var(--gal-w) + var(--gal-gap))))`,
-                opacity: offset === 0 ? 1 : visible ? 0.55 : 0,
+                opacity: visible ? 1 : 0,
                 zIndex: offset === 0 ? 2 : visible ? 1 : 0,
                 // 반대편으로 넘어가는 배너는 빨리 사라지게 해 가운데를 가로질러 보이지 않게 한다.
                 transition: visible ? undefined : "transform 0.6s ease, opacity 0.15s linear",
               }}
-              onClick={offset !== 0 && visible ? () => goTo(i) : undefined}
             >
               <Image src={b.src} alt={b.alt} priority={i === 0} sizes="(max-width: 760px) 88vw, 1096px" placeholder="blur" draggable={false} />
             </div>
