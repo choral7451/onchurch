@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Script from "next/script";
 import { AuthBootstrap } from "@/components/shell/auth-bootstrap";
+import { headers } from "next/headers";
 import { resolveHost } from "@/lib/seo";
+import { ORIGINAL_PATH_HEADER, isPathModePath } from "@/lib/host";
 // 보조 폰트도 자체 호스팅(fontsource). 빌드 때 Google Fonts 를 받아오다 실패해 배포가 깨지던 문제 해결.
 // @font-face 만 선언하므로 실제로 쓰는 화면에서만 파일을 받는다(명조는 classic 템플릿 전용).
 import "@fontsource/inter-tight/400.css";
@@ -105,7 +107,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { kind } = await resolveHost();
-  const isLanding = kind === "root";
+  const isLanding = kind === "root" && !isPathModePath((await headers()).get(ORIGINAL_PATH_HEADER));
   return (
     <html lang="ko" className={pretendard.variable}>
       <body>

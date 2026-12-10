@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import type { Metadata } from "next";
 import type { PublicChurch } from "@/lib/public-site";
 import { matchCustomDomain } from "@/lib/custom-domains";
-import { ORIGINAL_PATH_HEADER, isSearchExcluded, isServiceHost, normalizeHostname } from "@/lib/host";
+import { ORIGINAL_PATH_HEADER, PATH_MODE_ORIGIN, isPathMode, isSearchExcluded, isServiceHost, normalizeHostname } from "@/lib/host";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "https://api-artinfokorea.com";
 export const ROOT_DOMAINS = ["everychurch.co.kr", "onchurch.kr"];
@@ -178,8 +178,10 @@ export async function buildChurchMetadata(
   const path = options.path ?? "";
   // 자체 도메인이 연결된 교회는 서브도메인으로 들어와도 canonical 은 대표 주소를 가리킨다 —
   // 같은 내용이 두 주소로 색인되면 검색 평가가 갈린다.
-  const canonicalOrigin = church.customDomain ? `https://${church.customDomain}` : origin;
-  const canonicalPrefix = church.customDomain ? "" : pathPrefix;
+  // 경로 방식 교회는 서브도메인으로 들어와도 canonical 이 everychurch.co.kr/{slug} 를 가리킨다.
+  const pathMode = !church.customDomain && isPathMode(church.slug);
+  const canonicalOrigin = church.customDomain ? `https://${church.customDomain}` : pathMode ? PATH_MODE_ORIGIN : origin;
+  const canonicalPrefix = church.customDomain ? "" : pathMode ? `/${church.slug}` : pathPrefix;
   const url = `${canonicalOrigin}${canonicalPrefix}${path}`;
 
   const tagline = compact(church.tagline);
@@ -257,7 +259,9 @@ export function buildChurchJsonLd(
   origin: string,
   pathPrefix: string,
 ): string {
-  const url = `${origin}${pathPrefix}`;
+  const url = !church.customDomain && isPathMode(church.slug)
+    ? `${PATH_MODE_ORIGIN}/${church.slug}`
+    : `${origin}${pathPrefix}`;
   // 교회의 공식 SNS를 sameAs로 연결 — 검색엔진이 동일 주체로 인식(신뢰도·지식패널 유리).
   const sameAs = [church.youtubeUrl, church.instagramUrl]
     .map((s) => compact(s))

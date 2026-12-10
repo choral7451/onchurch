@@ -86,6 +86,13 @@ export async function proxy(req: NextRequest, event: NextFetchEvent) {
     }
   }
 
+  if (root && !sub) {
+    // 루트 레이아웃이 경로 방식 교회 페이지(/lusc 등)에서 랜딩 전용 분석 스크립트를 빼도록 경로를 넘긴다.
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set(ORIGINAL_PATH_HEADER, `${req.nextUrl.pathname}${req.nextUrl.search}`);
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+
   return NextResponse.next();
 }
 

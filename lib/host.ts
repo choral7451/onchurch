@@ -34,3 +34,19 @@ export const SEARCH_EXCLUDED_SLUGS = ["themahanaim"];
 export function isSearchExcluded(slug: string | null | undefined): boolean {
   return !!slug && SEARCH_EXCLUDED_SLUGS.includes(slug);
 }
+
+// 네이버 색인 실험(2026-12): 11월 이후 everychurch.co.kr 새 서브도메인이 네이버에 색인되지 않아,
+// 이 교회들은 이미 색인된 루트 도메인 아래 경로(everychurch.co.kr/{slug})를 대표 주소로 쓴다.
+// 서브도메인 접속은 그대로 열리고, canonical·sitemap 만 경로 주소를 가리킨다.
+export const PATH_MODE_SLUGS = ["lusc", "gwangeun"];
+export const PATH_MODE_ORIGIN = "https://everychurch.co.kr";
+
+export function isPathMode(slug: string | null | undefined): boolean {
+  return !!slug && PATH_MODE_SLUGS.includes(slug);
+}
+
+/** 루트 도메인 요청 경로가 경로 방식 교회 페이지인지 ("/lusc", "/lusc/about") */
+export function isPathModePath(path: string | null | undefined): boolean {
+  const first = (path ?? "").split("?")[0].split("/").filter(Boolean)[0];
+  return isPathMode(first);
+}
