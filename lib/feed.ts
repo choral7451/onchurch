@@ -66,7 +66,8 @@ async function fetchSermonItems(slug: string, base: string): Promise<FeedItem[]>
       ].filter(Boolean);
       return {
         guid: `${base}/sermons#sermon-${s.id}`,
-        link: s.videoUrl || `${base}/sermons`,
+        // 네이버는 등록 사이트와 호스트가 다른 링크(유튜브 등)는 수집하지 않는다. 영상 주소는 본문에 남긴다.
+        link: `${base}/sermons`,
         title: s.title,
         category: seriesName,
         author: s.pastor,
