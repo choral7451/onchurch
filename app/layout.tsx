@@ -83,7 +83,6 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/everychurch-logo.jpeg", type: "image/jpeg" },
-      { url: "/favicon.ico" },
     ],
     apple: [{ url: "/everychurch-logo.jpeg", type: "image/jpeg" }],
     shortcut: ["/everychurch-logo.jpeg"],
