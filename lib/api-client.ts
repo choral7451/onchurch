@@ -1971,27 +1971,18 @@ export const onchurchBulletin = {
     request<Bulletin>("/onchurch/bulletins/me", { method: "PUT", auth: true, body: JSON.stringify(input) }),
 };
 
-// 주보에서 뽑은 예배 순서(예배 PPT 만들기).
-export type WorshipOrderItem = { item: string; detail: string | null; leader: string | null };
-export type WorshipOrderResult = {
-  churchName: string | null;
-  serviceDate: string | null;
-  services: { name: string; items: WorshipOrderItem[] }[];
-  remaining: number | null;
-};
-
-// 성경 본문 장절 범위(예배 PPT). results 는 요청한 ranges 와 같은 순서다.
-export type BibleRangeResult = { paragraphs: string[]; missing: string[]; truncated: boolean };
+// 마스터: 예배 PPT 성경 본문 등록 상태
 export type BibleStatus = { version: string | null; count: number };
 
 // 파일 업로드는 JSON 요청 함수(request)를 쓰지 않는다. 오래 걸릴 수 있어 만료된 토큰은 보내기 전에 갱신한다.
-async function postFile<T>(path: string, file: File, fallback: string): Promise<T> {
+async function postFile<T>(path: string, file: File, fallback: string, fields: Record<string, string> = {}): Promise<T> {
   let accessToken = getAccessToken();
   if (accessToken && isAccessTokenExpired()) {
     const refreshed = await refreshTokens();
     if (refreshed) accessToken = refreshed.accessToken;
   }
   const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) form.append(key, value);
   form.append("file", file);
   const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
@@ -2006,34 +1997,33 @@ async function postFile<T>(path: string, file: File, fallback: string): Promise<
   return body.item as T;
 }
 
-export type WorshipMaterialCatalog = {
-  readings: { number: number; paragraphs: string[] }[];
-  hymnPages: number[];
-  creed: string[];
-};
-
 export type WorshipPptUsage = {
   used?: number;
   limit: number | null;
   remaining: number | null;
 };
 
+// 주보 한 장으로 서버가 만드는 예배 PPT. 주보에 예배가 여럿이면 files 도 여럿이다.
+export type WorshipPptJob = {
+  id: number;
+  status: "pending" | "processing" | "done" | "failed";
+  bulletinName: string;
+  templateId: string;
+  files: { name: string; slides: number }[];
+  error: string | null;
+  createdAt: string;
+};
+
 export const onchurchWorshipPpt = {
   usage: () => request<WorshipPptUsage>("/onchurch/worship-ppt/usage", { auth: true, cache: "no-store" }),
-  materials: () =>
-    request<WorshipMaterialCatalog>("/onchurch/worship-ppt/materials", { auth: true, cache: "no-store" }),
-  hymnSlide: (number: number, page: number) =>
-    request<{ data: string }>(`/onchurch/worship-ppt/hymns/decrecendo-wide/${number}/${page}`, { auth: true, cache: "no-store" }),
-  extract: (file: File) => postFile<WorshipOrderResult>("/onchurch/worship-ppt/extract", file, "주보를 읽지 못했어요. 잠시 후 다시 시도해 주세요."),
-  // 한 번에 10개 범위까지. 등록된 본문이 없으면 version 이 null.
-  findVerses: (ranges: { book: number; fromChapter: number; from: number; toChapter: number; to: number | null }[]) =>
-    request<{ version: string | null; results: BibleRangeResult[] }>("/onchurch/worship-ppt/verses", {
-      method: "POST",
-      auth: true,
-      body: JSON.stringify({ ranges }),
-    }),
-  // 만든 횟수만 기록한다. PPT 내용은 보내지 않는다.
-  recordCreated: () => request<unknown>("/onchurch/worship-ppt/created", { method: "POST", auth: true }),
+  // 서버가 주보 읽기부터 PPT 까지 만든다. 화면을 닫아도 계속된다.
+  createJob: (file: File, options: { templateId: string; main: string; point: string }) =>
+    postFile<WorshipPptJob>("/onchurch/worship-ppt/jobs", file, "주보를 올리지 못했어요. 잠시 후 다시 시도해 주세요.", options),
+  listJobs: () => request<{ items: WorshipPptJob[] }>("/onchurch/worship-ppt/jobs", { auth: true, cache: "no-store" }),
+  // 5분 동안 쓸 수 있는 내려받기 주소
+  downloadUrl: (id: number, index: number) =>
+    request<{ url: string; name: string }>(`/onchurch/worship-ppt/jobs/${id}/files/${index}`, { auth: true, cache: "no-store" }),
+  deleteJob: (id: number) => request<unknown>(`/onchurch/worship-ppt/jobs/${id}/delete`, { method: "POST", auth: true }),
 };
 
 export type WorshipPptChurchUsage = {

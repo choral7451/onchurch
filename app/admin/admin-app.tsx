@@ -2718,7 +2718,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
               {activeSection === "export" && <ChurchExportPanel />}
 
               {activeSection === "worship-ppt" && slug && (
-                <WorshipPptEditor key={slug} churchKey={slug} churchName={name} logoUrl={savedLogo} colors={siteDesign?.colors ?? { main: "#1f3a5f", point: "#3b82c4" }} />
+                <WorshipPptEditor key={slug} churchKey={slug} colors={siteDesign?.colors ?? { main: "#1f3a5f", point: "#3b82c4" }} />
               )}
 
               {/* 주보 만들기 - 임시 숨김
