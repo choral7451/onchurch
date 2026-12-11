@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "@/components/icons";
 import { ApiError, onchurchWorshipPpt, type WorshipPptJob, type WorshipPptUsage } from "@/lib/api-client";
+import { WorshipPptStudio } from "@/app/admin/page-editors/worship-ppt-studio";
 import { DEFAULT_TEMPLATE_ID, SLIDE_H, SLIDE_W, worshipTemplates, type Decor, type WorshipTemplate } from "@/lib/worship-templates";
 
 // 주보(PDF·사진)를 올리면 서버가 예배 순서를 읽고 PPT 까지 만든다. 화면을 닫아도 서버에서 계속 만들고, 끝나면 목록에서 받는다.
@@ -87,7 +89,7 @@ function openDownload(url: string): void {
 
 export function WorshipPptEditor({ churchKey, colors }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
-  // 이 화면에서 올린 작업. 화면을 열어 둔 채로 끝나면 바로 내려받는다.
+  // 이 화면에서 올린 작업. 화면을 열어 둔 채로 끝나면 바로 편집 화면으로 연다.
   const startedHere = useRef(new Set<number>());
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -97,6 +99,8 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
   const [jobs, setJobs] = useState<WorshipPptJob[]>([]);
   const [jobsLoaded, setJobsLoaded] = useState(false);
   const [jobsError, setJobsError] = useState("");
+  // 웹에서 열어 보고 고치는 PPT
+  const [studio, setStudio] = useState<{ jobId: number; index: number } | null>(null);
   // 교회가 바뀌면 화면을 새로 만든다(key={slug}). 저장소를 못 쓰면 readTemplateId 가 null 을 돌려준다.
   const [templateId, setTemplateId] = useState(() => readTemplateId(churchKey) ?? DEFAULT_TEMPLATE_ID);
   const templates = worshipTemplates(colors);
@@ -118,10 +122,13 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
     onchurchWorshipPpt.listJobs()
       .then(({ items }) => {
         if (cancelled) return;
-        // 이 화면에서 올린 PPT 가 방금 완성됐으면 바로 내려받는다.
+        // 이 화면에서 올린 PPT 가 방금 완성됐으면 바로 열어 보여 준다.
         for (const job of items) {
           const before = jobsRef.current.find((p) => p.id === job.id);
-          if (job.status === "done" && (!before || inProgress(before)) && startedHere.current.delete(job.id)) void download(job, 0);
+          if (job.status === "done" && (!before || inProgress(before)) && startedHere.current.delete(job.id)) {
+            if (job.files[0]?.editable) setStudio((open) => open ?? { jobId: job.id, index: 0 });
+            else void download(job, 0);
+          }
         }
         jobsRef.current = items;
         setJobs(items);
@@ -165,7 +172,7 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
       startedHere.current.add(job.id);
       jobsRef.current = [job, ...jobsRef.current.filter((j) => j.id !== job.id)];
       setJobs(jobsRef.current);
-      setNotice("PPT를 만들고 있어요. 1~2분 걸려요. 이 화면을 닫아도 계속 만들어지고, 아래 목록에서 받을 수 있어요.");
+      setNotice("PPT를 만들고 있어요. 1~2분 걸려요. 다 되면 바로 열어 드려요. 이 화면을 닫아도 계속 만들어지고, 아래 목록에서 열 수 있어요.");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "주보를 올리지 못했어요. 잠시 후 다시 시도해 주세요.");
     } finally {
@@ -292,9 +299,16 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
                       </div>
                       <div className="worship-ppt-history-actions">
                         {job.status === "done" && job.files.map((f, i) => (
-                          <button key={i} type="button" className="btn btn-secondary" aria-label={`${f.name} 내려받기`} onClick={() => void download(job, i)}>
-                            <Icon.download aria-hidden="true" /> {job.files.length > 1 ? `${i + 1}번 받기` : "받기"}
-                          </button>
+                          <span key={i} className="worship-ppt-file-actions">
+                            {f.editable && (
+                              <button type="button" className="btn btn-primary" aria-label={`${f.name} 열어서 보기·고치기`} onClick={() => setStudio({ jobId: job.id, index: i })}>
+                                {job.files.length > 1 ? `${i + 1}번 열기` : "열기"}
+                              </button>
+                            )}
+                            <button type="button" className="btn btn-secondary" aria-label={`${f.name} 내려받기`} onClick={() => void download(job, i)}>
+                              <Icon.download aria-hidden="true" /> {job.files.length > 1 ? `${i + 1}번 받기` : "받기"}
+                            </button>
+                          </span>
                         ))}
                         {!inProgress(job) && (
                           <button type="button" className="worship-ppt-clear" aria-label={`${job.files[0]?.name ?? job.bulletinName} 삭제`} onClick={() => void onDelete(job)}>삭제</button>
@@ -308,6 +322,17 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
           </section>
         </div>
       </div>
+      {/* 화면 전체를 덮도록 body 에 띄운다. */}
+      {studio && createPortal(
+        <WorshipPptStudio
+          key={`${studio.jobId}-${studio.index}`}
+          jobId={studio.jobId}
+          index={studio.index}
+          onClose={() => setStudio(null)}
+          onSaved={() => setRefresh((r) => r + 1)}
+        />,
+        document.body,
+      )}
     </section>
   );
 }

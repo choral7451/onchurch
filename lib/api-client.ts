@@ -2009,10 +2009,34 @@ export type WorshipPptJob = {
   status: "pending" | "processing" | "done" | "failed";
   bulletinName: string;
   templateId: string;
-  files: { name: string; slides: number }[];
+  // editable: 웹에서 열어 고칠 수 있는지(편집 기능 전에 만든 파일은 false)
+  files: { name: string; slides: number; editable?: boolean }[];
   error: string | null;
   createdAt: string;
 };
+
+// 서버(worship-slides.ts)와 같은 슬라이드 데이터. 위치·크기는 인치(13.33×7.5), 글자 크기·줄 간격은 pt, 색은 # 없는 6자리.
+export type DeckPara = { text: string; bold?: boolean; after?: number };
+export type DeckBox = { x: number; y: number; w: number; h: number };
+export type DeckText = DeckBox & {
+  type: "text";
+  paras: DeckPara[];
+  size: number;
+  color: string;
+  font: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  align: "left" | "center" | "right";
+  valign: "top" | "middle" | "bottom";
+  line?: number;
+};
+// src 는 저장소 키. 화면에는 images[src] 주소로 보여 준다.
+export type DeckImage = DeckBox & { type: "image"; src: string };
+export type DeckShape = DeckBox & { type: "rect" | "roundRect"; fill?: string; line?: string; lineWidth?: number; radius?: number };
+export type DeckElement = DeckText | DeckImage | DeckShape;
+export type DeckSlide = { bg: string; elements: DeckElement[] };
+export type Deck = { version: 1; title: string; slides: DeckSlide[] };
 
 export const onchurchWorshipPpt = {
   usage: () => request<WorshipPptUsage>("/onchurch/worship-ppt/usage", { auth: true, cache: "no-store" }),
@@ -2024,6 +2048,14 @@ export const onchurchWorshipPpt = {
   downloadUrl: (id: number, index: number) =>
     request<{ url: string; name: string }>(`/onchurch/worship-ppt/jobs/${id}/files/${index}`, { auth: true, cache: "no-store" }),
   deleteJob: (id: number) => request<unknown>(`/onchurch/worship-ppt/jobs/${id}/delete`, { method: "POST", auth: true }),
+  // 웹에서 열기 — 슬라이드 데이터와 그림 주소(6시간)
+  getDeck: (id: number, index: number) =>
+    request<{ name: string; deck: Deck; images: Record<string, string> }>(`/onchurch/worship-ppt/jobs/${id}/files/${index}/deck`, { auth: true, cache: "no-store" }),
+  // 고친 슬라이드 저장. 서버가 .pptx 도 다시 만든다.
+  saveDeck: (id: number, index: number, deck: Deck) =>
+    request<{ slides: number }>(`/onchurch/worship-ppt/jobs/${id}/files/${index}/deck`, { method: "POST", auth: true, body: JSON.stringify({ deck }) }),
+  uploadImage: (id: number, index: number, file: File) =>
+    postFile<{ key: string; url: string; ratio: number }>(`/onchurch/worship-ppt/jobs/${id}/files/${index}/images`, file, "그림을 올리지 못했어요. 잠시 후 다시 시도해 주세요."),
 };
 
 export type WorshipPptChurchUsage = {
