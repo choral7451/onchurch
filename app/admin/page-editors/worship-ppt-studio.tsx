@@ -514,7 +514,7 @@ export function WorshipPptStudio({ jobId, index, onClose, onSaved }: Props) {
     const current = deckRef.current;
     if (!current) return false;
     setSaving(true);
-    setMessage({ text: "저장하고 PPT 파일을 다시 만드는 중…" });
+    setMessage({ text: "저장하는 중…" });
     try {
       await onchurchWorshipPpt.saveDeck(jobId, index, current);
       // 저장하는 동안 더 고친 게 없으면 '저장됨'으로 바꾼다.
@@ -532,8 +532,10 @@ export function WorshipPptStudio({ jobId, index, onClose, onSaved }: Props) {
 
   async function download() {
     if (dirty && !(await save())) return;
+    setMessage({ text: "PPT 파일을 준비하는 중…" });
     try {
       const { url } = await onchurchWorshipPpt.downloadUrl(jobId, index);
+      setMessage(null);
       const link = document.createElement("a");
       link.href = url;
       document.body.appendChild(link);
