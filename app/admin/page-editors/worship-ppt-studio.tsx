@@ -497,7 +497,17 @@ export function WorshipPptStudio({ jobId, index, onClose, onSaved }: Props) {
 
   /* ── 저장·받기 ── */
 
-  async function save(): Promise<boolean> {
+  // 진행 중인 저장. 저장 중에 닫기를 누르면 끝날 때까지 기다렸다 닫는다.
+  const saving$ = useRef<Promise<boolean> | null>(null);
+
+  function save(): Promise<boolean> {
+    if (saving$.current) return saving$.current;
+    const run = doSave().finally(() => { saving$.current = null; });
+    saving$.current = run;
+    return run;
+  }
+
+  async function doSave(): Promise<boolean> {
     finishEditing();
     // finishEditing 의 변경이 반영된 뒤 저장한다.
     await new Promise((r) => setTimeout(r, 0));
@@ -534,8 +544,15 @@ export function WorshipPptStudio({ jobId, index, onClose, onSaved }: Props) {
     }
   }
 
-  function close() {
+  async function close() {
     finishEditing();
+    if (saving$.current) {
+      setMessage({ text: "저장이 끝나면 닫을게요…" });
+      if (await saving$.current) {
+        onClose();
+        return;
+      }
+    }
     if (dirty && !window.confirm("저장하지 않은 변경 내용이 있어요. 저장하지 않고 닫을까요?")) return;
     onClose();
   }
@@ -612,8 +629,8 @@ export function WorshipPptStudio({ jobId, index, onClose, onSaved }: Props) {
           <button type="button" className="wps-btn" onClick={redo} disabled={future.length === 0} title="다시 실행 (Ctrl+Shift+Z)">↷</button>
           <button type="button" className="btn btn-secondary" onClick={() => setPresenting(current)} title="현재 슬라이드부터 발표 (Shift+F5)">▶ 발표</button>
           <button type="button" className="btn btn-secondary" onClick={() => void download()} disabled={saving}>받기</button>
-          <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={saving}>저장</button>
-          <button type="button" className="wps-btn" onClick={close} aria-label="닫기" title="닫기">✕</button>
+          <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
+          <button type="button" className="wps-btn" onClick={() => void close()} aria-label="닫기" title="닫기">✕</button>
         </div>
       </div>
 
