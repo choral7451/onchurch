@@ -507,7 +507,8 @@ export function WorshipPptStudio({ jobId, index, onClose, onSaved }: Props) {
     setMessage({ text: "저장하고 PPT 파일을 다시 만드는 중…" });
     try {
       await onchurchWorshipPpt.saveDeck(jobId, index, current);
-      if (deckRef.current === current) setDirty(false);
+      // 저장하는 동안 더 고친 게 없으면 '저장됨'으로 바꾼다.
+      if (deckRef.current === current || JSON.stringify(deckRef.current) === JSON.stringify(current)) setDirty(false);
       setMessage({ text: "저장했어요." });
       onSaved();
       return true;
@@ -611,7 +612,7 @@ export function WorshipPptStudio({ jobId, index, onClose, onSaved }: Props) {
           <button type="button" className="wps-btn" onClick={redo} disabled={future.length === 0} title="다시 실행 (Ctrl+Shift+Z)">↷</button>
           <button type="button" className="btn btn-secondary" onClick={() => setPresenting(current)} title="현재 슬라이드부터 발표 (Shift+F5)">▶ 발표</button>
           <button type="button" className="btn btn-secondary" onClick={() => void download()} disabled={saving}>받기</button>
-          <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={saving || !dirty}>저장</button>
+          <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={saving}>저장</button>
           <button type="button" className="wps-btn" onClick={close} aria-label="닫기" title="닫기">✕</button>
         </div>
       </div>
@@ -752,6 +753,8 @@ export function WorshipPptStudio({ jobId, index, onClose, onSaved }: Props) {
                       spellCheck={false}
                       onPointerDown={(ev) => ev.stopPropagation()}
                       onBlur={finishEditing}
+                      // 글을 치는 순간부터 저장할 내용이 있다고 보여 준다(글 상자를 떠날 때 데이터에 반영된다).
+                      onInput={() => setDirty(true)}
                       onPaste={(ev) => {
                         // 다른 곳에서 복사한 서식은 빼고 글만 넣는다.
                         ev.preventDefault();
@@ -806,11 +809,18 @@ function Presenter({ deck, images, start, onExit }: { deck: Deck; images: Record
   const [size, setSize] = useState({ w: 0, h: 0 });
   const ref = useRef<HTMLDivElement>(null);
   const atRef = useRef(at);
+  const onExitRef = useRef(onExit);
+  const countRef = useRef(deck.slides.length);
   useEffect(() => {
     atRef.current = at;
-  }, [at]);
+    onExitRef.current = onExit;
+    countRef.current = deck.slides.length;
+  });
 
+  // 처음 한 번만 전체 화면으로 띄운다. 전체 화면이 되며 창 크기가 바뀌어 편집기가 다시 그려져도
+  // 이 효과가 다시 돌면 전체 화면이 풀리고 발표가 바로 끝나 버리므로, 바뀌는 값은 ref 로 읽는다.
   useEffect(() => {
+    const onExit = (at: number) => onExitRef.current(at);
     const el = ref.current;
     el?.requestFullscreen?.().catch(() => {});
     const fit = () => setSize({ w: window.innerWidth, h: window.innerHeight });
@@ -819,10 +829,10 @@ function Presenter({ deck, images, start, onExit }: { deck: Deck; images: Record
     const exit = () => { if (!document.fullscreenElement) onExit(atRef.current); };
     document.addEventListener("fullscreenchange", exit);
     const key = (e: KeyboardEvent) => {
-      if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); setAt((a) => Math.min(deck.slides.length - 1, a + 1)); }
+      if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); setAt((a) => Math.min(countRef.current - 1, a + 1)); }
       if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); setAt((a) => Math.max(0, a - 1)); }
       if (e.key === "Home") setAt(0);
-      if (e.key === "End") setAt(deck.slides.length - 1);
+      if (e.key === "End") setAt(countRef.current - 1);
       if (e.key === "Escape") {
         e.preventDefault();
         if (document.fullscreenElement) void document.exitFullscreen();
@@ -836,7 +846,7 @@ function Presenter({ deck, images, start, onExit }: { deck: Deck; images: Record
       window.removeEventListener("keydown", key, true);
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     };
-  }, [deck.slides.length, onExit]);
+  }, []);
 
   const scale = Math.min(size.w / SLIDE_W, size.h / SLIDE_H) || 1;
   return (
