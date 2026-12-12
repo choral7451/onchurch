@@ -470,7 +470,7 @@ function EntryForm({
           method: editing.method ?? "",
           memo: editing.memo ?? "",
         }
-      : { kind: "income", date: defaultDate(month), category: categories.income[0]?.name ?? "", amount: "", person: "", method: "", memo: "" },
+      : { kind: "income", date: defaultDate(month), category: categories.income[0]?.name ?? "", amount: "", person: "", method: "현금", memo: "" },
   );
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
