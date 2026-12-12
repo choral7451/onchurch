@@ -5,12 +5,13 @@ import { createPortal } from "react-dom";
 import { Icon } from "@/components/icons";
 import { ApiError, onchurchWorshipPpt, type WorshipPptJob, type WorshipPptUsage } from "@/lib/api-client";
 import { WorshipPptStudio } from "@/app/admin/page-editors/worship-ppt-studio";
-import { DEFAULT_TEMPLATE_ID, SLIDE_H, SLIDE_W, worshipTemplates, type Decor, type WorshipTemplate } from "@/lib/worship-templates";
 
 // 주보(PDF·사진)를 올리면 서버가 예배 순서를 읽고 PPT 까지 만든다. 화면을 닫아도 서버에서 계속 만들고, 끝나면 목록에서 받는다.
 
 const BULLETIN_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 20 * 1024 * 1024;
+// PPT 는 홈페이지 색(교회 색) 템플릿으로만 만든다.
+const CHURCH_TEMPLATE_ID = "church";
 // 만드는 중인 PPT 가 있으면 이 간격으로 목록을 다시 받는다.
 const POLL_MS = 4000;
 
@@ -19,43 +20,6 @@ type Props = {
   churchKey: string;
   colors: { main: string; point: string };
 };
-
-
-function DecorShapes({ decor }: { decor: Decor[] }) {
-  return decor.map((d, i) => {
-    const box = { x: d.x, y: d.y, width: d.w, height: d.h };
-    return "fill" in d
-      ? <rect key={i} {...box} fill={`#${d.fill}`} />
-      : <rect key={i} {...box} fill="none" stroke={`#${d.line}`} strokeWidth={d.width / 72} />;
-  });
-}
-
-// 표지와 본문 슬라이드를 나란히 보여 준다. 좌표는 PPT 와 같은 인치 단위다.
-function TemplatePreview({ template, serviceName }: { template: WorshipTemplate; serviceName: string }) {
-  const { cover, page, align, left, titleFont } = template;
-  const titleX = align === "left" ? left : left + (SLIDE_W - left - 0.8) / 2;
-  const anchor = align === "left" ? "start" : "middle";
-  const family = titleFont === "바탕" ? "Batang, AppleMyungjo, 'Noto Serif KR', serif" : undefined;
-  const viewBox = `0 0 ${SLIDE_W} ${SLIDE_H}`;
-  return (
-    <span className="wppt-template-slides" aria-hidden="true">
-      <svg viewBox={viewBox}>
-        <rect width={SLIDE_W} height={SLIDE_H} fill={`#${cover.bg}`} />
-        <DecorShapes decor={cover.decor} />
-        <text x={titleX} y={3.9} textAnchor={anchor} fontSize={1.2} fontWeight={700} fontFamily={family} fill={`#${cover.title}`}>{serviceName}</text>
-      </svg>
-      <svg viewBox={viewBox}>
-        <rect width={SLIDE_W} height={SLIDE_H} fill={`#${page.bg}`} />
-        <DecorShapes decor={page.decor} />
-        <text x={0.8} y={1.5} fontSize={0.8} fontWeight={700} fontFamily={family} fill={`#${page.label}`}>교독문</text>
-        <text x={0.8} y={3.5} fontSize={0.6} fontWeight={700} fill={`#${page.label}`}>인도자</text>
-        <text x={3.4} y={3.5} fontSize={0.85} fill={`#${page.text}`}>여호와 우리 주여</text>
-        <text x={0.8} y={5.3} fontSize={0.6} fontWeight={700} fill={`#${page.label}`}>회중</text>
-        <text x={3.4} y={5.3} fontSize={0.85} fontWeight={700} fill={`#${page.text}`}>주의 이름이 온 땅에</text>
-      </svg>
-    </span>
-  );
-}
 
 const STATUS_LABEL: Record<WorshipPptJob["status"], string> = {
   pending: "만들 차례를 기다리는 중…",
@@ -92,10 +56,6 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
   const [jobsError, setJobsError] = useState("");
   // 웹에서 열어 보고 고치는 PPT
   const [studio, setStudio] = useState<{ jobId: number; index: number } | null>(null);
-  // 화면을 열 때마다 '교회 색' 템플릿으로 시작한다.
-  const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE_ID);
-  const templates = worshipTemplates(colors);
-  const template = templates.find((t) => t.id === templateId) ?? templates[0];
 
   useEffect(() => {
     let cancelled = false;
@@ -150,7 +110,7 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
     }
     setUploading(true);
     try {
-      const job = await onchurchWorshipPpt.createJob(file, { templateId: template.id, main: colors.main, point: colors.point });
+      const job = await onchurchWorshipPpt.createJob(file, { templateId: CHURCH_TEMPLATE_ID, main: colors.main, point: colors.point });
       startedHere.current.add(job.id);
       jobsRef.current = [job, ...jobsRef.current.filter((j) => j.id !== job.id)];
       setJobs(jobsRef.current);
@@ -209,21 +169,6 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
           />
 
           <div className="wppt-step">
-            <h3 className="wppt-step-title"><span aria-hidden="true">1</span>템플릿 고르기</h3>
-            <fieldset className="wppt-templates" aria-label="PPT 템플릿">
-              {templates.map((t) => (
-                <label key={t.id} className="wppt-template">
-                  <input type="radio" name="worship-ppt-template" value={t.id} checked={t.id === template.id} onChange={() => setTemplateId(t.id)} />
-                  <TemplatePreview template={t} serviceName="주일 예배" />
-                  <span className="wppt-template-name">{t.name}</span>
-                  <span className="wppt-template-hint">{t.hint}</span>
-                </label>
-              ))}
-            </fieldset>
-          </div>
-
-          <div className="wppt-step">
-            <h3 className="wppt-step-title"><span aria-hidden="true">2</span>주보 올리기</h3>
             <button
               type="button"
               className={`btn btn-primary wppt-upload${dragging ? " is-dragging" : ""}`}
@@ -265,13 +210,11 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
               <ul className="wppt-jobs">
                 {jobs.map((job) => {
                   const date = new Date(job.createdAt);
-                  const templateName = templates.find((t) => t.id === job.templateId)?.name ?? "";
                   return (
                     <li key={job.id} className="wppt-job">
                       <div className="wppt-job-head">
                         <span>
                           <time dateTime={date.toISOString()}>{date.toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" })}</time>
-                          {templateName && ` · ${templateName}`}
                         </span>
                         {!inProgress(job) && (
                           <button type="button" className="wppt-link" aria-label={`${job.files[0]?.name ?? job.bulletinName} 삭제`} onClick={() => void onDelete(job)}>삭제</button>
