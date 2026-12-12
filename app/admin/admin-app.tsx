@@ -1871,7 +1871,8 @@ export function AdminApp({ initial }: { initial: Initial }) {
                   </span>
                 </div>
               )}
-              {isTest && areaV2 !== "design" && (
+              {/* 재정 관리는 하위 항목이 하나라 화면 제목·탭(장부·연간 보고·헌금자별)만 둔다. */}
+              {isTest && areaV2 !== "design" && areaV2 !== "finance" && (
                 <div className={`admin-v2-bar ${(AREA_ITEMS[areaV2] ?? []).length <= 1 ? "single" : ""}`}>
                   <div className="admin-v2-bar-title">{AREA_META.find((a) => a.key === areaV2)?.label}</div>
                   <div className="admin-v2-tabs" role="tablist">
