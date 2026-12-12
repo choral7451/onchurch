@@ -15,21 +15,11 @@ const MAX_BYTES = 20 * 1024 * 1024;
 const POLL_MS = 4000;
 
 type Props = {
-  // 템플릿 선택을 교회별로 기억하는 키(교회 주소)
+  // 교회 주소. 교회가 바뀌면 사용량·목록을 다시 받는다.
   churchKey: string;
   colors: { main: string; point: string };
 };
 
-// 고른 템플릿은 다음에도 쓰도록 이 브라우저에 기억한다.
-const templateKey = (churchKey: string) => `onchurch-worship-template:${churchKey}`;
-
-function readTemplateId(churchKey: string): string | null {
-  try {
-    return window.localStorage.getItem(templateKey(churchKey));
-  } catch {
-    return null;
-  }
-}
 
 function DecorShapes({ decor }: { decor: Decor[] }) {
   return decor.map((d, i) => {
@@ -102,8 +92,8 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
   const [jobsError, setJobsError] = useState("");
   // 웹에서 열어 보고 고치는 PPT
   const [studio, setStudio] = useState<{ jobId: number; index: number } | null>(null);
-  // 교회가 바뀌면 화면을 새로 만든다(key={slug}). 저장소를 못 쓰면 readTemplateId 가 null 을 돌려준다.
-  const [templateId, setTemplateId] = useState(() => readTemplateId(churchKey) ?? DEFAULT_TEMPLATE_ID);
+  // 화면을 열 때마다 '교회 색' 템플릿으로 시작한다.
+  const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE_ID);
   const templates = worshipTemplates(colors);
   const template = templates.find((t) => t.id === templateId) ?? templates[0];
 
@@ -145,15 +135,6 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
     const timer = window.setTimeout(() => setRefresh((r) => r + 1), POLL_MS);
     return () => window.clearTimeout(timer);
   }, [working, jobs]);
-
-  function onTemplate(id: string) {
-    setTemplateId(id);
-    try {
-      window.localStorage.setItem(templateKey(churchKey), id);
-    } catch {
-      // 저장하지 못해도 이번 PPT 에는 고른 템플릿을 쓴다.
-    }
-  }
 
   async function onFile(file: File | undefined) {
     if (!file) return;
@@ -232,7 +213,7 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
             <fieldset className="wppt-templates" aria-label="PPT 템플릿">
               {templates.map((t) => (
                 <label key={t.id} className="wppt-template">
-                  <input type="radio" name="worship-ppt-template" value={t.id} checked={t.id === template.id} onChange={() => onTemplate(t.id)} />
+                  <input type="radio" name="worship-ppt-template" value={t.id} checked={t.id === template.id} onChange={() => setTemplateId(t.id)} />
                   <TemplatePreview template={t} serviceName="주일 예배" />
                   <span className="wppt-template-name">{t.name}</span>
                   <span className="wppt-template-hint">{t.hint}</span>
@@ -245,7 +226,7 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
             <h3 className="wppt-step-title"><span aria-hidden="true">2</span>주보 올리기</h3>
             <button
               type="button"
-              className={`wppt-drop${dragging ? " is-dragging" : ""}`}
+              className={`btn btn-primary wppt-upload${dragging ? " is-dragging" : ""}`}
               disabled={uploading}
               onClick={() => fileRef.current?.click()}
               onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
@@ -253,18 +234,16 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
               onDrop={(e) => { e.preventDefault(); setDragging(false); void onFile(e.dataTransfer.files[0]); }}
             >
               <Icon.image aria-hidden="true" />
-              <strong>{uploading ? "주보를 올리는 중…" : "주보 파일을 끌어다 놓거나 눌러서 고르세요"}</strong>
-              <span>PDF · JPG · PNG · WEBP, 최대 20MB · 1~2분이면 PPT가 완성돼요</span>
+              {uploading ? "올리는 중…" : "주보 올리기"}
             </button>
-            {usage && (
-              <p className="wppt-usage" aria-live="polite">
-                {usage.limit === null
-                  ? usage.used === undefined
-                    ? "테스트 교회 · 한도 없음"
-                    : `이번 달 ${usage.used}회 사용 · 테스트 교회 한도 없음`
-                  : `이번 달 ${usage.remaining}회 남음 · 교회당 월 ${usage.limit}회`}
-              </p>
-            )}
+            <p className="wppt-usage" aria-live="polite">
+              PDF · JPG · PNG · WEBP, 최대 20MB · 1~2분이면 완성돼요
+              {usage && ` · ${usage.limit === null
+                ? usage.used === undefined
+                  ? "테스트 교회 한도 없음"
+                  : `이번 달 ${usage.used}회 사용(테스트 교회 한도 없음)`
+                : `이번 달 ${usage.remaining}회 남음(월 ${usage.limit}회)`}`}
+            </p>
             {notice && <p className="wppt-notice" role="status">{notice}</p>}
             {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
           </div>
