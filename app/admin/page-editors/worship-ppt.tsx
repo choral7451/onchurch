@@ -48,7 +48,7 @@ function TemplatePreview({ template, serviceName }: { template: WorshipTemplate;
   const family = titleFont === "바탕" ? "Batang, AppleMyungjo, 'Noto Serif KR', serif" : undefined;
   const viewBox = `0 0 ${SLIDE_W} ${SLIDE_H}`;
   return (
-    <span className="worship-ppt-template-slides" aria-hidden="true">
+    <span className="wppt-template-slides" aria-hidden="true">
       <svg viewBox={viewBox}>
         <rect width={SLIDE_W} height={SLIDE_H} fill={`#${cover.bg}`} />
         <DecorShapes decor={cover.decor} />
@@ -92,6 +92,7 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
   // 이 화면에서 올린 작업. 화면을 열어 둔 채로 끝나면 바로 편집 화면으로 연다.
   const startedHere = useRef(new Set<number>());
   const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [usage, setUsage] = useState<WorshipPptUsage | null>(null);
@@ -213,7 +214,7 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
         <p>이번 주 주보를 PDF나 사진으로 올리면 예배 순서를 읽어 PPT를 바로 만들어 드려요. 찬송가 악보, 교독문, 사도신경도 자동으로 들어가요.</p>
       </div>
       <div className="admin-section-body">
-        <div className="worship-ppt-workspace">
+        <div className="wppt">
           <input
             ref={fileRef}
             type="file"
@@ -225,95 +226,107 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
               void onFile(file);
             }}
           />
-          <details className="worship-ppt-template-panel">
-            <summary><span>템플릿</span><strong>{template.name}</strong><Icon.arrowDown aria-hidden="true" /></summary>
-            <fieldset className="worship-ppt-templates" aria-label="PPT 템플릿">
+
+          <div className="wppt-step">
+            <h3 className="wppt-step-title"><span aria-hidden="true">1</span>템플릿 고르기</h3>
+            <fieldset className="wppt-templates" aria-label="PPT 템플릿">
               {templates.map((t) => (
-                <label key={t.id} className="worship-ppt-template">
+                <label key={t.id} className="wppt-template">
                   <input type="radio" name="worship-ppt-template" value={t.id} checked={t.id === template.id} onChange={() => onTemplate(t.id)} />
                   <TemplatePreview template={t} serviceName="주일 예배" />
-                  <span className="worship-ppt-template-name">{t.name}</span>
-                  <span className="worship-ppt-template-hint">{t.hint}</span>
+                  <span className="wppt-template-name">{t.name}</span>
+                  <span className="wppt-template-hint">{t.hint}</span>
                 </label>
               ))}
             </fieldset>
-          </details>
-          <div className="worship-ppt-upload">
-            <button type="button" className="btn btn-primary" disabled={uploading} onClick={() => fileRef.current?.click()}>
-              <Icon.image aria-hidden="true" />
-              {uploading ? "주보를 올리는 중…" : "주보 올리고 PPT 만들기"}
-            </button>
-            <div className="worship-ppt-upload-info">
-              <p className="form-hint">PDF · JPG · PNG · WEBP / 최대 20MB</p>
-              {usage && (
-                <p className="form-hint" aria-live="polite">
-                  {usage.limit === null
-                    ? usage.used === undefined
-                      ? "테스트 교회 · 한도 없음"
-                      : `이번 달 ${usage.used}회 사용 (테스트 교회 · 한도 없음)`
-                    : `이번 달 ${usage.remaining}회 남음 (교회당 월 ${usage.limit}회)`}
-                </p>
-              )}
-            </div>
           </div>
-          {notice && <p className="form-hint" role="status">{notice}</p>}
-          {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
 
-          <section className="worship-ppt-history" aria-labelledby="worship-ppt-history-title">
-            <div className="worship-ppt-section-heading">
-              <div>
-                <h3 id="worship-ppt-history-title">만든 PPT</h3>
-                <p className="form-hint">최근 30개까지 보관돼요.</p>
-              </div>
+          <div className="wppt-step">
+            <h3 className="wppt-step-title"><span aria-hidden="true">2</span>주보 올리기</h3>
+            <button
+              type="button"
+              className={`wppt-drop${dragging ? " is-dragging" : ""}`}
+              disabled={uploading}
+              onClick={() => fileRef.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => { e.preventDefault(); setDragging(false); void onFile(e.dataTransfer.files[0]); }}
+            >
+              <Icon.image aria-hidden="true" />
+              <strong>{uploading ? "주보를 올리는 중…" : "주보 파일을 끌어다 놓거나 눌러서 고르세요"}</strong>
+              <span>PDF · JPG · PNG · WEBP, 최대 20MB · 1~2분이면 PPT가 완성돼요</span>
+            </button>
+            {usage && (
+              <p className="wppt-usage" aria-live="polite">
+                {usage.limit === null
+                  ? usage.used === undefined
+                    ? "테스트 교회 · 한도 없음"
+                    : `이번 달 ${usage.used}회 사용 · 테스트 교회 한도 없음`
+                  : `이번 달 ${usage.remaining}회 남음 · 교회당 월 ${usage.limit}회`}
+              </p>
+            )}
+            {notice && <p className="wppt-notice" role="status">{notice}</p>}
+            {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
+          </div>
+
+          <section className="wppt-list" aria-labelledby="worship-ppt-history-title">
+            <div className="wppt-list-head">
+              <h3 id="worship-ppt-history-title">만든 PPT</h3>
+              <span>최근 30개 보관</span>
             </div>
             {jobsError && (
               <p className="phone-msg phone-msg-error" role="alert">
                 {jobsError}{" "}
-                <button type="button" className="worship-ppt-clear" onClick={() => setRefresh((r) => r + 1)}>다시 불러오기</button>
+                <button type="button" className="wppt-link" onClick={() => setRefresh((r) => r + 1)}>다시 불러오기</button>
               </p>
             )}
-            {!jobsLoaded && <p className="worship-ppt-empty" role="status">만든 PPT를 불러오는 중…</p>}
-            {jobsLoaded && !jobsError && jobs.length === 0 && (
-              <div className="worship-ppt-empty">
-                <Icon.clock aria-hidden="true" />
-                <p>아직 만든 PPT가 없어요. 주보를 올려 주세요.</p>
-              </div>
-            )}
+            {!jobsLoaded && <p className="wppt-empty" role="status">만든 PPT를 불러오는 중…</p>}
+            {jobsLoaded && !jobsError && jobs.length === 0 && <p className="wppt-empty">아직 만든 PPT가 없어요. 위에서 주보를 올려 주세요.</p>}
             {jobs.length > 0 && (
-              <ul>
+              <ul className="wppt-jobs">
                 {jobs.map((job) => {
                   const date = new Date(job.createdAt);
                   const templateName = templates.find((t) => t.id === job.templateId)?.name ?? "";
                   return (
-                    <li key={job.id}>
-                      <div className="worship-ppt-history-info">
-                        <strong>{job.status === "done" && job.files.length > 0 ? job.files.map((f) => f.name).join(", ") : job.bulletinName}</strong>
-                        <small>
+                    <li key={job.id} className="wppt-job">
+                      <div className="wppt-job-head">
+                        <span>
                           <time dateTime={date.toISOString()}>{date.toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" })}</time>
                           {templateName && ` · ${templateName}`}
-                          {job.status === "done"
-                            ? ` · ${job.files.reduce((n, f) => n + f.slides, 0)}장`
-                            : ` · ${STATUS_LABEL[job.status]}`}
-                        </small>
-                        {job.status === "failed" && job.error && <small role="alert">{job.error}</small>}
-                      </div>
-                      <div className="worship-ppt-history-actions">
-                        {job.status === "done" && job.files.map((f, i) => (
-                          <span key={i} className="worship-ppt-file-actions">
-                            {f.editable && (
-                              <button type="button" className="btn btn-primary" aria-label={`${f.name} 열어서 보기·고치기`} onClick={() => setStudio({ jobId: job.id, index: i })}>
-                                {job.files.length > 1 ? `${i + 1}번 열기` : "열기"}
-                              </button>
-                            )}
-                            <button type="button" className="btn btn-secondary" aria-label={`${f.name} 내려받기`} onClick={() => void download(job, i)}>
-                              <Icon.download aria-hidden="true" /> {job.files.length > 1 ? `${i + 1}번 받기` : "받기"}
-                            </button>
-                          </span>
-                        ))}
+                        </span>
                         {!inProgress(job) && (
-                          <button type="button" className="worship-ppt-clear" aria-label={`${job.files[0]?.name ?? job.bulletinName} 삭제`} onClick={() => void onDelete(job)}>삭제</button>
+                          <button type="button" className="wppt-link" aria-label={`${job.files[0]?.name ?? job.bulletinName} 삭제`} onClick={() => void onDelete(job)}>삭제</button>
                         )}
                       </div>
+                      {job.status === "done" ? (
+                        <ul className="wppt-files">
+                          {job.files.map((f, i) => (
+                            <li key={i} className="wppt-file">
+                              <span className="wppt-file-icon" aria-hidden="true">P</span>
+                              <span className="wppt-file-info">
+                                <strong>{f.name.replace(/\.pptx$/, "")}</strong>
+                                <small>{f.slides}장</small>
+                              </span>
+                              <span className="wppt-file-actions">
+                                {f.editable && (
+                                  <button type="button" className="btn btn-secondary" aria-label={`${f.name} 열어서 보기·고치기`} onClick={() => setStudio({ jobId: job.id, index: i })}>열기</button>
+                                )}
+                                <button type="button" className="wppt-icon-btn" aria-label={`${f.name} 내려받기`} title="내려받기" onClick={() => void download(job, i)}>
+                                  <Icon.download aria-hidden="true" />
+                                </button>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <div className={`wppt-job-state${job.status === "failed" ? " is-failed" : ""}`}>
+                          {inProgress(job) && <span className="wppt-spinner" aria-hidden="true" />}
+                          <span>
+                            <strong>{STATUS_LABEL[job.status]}</strong>
+                            <small>{job.status === "failed" && job.error ? job.error : job.bulletinName}</small>
+                          </span>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
