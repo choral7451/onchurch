@@ -152,7 +152,6 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
     >
       <div className="admin-section-head">
         <h2>주보로 예배 PPT 만들기</h2>
-        <p>이번 주 주보를 PDF나 사진으로 올리면 예배 순서를 읽어 PPT를 바로 만들어 드려요. 찬송가 악보, 교독문, 사도신경도 자동으로 들어가요.</p>
       </div>
       <div className="admin-section-body">
         <div className="wppt">
@@ -169,6 +168,7 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
           />
 
           <div className="wppt-step">
+            <div className="wppt-upload-row">
             <button
               type="button"
               className={`btn btn-primary wppt-upload${dragging ? " is-dragging" : ""}`}
@@ -182,13 +182,12 @@ export function WorshipPptEditor({ churchKey, colors }: Props) {
               {uploading ? "올리는 중…" : "주보 올리기"}
             </button>
             <p className="wppt-usage" aria-live="polite">
-              PDF · JPG · PNG · WEBP, 최대 20MB · 1~2분이면 완성돼요
-              {usage && ` · ${usage.limit === null
-                ? usage.used === undefined
-                  ? "테스트 교회 한도 없음"
-                  : `이번 달 ${usage.used}회 사용(테스트 교회 한도 없음)`
-                : `이번 달 ${usage.remaining}회 남음(월 ${usage.limit}회)`}`}
+              <span>PDF · JPG · PNG · WEBP, 최대 20MB · 1~2분이면 완성돼요</span>
+              {usage && (usage.limit !== null || usage.used !== undefined) && (
+                <span>{usage.limit === null ? `이번 달 ${usage.used}회 사용` : `이번 달 ${usage.remaining}회 남음 (월 ${usage.limit}회)`}</span>
+              )}
             </p>
+            </div>
             {notice && <p className="wppt-notice" role="status">{notice}</p>}
             {error && <p className="phone-msg phone-msg-error" role="alert">{error}</p>}
           </div>

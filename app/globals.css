@@ -2899,10 +2899,12 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 .admin-section.worship-ppt-section { overflow: visible; }
 .wppt { display: grid; gap: 28px; min-width: 0; }
 .wppt-step { display: grid; gap: 12px; min-width: 0; }
-.wppt-upload { justify-self: start; gap: 6px; min-height: 38px; padding: 8px 16px; font-size: 14px; }
+.wppt-upload { flex: none; gap: 6px; min-height: 38px; padding: 8px 16px; font-size: 14px; }
 .wppt-upload svg { width: 16px; height: 16px; }
 .wppt-upload.is-dragging { outline: 2px dashed var(--primary); outline-offset: 3px; }
-.wppt-usage, .wppt-notice { margin: 0; color: var(--muted); font-size: 12.5px; }
+.wppt-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.wppt-usage { display: grid; gap: 2px; margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.wppt-notice { margin: 0; color: var(--muted); font-size: 12.5px; }
 .wppt-notice { padding: 10px 12px; border-radius: 8px; background: color-mix(in oklch, var(--accent) 10%, var(--surface)); color: var(--ink-2); font-size: 13px; }
 .wppt-list { display: grid; gap: 12px; min-width: 0; padding-top: 24px; border-top: 1px solid var(--line); }
 .wppt-list-head { display: flex; align-items: baseline; gap: 8px; }
