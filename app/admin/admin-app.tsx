@@ -110,11 +110,12 @@ type NavGroup = "home" | "saints";
 
 // 테스트 교회 전용 3개 영역 사이드바(디자인 · 성도관리 · 결제). 기존 교회는 NavGroup 사이드바 그대로.
 // 페이지 내용(설교·공지·앨범…)과 교회 정보는 디자인 화면의 각 줄·'교회 정보' 카드에서 들어간다.
-type AreaKey = "design" | "saints" | "ppt" | "settings";
+type AreaKey = "design" | "saints" | "finance" | "ppt" | "settings";
 // short: 모바일 바텀 네비처럼 좁은 곳에 쓰는 이름(없으면 label).
 const AREA_META: { key: AreaKey; label: string; short?: string; icon: keyof typeof Icon }[] = [
   { key: "design", label: "홈페이지", icon: "home" },
   { key: "saints", label: "성도관리", icon: "users" },
+  { key: "finance", label: "재정 관리", short: "재정", icon: "ledger" },
   { key: "ppt", label: "주보로 PPT 만들기", short: "주보 PPT", icon: "video" },
   { key: "settings", label: "결제 · 자료", short: "결제", icon: "wallet" },
 ];
@@ -124,8 +125,10 @@ const AREA_ITEMS: Partial<Record<AreaKey, { key: SectionKey; label: string }[]>>
     { key: "saints-roster", label: "성도 명부" },
     { key: "visitations", label: "심방 관리" },
     { key: "attendance", label: "출석체크" },
-    { key: "finance", label: "재정 관리" },
     { key: "members", label: "홈페이지 회원" },
+  ],
+  finance: [
+    { key: "finance", label: "재정 관리" },
   ],
   ppt: [
     { key: "worship-ppt", label: "예배 PPT 만들기" },
@@ -149,7 +152,8 @@ function readPptFlag(key: string): boolean {
 function sectionArea(key: SectionKey): AreaKey {
   if (key === "home" || key === "home-order" || key === "logo") return "design";
   if (key.startsWith("page:") || key === "custom-page" || key === "bulletin" || key === "banners" || key === "site" || key === "contact" || key === "directions") return "design";
-  if (key === "saints-roster" || key === "visitations" || key === "attendance" || key === "finance" || key === "members") return "saints";
+  if (key === "saints-roster" || key === "visitations" || key === "attendance" || key === "members") return "saints";
+  if (key === "finance") return "finance";
   if (key === "worship-ppt") return "ppt";
   return "settings";
 }
@@ -348,7 +352,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
 
   // 5개 영역 사이드바의 영역 탭. 시작 화면은 하위 항목이 없어 바로 열고, 나머지는 첫 항목을 연다.
   function selectArea(area: AreaKey) {
-    if (area === "saints" && saintsLocked) {
+    if ((area === "saints" || area === "finance") && saintsLocked) {
       setModal("payment");
       return;
     }
@@ -356,7 +360,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
     setAreaV2(area);
     // 하위 항목은 본문 상단 탭 바에 있으므로 모바일도 바로 본문으로 들어간다.
     setMobileDetail(true);
-    const first: Record<AreaKey, SectionKey> = { design: "home-order", saints: "saints-roster", ppt: "worship-ppt", settings: "billing" };
+    const first: Record<AreaKey, SectionKey> = { design: "home-order", saints: "saints-roster", finance: "finance", ppt: "worship-ppt", settings: "billing" };
     setActiveSection(first[area]);
   }
 
@@ -1564,7 +1568,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
                     <span className="admin-sidebar-item-label">{a.label}</span>
                     {a.key === "design" && pendingInquiries > 0 && <span className="admin-sidebar-pill incomplete" title="미답변 문의">문의 {pendingInquiries}</span>}
                     {a.key === "design" && !allRequiredFilled && <span className="admin-sidebar-pill incomplete" title="필수 설정 미완료">{requiredTotal - requiredDoneCount}</span>}
-                    {a.key === "saints" && saintsLocked && <span className="admin-sidebar-pill optional">결제</span>}
+                    {(a.key === "saints" || a.key === "finance") && saintsLocked && <span className="admin-sidebar-pill optional">결제</span>}
                     {a.key === "ppt" && showPptNew && <span className="admin-sidebar-pill new">NEW</span>}
                   </button>
                 );
@@ -2743,7 +2747,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
                   <div className="admin-section-head">
                     <div className="admin-section-eyebrow">MEMBERS</div>
                     <h2>결제 후 이용할 수 있습니다</h2>
-                    <p>성도관리는 무료 체험 중이거나 결제된 교회만 이용할 수 있습니다. 아래 계좌로 입금해주시면 이용이 가능합니다.</p>
+                    <p>성도관리·재정 관리는 무료 체험 중이거나 결제된 교회만 이용할 수 있습니다. 아래 계좌로 입금해주시면 이용이 가능합니다.</p>
                   </div>
                   <div className="admin-section-body">
                     <PaymentAccountCard />
