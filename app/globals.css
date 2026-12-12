@@ -2942,7 +2942,7 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 }
 
 /* ── 예배 PPT 웹 편집기 (worship-ppt-studio.tsx) ── */
-.wps { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; background: #e9ebef; color: var(--ink); font-family: var(--font-body); }
+.wps { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; background: #e9ebef; color: var(--ink); font-family: var(--font-body); }
 .wps-top { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--primary-deep); color: #fff; }
 .wps-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .wps-state { flex: none; color: rgb(255 255 255 / 0.7); font-size: 12.5px; }
@@ -3006,10 +3006,23 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 .wps-present { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; background: #000; cursor: none; }
 .wps-present-no { position: fixed; right: 16px; bottom: 12px; color: rgb(255 255 255 / 0.35); font-size: 12px; }
 @media (max-width: 900px) {
-  .wps-body { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) 120px; }
+  .wps-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 120px; }
+  .wps-thumbs { min-width: 0; }
   .wps-thumbs { order: 2; flex-direction: row; overflow-x: auto; overflow-y: hidden; border-right: 0; border-top: 1px solid var(--line); }
   .wps-thumb-add button { margin-left: 0; width: 60px; height: 96px; }
   .wps-hint { display: none; }
+}
+/* 휴대폰: 위 줄은 한 줄에 맞추고, 편집 도구는 옆으로 밀어 보는 한 줄로 — 슬라이드가 화면 폭 안에 들어오게 */
+@media (max-width: 600px) {
+  .wps-top { gap: 6px; padding: 6px 8px; }
+  .wps-name { font-size: 14px; }
+  .wps-state { display: none; }
+  .wps-top-actions { gap: 2px; }
+  .wps-top-actions .btn { min-height: 32px; padding: 5px 9px; font-size: 12.5px; }
+  .wps-top .wps-btn { min-width: 28px; padding: 0 4px; font-size: 17px; }
+  .wps-ribbon { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .wps-ribbon::-webkit-scrollbar { display: none; }
+  .wps-group { flex: none; flex-wrap: nowrap; }
 }
 
 
