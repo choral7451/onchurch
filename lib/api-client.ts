@@ -1316,6 +1316,69 @@ export const onchurchVisitation = {
     request<unknown>(`/onchurch/visitations/me/types/${id}`, { method: "DELETE", auth: true }),
 };
 
+export type FinanceKind = "income" | "expense";
+export const FINANCE_METHODS = ["현금", "계좌이체", "카드", "기타"] as const;
+export type FinanceMethod = (typeof FINANCE_METHODS)[number];
+
+export type FinanceEntryInput = {
+  kind: FinanceKind;
+  date: string;
+  category: string;
+  amount: number;
+  person: string | null;
+  saintId: number | null;
+  method: FinanceMethod | null;
+  memo: string | null;
+};
+
+export type FinanceEntry = FinanceEntryInput & { id: number };
+export type FinanceCategory = { id: number; name: string };
+export type FinanceCategories = Record<FinanceKind, FinanceCategory[]>;
+
+export type FinanceLedger = {
+  month: string;
+  openingBalance: number;
+  /** 이 달 1일 기준 잔액 */
+  carryOver: number;
+  entries: FinanceEntry[];
+  categories: FinanceCategories;
+};
+
+export type FinanceReport = {
+  year: number;
+  carryIn: number;
+  rows: { kind: FinanceKind; category: string; months: number[]; total: number }[];
+};
+
+export type FinanceGiver = { person: string; saintId: number | null; total: number; count: number };
+
+export const onchurchFinance = {
+  ledger: (month: string) =>
+    request<FinanceLedger>(`/onchurch/finance/me/ledger?month=${encodeURIComponent(month)}`, { method: "GET", auth: true }),
+  report: (year: number) => request<FinanceReport>(`/onchurch/finance/me/report?year=${year}`, { method: "GET", auth: true }),
+  givers: (year: number) =>
+    request<{ year: number; items: FinanceGiver[] }>(`/onchurch/finance/me/givers?year=${year}`, { method: "GET", auth: true }).then(
+      (r) => r.items ?? [],
+    ),
+  create: (input: FinanceEntryInput) =>
+    request<FinanceEntry>("/onchurch/finance/me/entries", { method: "POST", auth: true, body: JSON.stringify(input) }),
+  createMany: (entries: FinanceEntryInput[]) =>
+    request<{ count: number }>("/onchurch/finance/me/entries/bulk", { method: "POST", auth: true, body: JSON.stringify({ entries }) }),
+  update: (id: number, input: FinanceEntryInput) =>
+    request<FinanceEntry>(`/onchurch/finance/me/entries/${id}`, { method: "PUT", auth: true, body: JSON.stringify(input) }),
+  remove: (id: number) => request<unknown>(`/onchurch/finance/me/entries/${id}`, { method: "DELETE", auth: true }),
+  addCategory: (kind: FinanceKind, name: string) =>
+    request<FinanceCategories>("/onchurch/finance/me/categories", { method: "POST", auth: true, body: JSON.stringify({ kind, name }) }),
+  removeCategory: (id: number) =>
+    request<FinanceCategories>(`/onchurch/finance/me/categories/${id}`, { method: "DELETE", auth: true }),
+  setOpeningBalance: (openingBalance: number) =>
+    request<{ openingBalance: number }>("/onchurch/finance/me/opening-balance", {
+      method: "PUT",
+      auth: true,
+      body: JSON.stringify({ openingBalance }),
+    }),
+};
+
 export type AttendanceSession = {
   date: string;
   serviceType: string;

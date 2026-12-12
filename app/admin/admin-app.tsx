@@ -41,6 +41,7 @@ import { CommunityEditor } from "./page-editors/community";
 import { MembersEditor } from "./page-editors/members";
 import { SaintsEditor } from "./page-editors/saints";
 import { VisitationsEditor } from "./page-editors/visitations";
+import { FinanceEditor } from "./page-editors/finance";
 import { AttendanceEditor } from "./page-editors/attendance";
 import { BannersEditor } from "./page-editors/banners";
 import { SermonsEditor } from "./page-editors/sermons";
@@ -103,7 +104,7 @@ const BOARD_DESCRIPTIONS: Record<string, string> = {
   bible: "성경 통독 · QT 가이드",
 };
 
-type SectionKey = "home" | "site" | "logo" | "contact" | "directions" | "banners" | "home-order" | "bulletin" | "billing" | "members" | "saints-roster" | "visitations" | "attendance" | "worship-ppt" | "export" | "settings" | `page:${string}` | "custom-page";
+type SectionKey = "home" | "site" | "logo" | "contact" | "directions" | "banners" | "home-order" | "bulletin" | "billing" | "members" | "saints-roster" | "visitations" | "attendance" | "finance" | "worship-ppt" | "export" | "settings" | `page:${string}` | "custom-page";
 
 type NavGroup = "home" | "saints";
 
@@ -123,6 +124,7 @@ const AREA_ITEMS: Partial<Record<AreaKey, { key: SectionKey; label: string }[]>>
     { key: "saints-roster", label: "성도 명부" },
     { key: "visitations", label: "심방 관리" },
     { key: "attendance", label: "출석체크" },
+    { key: "finance", label: "재정 관리" },
     { key: "members", label: "홈페이지 회원" },
   ],
   ppt: [
@@ -147,7 +149,7 @@ function readPptFlag(key: string): boolean {
 function sectionArea(key: SectionKey): AreaKey {
   if (key === "home" || key === "home-order" || key === "logo") return "design";
   if (key.startsWith("page:") || key === "custom-page" || key === "bulletin" || key === "banners" || key === "site" || key === "contact" || key === "directions") return "design";
-  if (key === "saints-roster" || key === "visitations" || key === "attendance" || key === "members") return "saints";
+  if (key === "saints-roster" || key === "visitations" || key === "attendance" || key === "finance" || key === "members") return "saints";
   if (key === "worship-ppt") return "ppt";
   return "settings";
 }
@@ -492,6 +494,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
     activeSection === "saints-roster" ||
     activeSection === "visitations" ||
     activeSection === "attendance" ||
+    activeSection === "finance" ||
     activeSection === "members";
 
   const [aboutFilled, setAboutFilled] = useState(false);
@@ -1824,6 +1827,14 @@ export function AdminApp({ initial }: { initial: Initial }) {
               </button>
               <button
                 type="button"
+                className={`admin-sidebar-item ${activeSection === "finance" ? "active" : ""}`}
+                onClick={() => openSection("finance")}
+              >
+                <span className="admin-sidebar-item-label">재정 관리</span>
+                <span className="admin-sidebar-pill optional">재정</span>
+              </button>
+              <button
+                type="button"
                 className={`admin-sidebar-item ${activeSection === "members" ? "active" : ""}`}
                 onClick={() => openSection("members")}
               >
@@ -2772,6 +2783,8 @@ export function AdminApp({ initial }: { initial: Initial }) {
               )}
 
               {activeSection === "attendance" && !saintsLocked && <AttendanceEditor />}
+
+              {activeSection === "finance" && !saintsLocked && <FinanceEditor />}
 
               {activePage && activePageItem && (
                 <div className="admin-page-editor">
