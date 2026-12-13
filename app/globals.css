@@ -3494,6 +3494,11 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 .fin-settings .fin-amount-input { flex: 1 1 140px; }
 .fin-neg { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .fin-settings-msg { grid-column: 1 / -1; font-size: 13px; color: var(--ink-2); }
+.fin-viewers { grid-column: 1 / -1; padding-top: 14px; border-top: 1px solid var(--line); }
+.fin-viewers-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.fin-viewer { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; font-size: 14px; }
+.fin-viewer:has(input:checked) { border-color: var(--primary); }
+.fin-viewer small { color: var(--muted); font-size: 12px; }
 
 .fin-main { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
 .fin-list { display: grid; gap: 10px; min-width: 0; }

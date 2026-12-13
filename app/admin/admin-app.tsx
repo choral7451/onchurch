@@ -23,6 +23,7 @@ import {
   saveSessionChurch,
   onchurchChurch,
   onchurchCustomPage,
+  onchurchFinance,
   onchurchInquiry,
   type CustomPage,
   onchurchPastor,
@@ -449,6 +450,16 @@ export function AdminApp({ initial }: { initial: Initial }) {
       .catch(() => { /* 조회 실패 시 표시하지 않는다 */ });
     return () => { cancelled = true; };
   }, [isTest]);
+  // 재정 관리는 교회 대표와 대표가 지정한 사람에게만 보인다(서버도 같은 기준으로 막는다).
+  const [canViewFinance, setCanViewFinance] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    onchurchFinance.access()
+      .then((a) => { if (!cancelled) setCanViewFinance(a.canView); })
+      .catch(() => { /* 모르면 보이지 않는다 */ });
+    return () => { cancelled = true; };
+  }, []);
+  const areaMeta = AREA_META.filter((a) => a.key !== "finance" || canViewFinance);
   // 홈 바로가기 커스텀 항목(제목·설명·이동 주소). 서버 저장값과 편집 중인 초안을 분리해 둔다.
   const [homeCustomLink, setHomeCustomLink] = useState<HomeCustomLink | null>(null);
   // 테스트 교회 디자인 화면의 초안: 메뉴 켜기/끄기·빠른 이동·자유 페이지 공개를 바로 저장하지 않고 모았다가
@@ -1554,7 +1565,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
             )}
 
             <div className="admin-sidebar-group admin-sidebar-areas">
-              {AREA_META.map((a) => {
+              {areaMeta.map((a) => {
                 const AreaIcon = Icon[a.icon];
                 return (
                   <button
@@ -1829,14 +1840,16 @@ export function AdminApp({ initial }: { initial: Initial }) {
                 <span className="admin-sidebar-item-label">출석체크</span>
                 <span className="admin-sidebar-pill optional">출석</span>
               </button>
-              <button
-                type="button"
-                className={`admin-sidebar-item ${activeSection === "finance" ? "active" : ""}`}
-                onClick={() => openSection("finance")}
-              >
-                <span className="admin-sidebar-item-label">재정 관리</span>
-                <span className="admin-sidebar-pill optional">재정</span>
-              </button>
+              {canViewFinance && (
+                <button
+                  type="button"
+                  className={`admin-sidebar-item ${activeSection === "finance" ? "active" : ""}`}
+                  onClick={() => openSection("finance")}
+                >
+                  <span className="admin-sidebar-item-label">재정 관리</span>
+                  <span className="admin-sidebar-pill optional">재정</span>
+                </button>
+              )}
               <button
                 type="button"
                 className={`admin-sidebar-item ${activeSection === "members" ? "active" : ""}`}
@@ -2789,7 +2802,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
 
               {activeSection === "attendance" && !saintsLocked && <AttendanceEditor />}
 
-              {activeSection === "finance" && !saintsLocked && <FinanceEditor />}
+              {activeSection === "finance" && !saintsLocked && canViewFinance && <FinanceEditor />}
 
               {activePage && activePageItem && (
                 <div className="admin-page-editor">
@@ -2882,7 +2895,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
       {/* 모바일 전용 바텀 네비게이션. 데스크톱에서는 CSS로 숨김. */}
       {isTest && (
         <nav className="admin-bottom-nav admin-bottom-nav-v2" aria-label="모바일 메뉴">
-          {AREA_META.map((a) => {
+          {areaMeta.map((a) => {
             const AreaIcon = Icon[a.icon];
             return (
               <button

@@ -1352,7 +1352,14 @@ export type FinanceReport = {
 
 export type FinanceGiver = { person: string; saintId: number | null; total: number; count: number };
 
+export type FinanceAccess = { canView: boolean; isOwner: boolean; viewerIds: number[] };
+
 export const onchurchFinance = {
+  /** 재정 메뉴를 볼 수 있는지 · 대표라면 지금 지정된 사람 */
+  access: () => request<FinanceAccess>("/onchurch/finance/me/access", { method: "GET", auth: true }),
+  /** 재정 장부를 볼 사람을 통째로 바꾼다(교회 대표만) */
+  setViewers: (userIds: number[]) =>
+    request<FinanceAccess>("/onchurch/finance/me/viewers", { method: "PUT", auth: true, body: JSON.stringify({ userIds }) }),
   ledger: (month: string) =>
     request<FinanceLedger>(`/onchurch/finance/me/ledger?month=${encodeURIComponent(month)}`, { method: "GET", auth: true }),
   report: (year: number) => request<FinanceReport>(`/onchurch/finance/me/report?year=${year}`, { method: "GET", auth: true }),
