@@ -38,7 +38,10 @@ export function isSearchExcluded(slug: string | null | undefined): boolean {
 // 네이버 색인 실험(2026-12): 11월 이후 everychurch.co.kr 새 서브도메인이 네이버에 색인되지 않아,
 // 이 교회들은 이미 색인된 루트 도메인 아래 경로(everychurch.co.kr/{slug})를 대표 주소로 쓴다.
 // 서브도메인 접속은 그대로 열리고, canonical·sitemap 만 경로 주소를 가리킨다.
-export const PATH_MODE_SLUGS = ["lusc", "gwangeun"];
+export const PATH_MODE_SLUGS = ["lusc"];
+// 경로 방식을 그만둔 교회 — everychurch.co.kr/{slug} 로 색인된 주소를 서브도메인으로 308 해 대표 주소를 되돌린다.
+// gwangeun: 2026-12-13 사용자 결정, 검색에 서브도메인 주소가 나와야 한다.
+export const PATH_MODE_RETIRED_SLUGS = ["gwangeun"];
 export const PATH_MODE_ORIGIN = "https://everychurch.co.kr";
 
 export function isPathMode(slug: string | null | undefined): boolean {

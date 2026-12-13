@@ -2,7 +2,7 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 import { KNOWN_TENANT_SLUGS } from "@/lib/tenants";
 import { matchCustomDomain } from "@/lib/custom-domains";
 import { HANDOFF_PATH } from "@/lib/auth-handoff-hosts";
-import { ORIGINAL_PATH_HEADER, normalizeHostname } from "@/lib/host";
+import { ORIGINAL_PATH_HEADER, PATH_MODE_RETIRED_SLUGS, normalizeHostname } from "@/lib/host";
 
 const RESERVED = new Set(["www", "app"]);
 
@@ -79,7 +79,7 @@ export async function proxy(req: NextRequest, event: NextFetchEvent) {
   if (root && !sub) {
     const segments = req.nextUrl.pathname.split("/").filter(Boolean);
     const first = segments[0];
-    if (first && KNOWN_SLUGS.has(first)) {
+    if (first && (KNOWN_SLUGS.has(first) || PATH_MODE_RETIRED_SLUGS.includes(first))) {
       const rest = segments.slice(1).join("/");
       const target = new URL(`https://${first}.${root}${rest ? `/${rest}` : ""}${req.nextUrl.search}`);
       return NextResponse.redirect(target, 308);
