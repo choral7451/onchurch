@@ -168,6 +168,14 @@ export type ChurchMetadataOptions = {
   extraKeywords?: string[];
 };
 
+// 우리 S3 업로드 이미지를 교회 주소 아래(/site-image/...)로 바꾼다 — S3 는 robots.txt 가 403 이라
+// 네이버가 favicon·og:image·JSON-LD 이미지를 수집 제한으로 처리한다. 다른 곳의 이미지는 그대로.
+function ownImage(base: string, src: string | null | undefined): string | undefined {
+  if (!src) return undefined;
+  const prefix = "https://artinfo.s3.ap-northeast-2.amazonaws.com/";
+  return src.startsWith(prefix) ? `${base}/site-image/${src.slice(prefix.length)}` : src;
+}
+
 export async function buildChurchMetadata(
   church: PublicChurch,
   pastor: PublicPastor | null,
@@ -199,14 +207,14 @@ export async function buildChurchMetadata(
     ...(options.extraKeywords ?? []),
   ]);
 
-  const logo = church.logoUrl ?? undefined;
+  const logo = ownImage(canonicalOrigin, church.logoUrl);
 
   // 공유(og:image)·favicon 이미지.
   // - favicon(icons): 교회 로고만 사용.
   // - 공유 이미지(og:image): 로고 → 첫 번째 배너 → 기본 배너 순으로 fallback.
   const banners = await fetchPublicBanners(church.slug);
-  const firstBanner = banners.find((b) => !b.isDefault && b.imageUrl)?.imageUrl ?? undefined;
-  const defaultBanner = banners.find((b) => b.isDefault && b.imageUrl)?.imageUrl ?? undefined;
+  const firstBanner = ownImage(canonicalOrigin, banners.find((b) => !b.isDefault && b.imageUrl)?.imageUrl);
+  const defaultBanner = ownImage(canonicalOrigin, banners.find((b) => b.isDefault && b.imageUrl)?.imageUrl);
   const shareImage = logo ?? firstBanner ?? defaultBanner;
 
   // <meta name="..."> 추가 항목. 교회별 네이버·구글 사이트 인증 코드가 있으면 해당 교회 페이지에만 주입한다.
@@ -275,8 +283,8 @@ export function buildChurchJsonLd(
     alternateName: church.eng || undefined,
     description: compact(church.tagline) || undefined,
     url,
-    image: church.logoUrl || undefined,
-    logo: church.logoUrl || undefined,
+    image: ownImage(new URL(url).origin, church.logoUrl),
+    logo: ownImage(new URL(url).origin, church.logoUrl),
     telephone: church.phone || undefined,
     email: church.email || undefined,
     address: church.address
