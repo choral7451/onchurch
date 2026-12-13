@@ -105,20 +105,43 @@ export function SmDrawer({
 export function SmMenu({ label, items }: { label: string; items: { label: string; onClick: () => void; danger?: boolean; disabled?: boolean }[] }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
+  // 표 상자(overflow: hidden) 밖으로도 보이게 화면 기준(fixed)으로 띄운다. 아래 자리가 모자라면 위로 연다.
+  const [pos, setPos] = useState<React.CSSProperties | undefined>(undefined);
 
   useEffect(() => {
     if (!open) return;
+    const close = () => { if (ref.current) ref.current.open = false; };
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) ref.current.open = false;
+      if (ref.current && !ref.current.contains(e.target as Node)) close();
     };
     document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    // 띄운 자리가 버튼에서 떨어지지 않게 스크롤·창 크기가 바뀌면 닫는다.
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
   }, [open]);
 
+  function onToggle(e: React.SyntheticEvent<HTMLDetailsElement>) {
+    const el = e.currentTarget;
+    const r = el.querySelector("summary")?.getBoundingClientRect();
+    if (el.open && r) {
+      const h = items.length * 38 + 14;
+      const right = window.innerWidth - r.right;
+      setPos(window.innerHeight - r.bottom < h + 8 && r.top > h + 8
+        ? { position: "fixed", top: "auto", bottom: window.innerHeight - r.top + 4, right }
+        : { position: "fixed", top: r.bottom + 4, right });
+    }
+    setOpen(el.open);
+  }
+
   return (
-    <details ref={ref} className="sm-menu" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} onClick={(e) => e.stopPropagation()}>
+    <details ref={ref} className="sm-menu" onToggle={onToggle} onClick={(e) => e.stopPropagation()}>
       <summary aria-label={label}>⋯</summary>
-      <div className="sm-menu-list" role="menu">
+      <div className="sm-menu-list" role="menu" style={pos}>
         {items.map((it) => (
           <button
             key={it.label}
