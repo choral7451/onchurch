@@ -27,7 +27,8 @@ function churchPageEntries(base: string, enabledPages: string[] | null | undefin
   const enabled = new Set(enabledPages ?? []);
   const isEnabled = (id: string) => enabled.size === 0 || enabled.has(id);
   const entries: MetadataRoute.Sitemap = [
-    { url: `${base}/`, lastModified: now, changeFrequency: "weekly", priority: 1.0 },
+    // 경로 방식 홈은 끝 '/' 없이 — "/lusc/" 는 "/lusc" 로 308 넘어가고 canonical 과도 달라 수집에서 빠질 수 있다.
+    { url: new URL(base).pathname.length > 1 ? base : `${base}/`, lastModified: now, changeFrequency: "weekly", priority: 1.0 },
   ];
   for (const page of TENANT_PAGES) {
     if (!isEnabled(page.id)) continue;
