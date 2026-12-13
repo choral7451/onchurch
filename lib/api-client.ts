@@ -1135,6 +1135,9 @@ export type SmsTemplate = {
 
 export type ChurchRole = "owner" | "admin" | "member";
 
+/** 교회 권한: master(모든 영역 + 결제·자료 + 권한 정하기) · site(홈페이지) · saints(성도관리) · finance(재정 관리) · ppt(주보로 PPT 만들기) */
+export type ChurchPermission = "master" | "site" | "saints" | "finance" | "ppt";
+
 export type ChurchMember = {
   id: number;
   loginId: string;
@@ -1143,6 +1146,8 @@ export type ChurchMember = {
   role: string;
   churchRole: ChurchRole;
   createdAt: string;
+  /** 만든 사람은 전부, 일반 회원은 빈 배열 */
+  permissions?: ChurchPermission[];
 };
 
 export const onchurchExport = {
@@ -1158,6 +1163,13 @@ export const onchurchChurchMember = {
     request<{ members: ChurchMember[] }>("/onchurch/church-members/me", { method: "GET", auth: true }).then(
       (r) => r.members ?? [],
     ),
+  /** 회원 권한을 통째로 정한다(교회 마스터만). 하나라도 있으면 관리자 페이지에 들어온다. */
+  setPermissions: (id: number, permissions: ChurchPermission[]) =>
+    request<{ permissions: ChurchPermission[] }>(`/onchurch/church-members/me/${id}/permissions`, {
+      method: "PUT",
+      auth: true,
+      body: JSON.stringify({ permissions }),
+    }).then((r) => r.permissions ?? []),
   changeRole: (id: number, role: "admin" | "member") =>
     request<unknown>(`/onchurch/church-members/me/${id}/role`, {
       method: "PUT",
@@ -1352,14 +1364,7 @@ export type FinanceReport = {
 
 export type FinanceGiver = { person: string; saintId: number | null; total: number; count: number };
 
-export type FinanceAccess = { canView: boolean; isOwner: boolean; viewerIds: number[] };
-
 export const onchurchFinance = {
-  /** 재정 메뉴를 볼 수 있는지 · 대표라면 지금 지정된 사람 */
-  access: () => request<FinanceAccess>("/onchurch/finance/me/access", { method: "GET", auth: true }),
-  /** 재정 장부를 볼 사람을 통째로 바꾼다(교회 대표만) */
-  setViewers: (userIds: number[]) =>
-    request<FinanceAccess>("/onchurch/finance/me/viewers", { method: "PUT", auth: true, body: JSON.stringify({ userIds }) }),
   ledger: (month: string) =>
     request<FinanceLedger>(`/onchurch/finance/me/ledger?month=${encodeURIComponent(month)}`, { method: "GET", auth: true }),
   report: (year: number) => request<FinanceReport>(`/onchurch/finance/me/report?year=${year}`, { method: "GET", auth: true }),
@@ -1435,7 +1440,7 @@ export type MyReferral = {
 export const onchurchChurch = {
   getMine: () =>
     // isTest: 교회 소유자가 테스트 계정인지 — 새 관리자 화면 등 시험 기능은 이 값이 true 인 교회에만 노출한다.
-    request<{ church: Church | null; subscription: Subscription; churchRole: ChurchRole | null; isTest?: boolean }>("/onchurch/churches/me", {
+    request<{ church: Church | null; subscription: Subscription; churchRole: ChurchRole | null; isTest?: boolean; permissions?: ChurchPermission[] }>("/onchurch/churches/me", {
       method: "GET",
       auth: true,
     }),

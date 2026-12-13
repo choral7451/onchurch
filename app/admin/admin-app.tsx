@@ -23,7 +23,6 @@ import {
   saveSessionChurch,
   onchurchChurch,
   onchurchCustomPage,
-  onchurchFinance,
   onchurchInquiry,
   type CustomPage,
   onchurchPastor,
@@ -158,6 +157,9 @@ function sectionArea(key: SectionKey): AreaKey {
   if (key === "worship-ppt") return "ppt";
   return "settings";
 }
+
+// 영역마다 필요한 권한(서버 /churches/me 의 permissions). 결제·자료는 교회 마스터만.
+const AREA_PERMISSION: Record<AreaKey, string> = { design: "site", saints: "saints", finance: "finance", ppt: "ppt", settings: "master" };
 
 function formatYMD(iso: string): string {
   const d = new Date(iso);
@@ -300,9 +302,9 @@ export function AdminApp({ initial }: { initial: Initial }) {
   // 위저드(임시비밀번호)로 생성된 계정 → 최초 진입 시 비밀번호 변경 강제.
   const [forcePwChange, setForcePwChange] = useState(false);
 
-  const [activeSection, setActiveSection] = useState<SectionKey>("site");
+  const [requestedSection, setActiveSection] = useState<SectionKey>("site");
   // 사이드바 최상위 구분: 홈페이지 / 성도관리
-  const [navGroup, setNavGroup] = useState<NavGroup>("home");
+  const [requestedNavGroup, setNavGroup] = useState<NavGroup>("home");
   // 모바일: 메뉴 목록(false) ↔ 상세 화면(true) 전환. 데스크톱은 무시되고 항상 둘 다 노출.
   const [mobileDetail, setMobileDetail] = useState(false);
 
@@ -314,7 +316,19 @@ export function AdminApp({ initial }: { initial: Initial }) {
   const [saintFocusId, setSaintFocusId] = useState<number | null>(null);
 
   // 테스트 교회 전용 5개 영역 사이드바에서 현재 펼쳐진 영역. 섹션을 열면 그 섹션의 영역으로 따라간다.
-  const [areaV2, setAreaV2] = useState<AreaKey>("design");
+  const [requestedArea, setAreaV2] = useState<AreaKey>("design");
+  // 내 권한(마스터·홈페이지·성도관리·재정 관리·주보 PPT). 불러오기 전(null)에는 막지 않는다 — 서버가 다시 막는다.
+  const [permissions, setPermissions] = useState<string[] | null>(null);
+  const canArea = (area: AreaKey) => !permissions || permissions.includes("master") || permissions.includes(AREA_PERMISSION[area]);
+  // 모바일 '설정'(계정·로그아웃)은 누구나
+  const canSection = (key: SectionKey) => key === "settings" || canArea(sectionArea(key));
+  // 맡지 않은 화면을 고르고 있으면 맡은 첫 화면을 보여 준다
+  const fallbackSection: SectionKey = canArea("design")
+    ? "home-order"
+    : canArea("saints") ? "saints-roster" : canArea("finance") ? "finance" : canArea("ppt") ? "worship-ppt" : "billing";
+  const activeSection: SectionKey = canSection(requestedSection) ? requestedSection : fallbackSection;
+  const areaV2: AreaKey = canArea(requestedArea) ? requestedArea : sectionArea(activeSection);
+  const navGroup: NavGroup = requestedNavGroup === "home" && !canArea("design") && canArea("saints") ? "saints" : requestedNavGroup;
   // 5개 영역 사이드바 접기. 접으면 아이콘만 남고, 마우스를 올리면 본문 위로 원래 폭(240px)만큼 펼쳐진다(CSS). 선택은 브라우저에 기억.
   const SIDE_COLLAPSED_KEY = "onchurch.admin.sideCollapsed";
   // 테스트 교회 모바일 상단바의 더보기(홈페이지·문의·로그아웃) 메뉴.
@@ -450,16 +464,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
       .catch(() => { /* 조회 실패 시 표시하지 않는다 */ });
     return () => { cancelled = true; };
   }, [isTest]);
-  // 재정 관리는 교회 대표와 대표가 지정한 사람에게만 보인다(서버도 같은 기준으로 막는다).
-  const [canViewFinance, setCanViewFinance] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    onchurchFinance.access()
-      .then((a) => { if (!cancelled) setCanViewFinance(a.canView); })
-      .catch(() => { /* 모르면 보이지 않는다 */ });
-    return () => { cancelled = true; };
-  }, []);
-  const areaMeta = AREA_META.filter((a) => a.key !== "finance" || canViewFinance);
+  const areaMeta = AREA_META.filter((a) => canArea(a.key));
   // 홈 바로가기 커스텀 항목(제목·설명·이동 주소). 서버 저장값과 편집 중인 초안을 분리해 둔다.
   const [homeCustomLink, setHomeCustomLink] = useState<HomeCustomLink | null>(null);
   // 테스트 교회 디자인 화면의 초안: 메뉴 켜기/끄기·빠른 이동·자유 페이지 공개를 바로 저장하지 않고 모았다가
@@ -560,6 +565,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
       try {
         const res = await onchurchChurch.getMine();
         if (cancelled) return;
+        setPermissions(res?.permissions ?? null);
         // 교회를 소유하지 않은 순수 성도(MEMBER)는 관리 콘솔 접근 불가.
         // (교회 소유자는 role과 무관하게 허용 — 기존 데이터 보호)
         if (!res?.church) {
@@ -1840,7 +1846,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
                 <span className="admin-sidebar-item-label">출석체크</span>
                 <span className="admin-sidebar-pill optional">출석</span>
               </button>
-              {canViewFinance && (
+              {canArea("finance") && (
                 <button
                   type="button"
                   className={`admin-sidebar-item ${activeSection === "finance" ? "active" : ""}`}
@@ -2802,7 +2808,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
 
               {activeSection === "attendance" && !saintsLocked && <AttendanceEditor />}
 
-              {activeSection === "finance" && !saintsLocked && canViewFinance && <FinanceEditor />}
+              {activeSection === "finance" && !saintsLocked && <FinanceEditor />}
 
               {activePage && activePageItem && (
                 <div className="admin-page-editor">

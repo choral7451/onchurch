@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ApiError, onchurchChurchMember, onchurchChurchSaint, onchurchFinance, type ChurchMember, type ChurchSaint } from "@/lib/api-client";
-import { SmAvatar, SmMenu, SmSearch } from "./sm-ui";
+import { ApiError, onchurchChurch, onchurchChurchMember, onchurchChurchSaint, type ChurchMember, type ChurchPermission, type ChurchSaint } from "@/lib/api-client";
+import { SmAvatar, SmDrawer, SmMenu, SmSearch } from "./sm-ui";
 
 type Status = "idle" | "loading" | "deleting" | "updating" | "registering";
 
@@ -12,11 +12,15 @@ function formatDate(iso: string): string {
   return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
 }
 
-const ROLE_BADGE: Record<string, { label: string; tone: string }> = {
-  owner: { label: "오너", tone: "gold" },
-  admin: { label: "관리자", tone: "accent" },
-  member: { label: "멤버", tone: "" },
-};
+// 마스터는 모든 영역 + 결제·자료 + 권한 정하기. 교회를 만든 사람(최고 마스터)은 늘 마스터이고 바꿀 수 없다.
+const PERMISSION_OPTIONS: { key: ChurchPermission; label: string; desc: string }[] = [
+  { key: "master", label: "마스터", desc: "모든 메뉴 · 결제와 자료 내려받기 · 다른 회원 권한 정하기" },
+  { key: "site", label: "홈페이지", desc: "디자인, 설교·공지·앨범 등 홈페이지 내용" },
+  { key: "saints", label: "성도관리", desc: "성도 명부, 심방, 출석, 홈페이지 회원" },
+  { key: "finance", label: "재정 관리", desc: "수입·지출 장부와 보고" },
+  { key: "ppt", label: "주보로 PPT 만들기", desc: "주보로 예배 PPT 만들기" },
+];
+const PERMISSION_LABEL = Object.fromEntries(PERMISSION_OPTIONS.map((o) => [o.key, o.label])) as Record<ChurchPermission, string>;
 
 const digits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
 
@@ -44,22 +48,25 @@ export function MembersEditor() {
   const [errMsg, setErrMsg] = useState("");
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
-  // 재정 관리를 볼 수 있는 관리자 — 교회 대표만 정한다(대표가 아니면 null 이라 칸이 안 보인다).
-  const [financeViewers, setFinanceViewers] = useState<number[] | null>(null);
+  // 내가 교회 마스터인지 — 마스터만 다른 회원의 권한을 정한다.
+  const [isMaster, setIsMaster] = useState(false);
+  // 권한 정하기 창: 대상 회원과 고르는 중인 권한
+  const [permTarget, setPermTarget] = useState<ChurchMember | null>(null);
+  const [permDraft, setPermDraft] = useState<ChurchPermission[]>([]);
 
   useEffect(() => { void load(); }, []);
 
   async function load() {
     setStatus("loading"); setErrMsg("");
     try {
-      const [m, s, fa] = await Promise.all([
+      const [m, s, me] = await Promise.all([
         onchurchChurchMember.listMine(),
         onchurchChurchSaint.listMine().catch(() => [] as ChurchSaint[]),
-        onchurchFinance.access().catch(() => null),
+        onchurchChurch.getMine().catch(() => null),
       ]);
       setMembers(m);
       setSaints(s);
-      setFinanceViewers(fa?.isOwner ? fa.viewerIds : null);
+      setIsMaster(!!me?.permissions?.includes("master"));
     } catch (err) {
       setErrMsg(err instanceof ApiError ? err.message : "회원 목록을 불러오지 못했습니다.");
     } finally {
@@ -74,29 +81,28 @@ export function MembersEditor() {
     catch (err) { setErrMsg(err instanceof ApiError ? err.message : "삭제에 실패했습니다."); setStatus("idle"); }
   }
 
-  async function changeRole(m: ChurchMember, role: "admin" | "member") {
-    const label = role === "admin" ? "관리자로 승급" : "멤버로 변경";
-    if (!confirm(`'${m.name}'(${m.loginId}) 회원을 ${label}할까요?${role === "admin" ? " 관리자는 관리자페이지에서 교회를 관리할 수 있습니다." : ""}`)) return;
-    setStatus("updating"); setErrMsg(""); setNotice("");
-    try {
-      await onchurchChurchMember.changeRole(m.id, role);
-      // 멤버로 내리면 재정 관리 권한도 함께 뺀다(남겨 둬도 관리자가 아니면 볼 수 없지만, 다시 올릴 때 저절로 생기지 않게).
-      if (role === "member" && financeViewers?.includes(m.id)) await onchurchFinance.setViewers(financeViewers.filter((id) => id !== m.id));
-      await load();
-    }
-    catch (err) { setErrMsg(err instanceof ApiError ? err.message : "등급 변경에 실패했습니다."); setStatus("idle"); }
+  function openPermissions(m: ChurchMember) {
+    setPermTarget(m);
+    setPermDraft(m.permissions ?? []);
   }
 
-  async function setFinance(m: ChurchMember, on: boolean) {
-    if (!financeViewers) return;
+  function togglePermission(key: ChurchPermission, on: boolean) {
+    setPermDraft((d) => (on ? [...d, key] : d.filter((k) => k !== key)));
+  }
+
+  async function savePermissions() {
+    if (!permTarget) return;
+    const m = permTarget;
     setStatus("updating"); setErrMsg(""); setNotice("");
     try {
-      const r = await onchurchFinance.setViewers(on ? [...financeViewers, m.id] : financeViewers.filter((id) => id !== m.id));
-      setFinanceViewers(r.viewerIds);
-      setNotice(on ? `${m.name} 님이 재정 관리를 볼 수 있어요.` : `${m.name} 님은 이제 재정 관리를 볼 수 없어요.`);
+      const saved = await onchurchChurchMember.setPermissions(m.id, permDraft);
+      setPermTarget(null);
+      setNotice(saved.length === 0
+        ? `${m.name} 님은 이제 관리자 페이지에 들어올 수 없어요.`
+        : `${m.name} 님 권한: ${saved.map((k) => PERMISSION_LABEL[k]).join(", ")}`);
+      await load();
     } catch (err) {
-      setErrMsg(err instanceof ApiError ? err.message : "재정 관리 권한을 바꾸지 못했습니다.");
-    } finally {
+      setErrMsg(err instanceof ApiError ? err.message : "권한을 바꾸지 못했습니다.");
       setStatus("idle");
     }
   }
@@ -188,17 +194,10 @@ export function MembersEditor() {
               </thead>
               <tbody>
                 {filtered.map((m) => {
-                  const role = ROLE_BADGE[m.churchRole] ?? ROLE_BADGE.member;
                   const inRoster = !!findSaint(m, saints);
+                  const perms = m.permissions ?? [];
                   const menu = m.churchRole === "owner" ? [] : [
-                    m.churchRole === "admin"
-                      ? { label: "멤버로 바꾸기", onClick: () => changeRole(m, "member"), disabled: busy }
-                      : { label: "관리자로 올리기", onClick: () => changeRole(m, "admin"), disabled: busy },
-                    ...(financeViewers && m.churchRole === "admin"
-                      ? [financeViewers.includes(m.id)
-                        ? { label: "재정 관리 권한 빼기", onClick: () => setFinance(m, false), disabled: busy }
-                        : { label: "재정 관리 맡기기", onClick: () => setFinance(m, true), disabled: busy }]
-                      : []),
+                    ...(isMaster ? [{ label: "권한 정하기", onClick: () => openPermissions(m), disabled: busy }] : []),
                     { label: "회원 삭제", onClick: () => remove(m), danger: true, disabled: busy },
                   ];
                   return (
@@ -214,8 +213,16 @@ export function MembersEditor() {
                       </td>
                       <td className="num">{m.phone || <span className="dim">—</span>}</td>
                       <td className="num opt">{formatDate(m.createdAt)}</td>
-                      <td className="opt">{m.churchRole === "member" ? <span className="dim">멤버</span> : <span className={`sm-pill ${role.tone === "gold" ? "gold" : "navy"}`}>{role.label}</span>}
-                        {m.churchRole === "admin" && financeViewers?.includes(m.id) && <span className="sm-pill green" style={{ marginLeft: 4 }}>재정</span>}
+                      <td className="opt">
+                        {m.churchRole === "owner" ? (
+                          <span className="sm-pill gold">최고 마스터</span>
+                        ) : perms.includes("master") ? (
+                          <span className="sm-pill navy">마스터</span>
+                        ) : perms.length === 0 ? (
+                          <span className="dim">회원</span>
+                        ) : (
+                          <span className="sm-perm-pills">{perms.map((k) => <span key={k} className="sm-pill">{PERMISSION_LABEL[k]}</span>)}</span>
+                        )}
                       </td>
                       <td>
                         {inRoster ? (
@@ -235,6 +242,40 @@ export function MembersEditor() {
           </div>
         )}
       </div>
+      <SmDrawer
+        open={!!permTarget}
+        title={permTarget ? `${permTarget.name} 님 권한` : "권한"}
+        onClose={() => setPermTarget(null)}
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setPermTarget(null)}>취소</button>
+            <button type="button" className="btn btn-primary" onClick={() => void savePermissions()} disabled={busy}>
+              {status === "updating" ? "저장 중..." : "저장"}
+            </button>
+          </>
+        }
+      >
+        <p className="sm-hint">하나라도 주면 관리자 페이지에 들어와 받은 메뉴만 볼 수 있어요. 모두 끄면 일반 회원이 돼요.</p>
+        <div className="sm-perm-list">
+          {PERMISSION_OPTIONS.map((o) => {
+            const viaMaster = o.key !== "master" && permDraft.includes("master");
+            return (
+              <label key={o.key} className={`sm-perm-option ${viaMaster ? "is-implied" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={viaMaster || permDraft.includes(o.key)}
+                  disabled={viaMaster}
+                  onChange={(e) => togglePermission(o.key, e.target.checked)}
+                />
+                <span>
+                  <b>{o.label}</b>
+                  <small>{viaMaster ? "마스터는 모든 메뉴를 볼 수 있어요" : o.desc}</small>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </SmDrawer>
     </section>
   );
 }

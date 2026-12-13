@@ -800,7 +800,7 @@ function Settings({
         </div>
       </div>
       {msg && <div className="fin-settings-msg">{msg}</div>}
-      <p className="fin-settings-msg sm-hint">재정 관리를 함께 볼 관리자는 교회 대표가 성도관리 › 홈페이지 회원에서 정해요.</p>
+      <p className="fin-settings-msg sm-hint">재정 관리를 함께 볼 사람은 마스터가 성도관리 › 홈페이지 회원 › 권한 정하기에서 정해요.</p>
     </div>
   );
 }

@@ -1281,6 +1281,14 @@ textarea.sm-input { height: auto; width: 100%; padding: 12px 14px; line-height: 
 
 /* "⋯" 메뉴 */
 .sm-menu { position: relative; display: inline-block; }
+.sm-perm-pills { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.sm-perm-list { display: grid; gap: 8px; margin-top: 12px; }
+.sm-perm-option { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.sm-perm-option:has(input:checked) { border-color: var(--primary); }
+.sm-perm-option input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+.sm-perm-option b { display: block; font-size: 14.5px; color: var(--ink); }
+.sm-perm-option small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.sm-perm-option.is-implied { cursor: default; opacity: 0.7; }
 .sm-menu > summary { list-style: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: var(--muted); font-size: 18px; cursor: pointer; }
 .sm-menu > summary::-webkit-details-marker { display: none; }
 .sm-menu > summary:hover, .sm-menu[open] > summary { background: var(--surface-2); color: var(--ink); }
