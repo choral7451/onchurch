@@ -82,7 +82,7 @@ export async function proxy(req: NextRequest, event: NextFetchEvent) {
     if (first && (KNOWN_SLUGS.has(first) || PATH_MODE_RETIRED_SLUGS.includes(first))) {
       const rest = segments.slice(1).join("/");
       const target = new URL(`https://${first}.${root}${rest ? `/${rest}` : ""}${req.nextUrl.search}`);
-      return NextResponse.redirect(target, 308);
+      return NextResponse.redirect(target, PATH_MODE_RETIRED_SLUGS.includes(first) ? 301 : 308);
     }
   }
 
