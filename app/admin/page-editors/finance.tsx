@@ -4,9 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   FINANCE_METHODS,
-  onchurchChurchMember,
   onchurchChurchSaint,
-  type ChurchMember,
   onchurchFinance,
   type ChurchSaint,
   type FinanceCategories,
@@ -802,64 +800,7 @@ function Settings({
         </div>
       </div>
       {msg && <div className="fin-settings-msg">{msg}</div>}
-      <Viewers />
-    </div>
-  );
-}
-
-/** 재정 장부를 볼 사람 — 교회 대표에게만 보인다. 대표는 늘 볼 수 있고, 고른 관리자만 함께 본다. */
-function Viewers() {
-  const [admins, setAdmins] = useState<ChurchMember[] | null>(null);
-  const [ids, setIds] = useState<number[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([onchurchFinance.access(), onchurchChurchMember.listMine()])
-      .then(([a, members]) => {
-        if (cancelled || !a.isOwner) return;
-        setIds(a.viewerIds);
-        setAdmins(members.filter((m) => m.churchRole === "admin"));
-      })
-      .catch(() => { /* 못 불러오면 칸을 보이지 않는다 */ });
-    return () => { cancelled = true; };
-  }, []);
-
-  if (!admins) return null;
-
-  async function toggle(id: number, on: boolean) {
-    const next = on ? [...ids, id] : ids.filter((x) => x !== id);
-    setBusy(true);
-    setMsg("");
-    try {
-      const r = await onchurchFinance.setViewers(next);
-      setIds(r.viewerIds);
-    } catch (e) {
-      setMsg(errText(e, "저장하지 못했어요."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="fin-settings-col fin-viewers">
-      <h4>재정 관리를 볼 수 있는 사람</h4>
-      <p className="sm-hint">교회 대표는 늘 볼 수 있어요. 고른 사람만 함께 보고 적을 수 있고, 다른 관리자에게는 재정 관리 메뉴가 보이지 않아요.</p>
-      {admins.length === 0 ? (
-        <p className="sm-hint">아직 관리자가 없어요. 성도관리 › 홈페이지 회원에서 관리자로 올린 회원을 여기서 고를 수 있어요.</p>
-      ) : (
-        <div className="fin-viewers-list">
-          {admins.map((m) => (
-            <label key={m.id} className="fin-viewer">
-              <input type="checkbox" checked={ids.includes(m.id)} disabled={busy} onChange={(e) => void toggle(m.id, e.target.checked)} />
-              <span>{m.name}</span>
-              <small>{m.loginId}</small>
-            </label>
-          ))}
-        </div>
-      )}
-      {msg && <div className="fin-settings-msg">{msg}</div>}
+      <p className="fin-settings-msg sm-hint">재정 관리를 함께 볼 관리자는 교회 대표가 성도관리 › 홈페이지 회원에서 정해요.</p>
     </div>
   );
 }

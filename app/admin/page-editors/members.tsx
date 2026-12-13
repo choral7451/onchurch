@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ApiError, onchurchChurchMember, onchurchChurchSaint, type ChurchMember, type ChurchSaint } from "@/lib/api-client";
+import { ApiError, onchurchChurchMember, onchurchChurchSaint, onchurchFinance, type ChurchMember, type ChurchSaint } from "@/lib/api-client";
 import { SmAvatar, SmMenu, SmSearch } from "./sm-ui";
 
 type Status = "idle" | "loading" | "deleting" | "updating" | "registering";
@@ -44,15 +44,22 @@ export function MembersEditor() {
   const [errMsg, setErrMsg] = useState("");
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
+  // 재정 관리를 볼 수 있는 관리자 — 교회 대표만 정한다(대표가 아니면 null 이라 칸이 안 보인다).
+  const [financeViewers, setFinanceViewers] = useState<number[] | null>(null);
 
   useEffect(() => { void load(); }, []);
 
   async function load() {
     setStatus("loading"); setErrMsg("");
     try {
-      const [m, s] = await Promise.all([onchurchChurchMember.listMine(), onchurchChurchSaint.listMine().catch(() => [] as ChurchSaint[])]);
+      const [m, s, fa] = await Promise.all([
+        onchurchChurchMember.listMine(),
+        onchurchChurchSaint.listMine().catch(() => [] as ChurchSaint[]),
+        onchurchFinance.access().catch(() => null),
+      ]);
       setMembers(m);
       setSaints(s);
+      setFinanceViewers(fa?.isOwner ? fa.viewerIds : null);
     } catch (err) {
       setErrMsg(err instanceof ApiError ? err.message : "회원 목록을 불러오지 못했습니다.");
     } finally {
@@ -71,8 +78,27 @@ export function MembersEditor() {
     const label = role === "admin" ? "관리자로 승급" : "멤버로 변경";
     if (!confirm(`'${m.name}'(${m.loginId}) 회원을 ${label}할까요?${role === "admin" ? " 관리자는 관리자페이지에서 교회를 관리할 수 있습니다." : ""}`)) return;
     setStatus("updating"); setErrMsg(""); setNotice("");
-    try { await onchurchChurchMember.changeRole(m.id, role); await load(); }
+    try {
+      await onchurchChurchMember.changeRole(m.id, role);
+      // 멤버로 내리면 재정 관리 권한도 함께 뺀다(남겨 둬도 관리자가 아니면 볼 수 없지만, 다시 올릴 때 저절로 생기지 않게).
+      if (role === "member" && financeViewers?.includes(m.id)) await onchurchFinance.setViewers(financeViewers.filter((id) => id !== m.id));
+      await load();
+    }
     catch (err) { setErrMsg(err instanceof ApiError ? err.message : "등급 변경에 실패했습니다."); setStatus("idle"); }
+  }
+
+  async function setFinance(m: ChurchMember, on: boolean) {
+    if (!financeViewers) return;
+    setStatus("updating"); setErrMsg(""); setNotice("");
+    try {
+      const r = await onchurchFinance.setViewers(on ? [...financeViewers, m.id] : financeViewers.filter((id) => id !== m.id));
+      setFinanceViewers(r.viewerIds);
+      setNotice(on ? `${m.name} 님이 재정 관리를 볼 수 있어요.` : `${m.name} 님은 이제 재정 관리를 볼 수 없어요.`);
+    } catch (err) {
+      setErrMsg(err instanceof ApiError ? err.message : "재정 관리 권한을 바꾸지 못했습니다.");
+    } finally {
+      setStatus("idle");
+    }
   }
 
   /** 회원의 이름·연락처로 성도 명부에 새 성도를 만든다. 나머지 정보는 성도 명부에서 채운다. */
@@ -168,6 +194,11 @@ export function MembersEditor() {
                     m.churchRole === "admin"
                       ? { label: "멤버로 바꾸기", onClick: () => changeRole(m, "member"), disabled: busy }
                       : { label: "관리자로 올리기", onClick: () => changeRole(m, "admin"), disabled: busy },
+                    ...(financeViewers && m.churchRole === "admin"
+                      ? [financeViewers.includes(m.id)
+                        ? { label: "재정 관리 권한 빼기", onClick: () => setFinance(m, false), disabled: busy }
+                        : { label: "재정 관리 맡기기", onClick: () => setFinance(m, true), disabled: busy }]
+                      : []),
                     { label: "회원 삭제", onClick: () => remove(m), danger: true, disabled: busy },
                   ];
                   return (
@@ -183,7 +214,9 @@ export function MembersEditor() {
                       </td>
                       <td className="num">{m.phone || <span className="dim">—</span>}</td>
                       <td className="num opt">{formatDate(m.createdAt)}</td>
-                      <td className="opt">{m.churchRole === "member" ? <span className="dim">멤버</span> : <span className={`sm-pill ${role.tone === "gold" ? "gold" : "navy"}`}>{role.label}</span>}</td>
+                      <td className="opt">{m.churchRole === "member" ? <span className="dim">멤버</span> : <span className={`sm-pill ${role.tone === "gold" ? "gold" : "navy"}`}>{role.label}</span>}
+                        {m.churchRole === "admin" && financeViewers?.includes(m.id) && <span className="sm-pill green" style={{ marginLeft: 4 }}>재정</span>}
+                      </td>
                       <td>
                         {inRoster ? (
                           <span className="sm-pill green">등록됨</span>
