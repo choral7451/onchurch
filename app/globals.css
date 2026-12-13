@@ -3590,3 +3590,6 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .fin-list-tools .sm-search { width: 100%; }
   .fin-bar-end { margin-left: 0; }
 }
+
+/* 화면에는 안 보이고 검색엔진·화면 읽기 프로그램에만 읽히는 글 */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

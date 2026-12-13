@@ -50,10 +50,14 @@ export default async function TenantHome({ params, searchParams }: { params: Pro
       }
     : church;
 
+  // 홈에는 보이는 제목 태그가 없어(히어로는 배너 제목, 교회 이름은 모든 페이지 공통 머리글) 검색엔진·화면 읽기용 h1 을 둔다.
+  const heading = <h1 className="sr-only">{church.name}</h1>;
+
   // 디자인 설정(섹션별 기본/모던·색)이 있는 교회만 섞어 그린다. 미설정 교회는 아래 기존 경로 그대로(영향 없음).
   if (siteDesign || preview) {
     return (
       <>
+        {heading}
         {preview && <SiteColorStyle colors={siteDesign?.colors} />}
         <MixedHome church={previewChurch} tenant={tenant} lang={lang} pathPrefix={pathPrefix} design={siteDesign} order={preview?.order ?? church.homeSectionOrder} />
       </>
@@ -63,7 +67,17 @@ export default async function TenantHome({ params, searchParams }: { params: Pro
   // 레지스트리에 등록된 템플릿이면 해당 홈으로 렌더. 미지정/미등록 값은 기본(default) 홈으로 폴백.
   const TemplateHome = resolveTemplateHome(church.siteTemplate);
   if (TemplateHome) {
-    return <TemplateHome church={church} tenant={tenant} lang={lang} pathPrefix={pathPrefix} />;
+    return (
+      <>
+        {heading}
+        <TemplateHome church={church} tenant={tenant} lang={lang} pathPrefix={pathPrefix} />
+      </>
+    );
   }
-  return <DefaultHome church={church} tenant={tenant} lang={lang} pathPrefix={pathPrefix} />;
+  return (
+    <>
+      {heading}
+      <DefaultHome church={church} tenant={tenant} lang={lang} pathPrefix={pathPrefix} />
+    </>
+  );
 }
