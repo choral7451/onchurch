@@ -868,15 +868,36 @@ function Presenter({ deck, images, start, onExit }: { deck: Deck; images: Record
   }, []);
 
   const scale = Math.min(size.w / SLIDE_W, size.h / SLIDE_H) || 1;
+  const next = () => setAt((a) => Math.min(deck.slides.length - 1, a + 1));
+  const prev = () => setAt((a) => Math.max(0, a - 1));
+  // 휴대폰에는 Esc 가 없고 아이폰은 전체 화면도 안 돼서, 화면 오른쪽 위 ✕ 로 끝낸다.
+  const end = () => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => onExit(at));
+    else onExit(at);
+  };
+  const touchX = useRef<number | null>(null);
   return (
     <div
       ref={ref}
       className="wps-present"
-      onClick={() => setAt((a) => Math.min(deck.slides.length - 1, a + 1))}
-      onContextMenu={(e) => { e.preventDefault(); setAt((a) => Math.max(0, a - 1)); }}
+      // 화면 왼쪽 3분의 1을 누르면 앞 장, 나머지는 다음 장
+      onClick={(e) => (e.clientX < window.innerWidth / 3 ? prev() : next())}
+      onContextMenu={(e) => { e.preventDefault(); prev(); }}
+      onTouchStart={(e) => { touchX.current = e.touches[0]?.clientX ?? null; }}
+      onTouchEnd={(e) => {
+        const start = touchX.current;
+        touchX.current = null;
+        const dx = start == null ? 0 : (e.changedTouches[0]?.clientX ?? start) - start;
+        if (Math.abs(dx) > 50) {
+          e.preventDefault(); // 밀기는 누름으로 치지 않는다
+          if (dx < 0) next();
+          else prev();
+        }
+      }}
     >
       <SlideView slide={deck.slides[at]} scale={scale} images={images} />
-      <span className="wps-present-no">{at + 1} / {deck.slides.length} · Esc 끝내기</span>
+      <button type="button" className="wps-present-close" onClick={(e) => { e.stopPropagation(); end(); }} aria-label="발표 끝내기">✕</button>
+      <span className="wps-present-no">{at + 1} / {deck.slides.length}<span className="wps-present-esc"> · Esc 끝내기</span></span>
     </div>
   );
 }

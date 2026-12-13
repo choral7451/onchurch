@@ -3005,6 +3005,10 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 .wps-loading { display: grid; place-items: center; color: var(--muted); font-size: 15px; }
 .wps-present { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; background: #000; cursor: none; }
 .wps-present-no { position: fixed; right: 16px; bottom: 12px; color: rgb(255 255 255 / 0.35); font-size: 12px; }
+.wps-present-close { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.14); color: #fff; font-size: 20px; cursor: pointer; opacity: 0.55; }
+.wps-present-close:hover, .wps-present-close:focus-visible { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .wps-present-close { opacity: 0; transition: opacity 0.2s; } .wps-present:hover .wps-present-close { opacity: 0.6; } }
+@media (pointer: coarse) { .wps-present-esc { display: none; } }
 @media (max-width: 900px) {
   .wps-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 120px; }
   .wps-thumbs { min-width: 0; }
