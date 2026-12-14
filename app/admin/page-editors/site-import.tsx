@@ -17,11 +17,17 @@ const POLL_MS = 3000;
 const TYPE_LABEL: Record<SiteBoardType, string> = { sermon: "설교", notice: "교회소식", gallery: "사진" };
 const TYPES: SiteBoardType[] = ["sermon", "notice", "gallery"];
 const INFO_LABEL: Record<SiteImportInfoField, string> = {
+  banners: "홈 배너 사진",
+  tagline: "교회 표어",
   address: "주소",
   phone: "전화",
   email: "이메일",
   pastor: "담임목사",
   worships: "예배 시간",
+  vision: "비전",
+  history: "연혁",
+  staff: "섬기는 사람들",
+  directions: "교통편·주차",
 };
 
 function errorText(e: unknown, fallback: string): string {
@@ -201,12 +207,23 @@ function Review({ job, onChanged, onRestart }: { job: SiteImportJob; onChanged: 
   const info = result.info;
   const imported = useMemo(() => new Set(job.importedPostIds), [job.importedPostIds]);
 
+  const visions = info.visions ?? [];
+  const histories = info.histories ?? [];
+  const staffs = info.staffs ?? [];
+  const transportations = info.transportations ?? [];
+  const banners = info.banners ?? [];
   const available: Record<SiteImportInfoField, boolean> = {
+    banners: banners.length > 0,
+    tagline: !!info.tagline,
     address: !!info.address,
     phone: !!info.phone,
     email: !!info.email,
     pastor: !!info.pastorName,
     worships: info.worships.length > 0,
+    vision: visions.length > 0,
+    history: histories.length > 0,
+    staff: staffs.length > 0,
+    directions: transportations.length > 0,
   };
   const infoFields = (Object.keys(INFO_LABEL) as SiteImportInfoField[]).filter((f) => available[f]);
   const firstApply = job.status === "extracted" && !job.applied;
@@ -275,7 +292,7 @@ function Review({ job, onChanged, onRestart }: { job: SiteImportJob; onChanged: 
       <div className="simp-group">
         <div className="simp-group-head">
           <h3>교회 기본 정보</h3>
-          <span className="simp-muted">고른 항목은 지금 정보를 바꿔요. 예배 시간은 뒤에 더해요.</span>
+          <span className="simp-muted">주소·전화·이메일·표어·담임목사는 지금 정보를 바꾸고, 나머지는 기존 목록 뒤에 더해요.</span>
         </div>
         {infoFields.length === 0 ? (
           <p className="wppt-empty">교회 기본 정보를 찾지 못했어요.</p>
@@ -287,6 +304,19 @@ function Review({ job, onChanged, onRestart }: { job: SiteImportJob; onChanged: 
                   <input type="checkbox" checked={infoPicked.has(f)} onChange={() => toggleInfo(f)} />
                   <span className="simp-item-label">{INFO_LABEL[f]}</span>
                   <span className="simp-item-value">
+                    {f === "banners" && (
+                      <span className="simp-banners">
+                        {banners.map((src) => (
+                          // eslint-disable-next-line @next/next/no-img-element -- 다른 사이트 사진 미리보기
+                          <img key={src} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                        ))}
+                      </span>
+                    )}
+                    {f === "tagline" && info.tagline}
+                    {f === "vision" && <ListValue items={visions.map((v) => v.title)} />}
+                    {f === "history" && <ListValue items={histories.map((h) => `${h.year} · ${h.title}`)} />}
+                    {f === "staff" && <ListValue items={staffs.map((s) => (s.role ? `${s.name} ${s.role}` : s.name))} />}
+                    {f === "directions" && <ListValue items={transportations.map((t) => `${t.tag} · ${t.title}`)} />}
                     {f === "address" && info.address}
                     {f === "phone" && info.phone}
                     {f === "email" && info.email}
@@ -350,6 +380,18 @@ function Review({ job, onChanged, onRestart }: { job: SiteImportJob; onChanged: 
         </button>
       </div>
     </div>
+  );
+}
+
+// 여러 줄 항목(비전·연혁 등)은 6줄까지 보여 주고 나머지는 개수로
+function ListValue({ items }: { items: string[] }) {
+  return (
+    <span className="simp-worships">
+      {items.slice(0, 6).map((t, i) => (
+        <span key={`${i}-${t}`}>{t}</span>
+      ))}
+      {items.length > 6 && <span className="simp-muted">외 {items.length - 6}개</span>}
+    </span>
   );
 }
 

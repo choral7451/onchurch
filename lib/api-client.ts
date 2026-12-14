@@ -2135,7 +2135,18 @@ export const onchurchWorshipPpt = {
 
 // ── 기존 홈페이지 가져오기 (교회 대표)
 export type SiteBoardType = "sermon" | "notice" | "gallery";
-export type SiteImportInfoField = "address" | "phone" | "email" | "pastor" | "worships";
+export type SiteImportInfoField =
+  | "address"
+  | "phone"
+  | "email"
+  | "tagline"
+  | "pastor"
+  | "worships"
+  | "vision"
+  | "history"
+  | "staff"
+  | "directions"
+  | "banners";
 export type SiteImportPost = {
   id: string;
   type: SiteBoardType;
@@ -2157,6 +2168,13 @@ export type SiteImportExtraction = {
     pastorName: string | null;
     pastorGreeting: string | null;
     worships: { name: string; time: string; place: string | null; daily: boolean }[];
+    // 나중에 더한 항목 — 예전 결과에는 없을 수 있다
+    tagline?: string | null;
+    visions?: { title: string; description: string | null }[];
+    histories?: { year: string; title: string; description: string | null }[];
+    transportations?: { tag: string; title: string; description: string | null }[];
+    staffs?: { name: string; role: string | null }[];
+    banners?: string[];
   };
   boards: { type: SiteBoardType; name: string; url: string; count: number }[];
   posts: SiteImportPost[];
