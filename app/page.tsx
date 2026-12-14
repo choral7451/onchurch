@@ -164,6 +164,8 @@ const FAQ: { q: string; a: string }[] = [
 
 /** 테스트 계정이 운영하는 교회(ownerIsTest) — 랜딩의 교회 목록·교회 수에서 뺀다. 목록 API에는 이 값이 없어 주소로 거른다. */
 const TEST_CHURCH_SLUGS = ["onchurch", "yeheungchurch"];
+// 랜딩에서 눌러서 둘러보는 예시 교회. 이 순서대로 보여주고, 비공개 등으로 빠지면 목록 앞쪽 교회로 채운다.
+const EXAMPLE_CHURCH_SLUGS = ["cheonseong", "yeosuhanvitchurch", "epfgtv", "eumch"];
 
 function churchUrl(slug: string): string {
   // ?from=landing → 데모로 넘어온 방문자에게만 교회 사이트에서 무료체험 스티키를 띄우기 위한 표시.
@@ -197,12 +199,13 @@ function TrioArt({ id }: { id: (typeof TRIO)[number]["id"] }) {
 export default async function LandingPage() {
   const churches = (await fetchPublicChurchList()).filter((c) => !TEST_CHURCH_SLUGS.includes(c.slug));
   // 앞의 4곳은 눌러서 둘러보는 예시, 나머지는 로고·이름만 보여준다.
-  const examples = churches.slice(0, 4);
+  const picked = EXAMPLE_CHURCH_SLUGS.flatMap((slug) => churches.filter((c) => c.slug === slug));
+  const examples = [...picked, ...churches.filter((c) => !picked.includes(c))].slice(0, 4);
   // 예시 카드 윗부분에 쓸 각 교회 홈 배너(첫 이미지). 없으면 로고만 보여준다.
   const exampleBanners = await Promise.all(
     examples.map(async (c) => (await fetchPublicBanners(c.slug)).find((b) => b.imageUrl)?.imageUrl ?? null),
   );
-  const members = churches.slice(4);
+  const members = churches.filter((c) => !examples.includes(c));
 
   return (
     <div className="landing l3">
