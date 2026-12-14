@@ -165,7 +165,7 @@ const FAQ: { q: string; a: string }[] = [
 /** 테스트 계정이 운영하는 교회(ownerIsTest) — 랜딩의 교회 목록·교회 수에서 뺀다. 목록 API에는 이 값이 없어 주소로 거른다. */
 const TEST_CHURCH_SLUGS = ["onchurch", "yeheungchurch"];
 // 랜딩에서 눌러서 둘러보는 예시 교회. 이 순서대로 보여주고, 비공개 등으로 빠지면 목록 앞쪽 교회로 채운다.
-const EXAMPLE_CHURCH_SLUGS = ["cheonseong", "yeosuhanvitchurch", "epfgtv", "eumch"];
+const EXAMPLE_CHURCH_SLUGS = ["cheonseong", "nonhyeon", "epfgtv", "eumch"];
 
 function churchUrl(slug: string): string {
   // ?from=landing → 데모로 넘어온 방문자에게만 교회 사이트에서 무료체험 스티키를 띄우기 위한 표시.
@@ -201,9 +201,15 @@ export default async function LandingPage() {
   // 앞의 4곳은 눌러서 둘러보는 예시, 나머지는 로고·이름만 보여준다.
   const picked = EXAMPLE_CHURCH_SLUGS.flatMap((slug) => churches.filter((c) => c.slug === slug));
   const examples = [...picked, ...churches.filter((c) => !picked.includes(c))].slice(0, 4);
-  // 예시 카드 윗부분에 쓸 각 교회 홈 배너(첫 이미지). 없으면 로고만 보여준다.
+  // 예시 카드 윗부분에 쓸 각 교회 홈 배너(첫 이미지, 없으면 첫 영상). 둘 다 없으면 로고만 보여준다.
   const exampleBanners = await Promise.all(
-    examples.map(async (c) => (await fetchPublicBanners(c.slug)).find((b) => b.imageUrl)?.imageUrl ?? null),
+    examples.map(async (c): Promise<{ kind: "image" | "video"; url: string } | null> => {
+      const banners = await fetchPublicBanners(c.slug);
+      const image = banners.find((b) => b.imageUrl)?.imageUrl;
+      if (image) return { kind: "image", url: image };
+      const video = banners.find((b) => b.videoUrl)?.videoUrl;
+      return video ? { kind: "video", url: video } : null;
+    }),
   );
   const members = churches.filter((c) => !examples.includes(c));
 
@@ -282,9 +288,13 @@ export default async function LandingPage() {
               {examples.map((c, i) => (
                 <a key={c.id} href={churchUrl(c.slug)} className="l3-lc">
                   <span className={`l3-lc-shot${exampleBanners[i] ? " has-banner" : ""}`}>
-                    {exampleBanners[i] && (
+                    {exampleBanners[i]?.kind === "image" && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img className="l3-lc-banner" src={exampleBanners[i]!} alt="" loading="lazy" decoding="async" />
+                      <img className="l3-lc-banner" src={exampleBanners[i]!.url} alt="" loading="lazy" decoding="async" />
+                    )}
+                    {exampleBanners[i]?.kind === "video" && (
+                      // 영상은 용량이 커서 자동재생하지 않고 첫 장면만 보여준다.
+                      <video className="l3-lc-banner" src={`${exampleBanners[i]!.url}#t=0.1`} muted playsInline preload="metadata" aria-hidden />
                     )}
                     <span className="l3-lc-logo">
                       {c.logoUrl ? (

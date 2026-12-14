@@ -65,6 +65,7 @@ export const fetchPublicPastor = cache(async (slug: string): Promise<PublicPasto
 
 type PublicBannerLite = {
   imageUrl: string | null;
+  videoUrl?: string | null;
   isDefault: boolean;
 };
 
