@@ -2133,6 +2133,64 @@ export const onchurchWorshipPpt = {
     postFile<{ key: string; url: string; ratio: number }>(`/onchurch/worship-ppt/jobs/${id}/files/${index}/images`, file, "그림을 올리지 못했어요. 잠시 후 다시 시도해 주세요."),
 };
 
+// ── 기존 홈페이지 가져오기 (교회 대표)
+export type SiteBoardType = "sermon" | "notice" | "gallery";
+export type SiteImportInfoField = "address" | "phone" | "email" | "pastor" | "worships";
+export type SiteImportPost = {
+  id: string;
+  type: SiteBoardType;
+  board: string;
+  title: string;
+  date: string | null;
+  url: string;
+  text: string | null;
+  videoUrl: string | null;
+  images: string[];
+};
+export type SiteImportExtraction = {
+  sourceUrl: string;
+  info: {
+    name: string | null;
+    address: string | null;
+    phone: string | null;
+    email: string | null;
+    pastorName: string | null;
+    pastorGreeting: string | null;
+    worships: { name: string; time: string; place: string | null; daily: boolean }[];
+  };
+  boards: { type: SiteBoardType; name: string; url: string; count: number }[];
+  posts: SiteImportPost[];
+  warnings: string[];
+};
+export type SiteImportApplied = {
+  info: SiteImportInfoField[];
+  sermons: number;
+  notices: number;
+  galleries: number;
+  skipped: number;
+  failed: number;
+  errors: string[];
+};
+export type SiteImportJob = {
+  id: number;
+  status: "extracting" | "extracted" | "applying" | "applied" | "failed";
+  sourceUrl: string;
+  progress: string | null;
+  error: string | null;
+  result: SiteImportExtraction | null;
+  importedPostIds: string[];
+  applied: SiteImportApplied | null;
+  createdAt: string;
+};
+
+export const onchurchSiteImport = {
+  latest: () => request<{ job: SiteImportJob | null }>("/onchurch/site-import/jobs/latest", { auth: true, cache: "no-store" }),
+  start: (sourceUrl: string) =>
+    request<SiteImportJob>("/onchurch/site-import/jobs", { method: "POST", auth: true, body: JSON.stringify({ sourceUrl }) }),
+  apply: (id: number, body: { info: SiteImportInfoField[]; postIds: string[] }) =>
+    request<SiteImportJob>(`/onchurch/site-import/jobs/${id}/apply`, { method: "POST", auth: true, body: JSON.stringify(body) }),
+};
+
 export type WorshipPptChurchUsage = {
   churchId: number;
   // 지워진 교회면 null

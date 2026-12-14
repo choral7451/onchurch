@@ -1,0 +1,392 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  ApiError,
+  onchurchSiteImport,
+  type SiteBoardType,
+  type SiteImportInfoField,
+  type SiteImportJob,
+  type SiteImportPost,
+} from "@/lib/api-client";
+
+// 기존 홈페이지 주소를 넣으면 서버가 교회 정보·설교·교회소식·사진을 뽑는다(추출).
+// 뽑은 목록을 확인하고 고른 것만 온교회에 넣는다(적용). 둘 다 서버 작업이라 화면을 닫아도 이어진다.
+
+const POLL_MS = 3000;
+const TYPE_LABEL: Record<SiteBoardType, string> = { sermon: "설교", notice: "교회소식", gallery: "사진" };
+const TYPES: SiteBoardType[] = ["sermon", "notice", "gallery"];
+const INFO_LABEL: Record<SiteImportInfoField, string> = {
+  address: "주소",
+  phone: "전화",
+  email: "이메일",
+  pastor: "담임목사",
+  worships: "예배 시간",
+};
+
+function errorText(e: unknown, fallback: string): string {
+  return e instanceof ApiError || e instanceof Error ? e.message || fallback : fallback;
+}
+
+function running(job: SiteImportJob | null): boolean {
+  return job?.status === "extracting" || job?.status === "applying";
+}
+
+export function SiteImportEditor() {
+  const [job, setJob] = useState<SiteImportJob | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  // 결과가 있어도 새 주소로 다시 가져오려고 입력 화면을 연 상태
+  const [restart, setRestart] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    onchurchSiteImport
+      .latest()
+      .then((r) => {
+        if (cancelled) return;
+        setJob(r.job);
+        setLoadError("");
+      })
+      .catch((e) => !cancelled && setLoadError(errorText(e, "불러오지 못했어요. 잠시 후 다시 시도해 주세요.")))
+      .finally(() => !cancelled && setLoaded(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [refresh]);
+
+  // 가져오는 중·적용하는 중이면 진행 상황을 다시 받는다.
+  useEffect(() => {
+    if (!running(job)) return;
+    const timer = window.setTimeout(() => setRefresh((r) => r + 1), POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [job]);
+
+  const showForm = !job || job.status === "failed" || restart;
+
+  return (
+    <section className="admin-section site-import-section" data-clarity-mask="true">
+      <div className="admin-section-head">
+        <h2>기존 홈페이지 가져오기</h2>
+        <p>지금 쓰는 홈페이지 주소를 넣으면 교회 정보·설교·교회소식·사진을 찾아 드려요. 확인하고 고른 것만 온교회에 넣어요.</p>
+      </div>
+      <div className="admin-section-body">
+        <div className="simp">
+          {!loaded && <p className="simp-muted">불러오는 중…</p>}
+          {loaded && loadError && <p className="phone-msg phone-msg-error">{loadError}</p>}
+          {loaded && !loadError && (
+            <>
+              {showForm && (
+                <StartForm
+                  initialUrl={job?.sourceUrl ?? ""}
+                  error={job?.status === "failed" && !restart ? job.error : null}
+                  onStarted={(next) => {
+                    setJob(next);
+                    setRestart(false);
+                  }}
+                  onCancel={job && job.status !== "failed" ? () => setRestart(false) : undefined}
+                />
+              )}
+              {!showForm && job && running(job) && (
+                <div className="simp-progress" role="status">
+                  <span className="wppt-spinner" aria-hidden="true" />
+                  <div>
+                    <strong>{job.status === "extracting" ? "홈페이지 내용을 가져오는 중이에요" : "고른 내용을 온교회에 넣는 중이에요"}</strong>
+                    <span>{job.progress ?? "준비 중"} · 보통 2~5분 걸려요. 화면을 닫아도 계속돼요.</span>
+                    <span className="simp-muted">{job.sourceUrl}</span>
+                  </div>
+                </div>
+              )}
+              {!showForm && job && (job.status === "extracted" || job.status === "applied") && job.result && (
+                <Review key={`${job.id}-${job.importedPostIds.length}`} job={job} onChanged={setJob} onRestart={() => setRestart(true)} />
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function StartForm({
+  initialUrl,
+  error,
+  onStarted,
+  onCancel,
+}: {
+  initialUrl: string;
+  error: string | null;
+  onStarted: (job: SiteImportJob) => void;
+  onCancel?: () => void;
+}) {
+  const [url, setUrl] = useState(initialUrl);
+  const [agree, setAgree] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!url.trim() || !agree || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      onStarted(await onchurchSiteImport.start(url.trim()));
+    } catch (err) {
+      setMessage(errorText(err, "시작하지 못했어요. 잠시 후 다시 시도해 주세요."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="simp-start" onSubmit={submit}>
+      {error && <p className="phone-msg phone-msg-error">{error}</p>}
+      <div className="form-row">
+        <label htmlFor="simp-url">기존 홈페이지 주소</label>
+        <input
+          id="simp-url"
+          type="text"
+          inputMode="url"
+          autoComplete="url"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="www.mychurch.or.kr"
+          maxLength={300}
+        />
+      </div>
+      <label className="simp-check">
+        <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+        <span>우리 교회 홈페이지가 맞고, 내용을 옮길 권한이 있어요.</span>
+      </label>
+      <ul className="simp-notes">
+        <li>교회 소개·예배 시간·오시는 길 페이지와 설교·교회소식·사진 게시판을 찾아요. 게시판마다 최근 글 30개까지 가져와요.</li>
+        <li>가져온 내용은 바로 넣지 않아요. 목록을 확인하고 고른 것만 넣어요.</li>
+        <li>네이버 카페처럼 로그인해야 보이는 곳은 가져올 수 없어요. 하루 5번까지 할 수 있어요.</li>
+      </ul>
+      {message && <p className="phone-msg phone-msg-error">{message}</p>}
+      <div className="simp-actions">
+        {onCancel && (
+          <button type="button" className="btn btn-secondary" onClick={onCancel}>
+            취소
+          </button>
+        )}
+        <button type="submit" className="btn btn-primary" disabled={!url.trim() || !agree || busy}>
+          {busy ? "시작하는 중…" : "내용 가져오기"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Review({ job, onChanged, onRestart }: { job: SiteImportJob; onChanged: (job: SiteImportJob) => void; onRestart: () => void }) {
+  const result = job.result!;
+  const info = result.info;
+  const imported = useMemo(() => new Set(job.importedPostIds), [job.importedPostIds]);
+
+  const available: Record<SiteImportInfoField, boolean> = {
+    address: !!info.address,
+    phone: !!info.phone,
+    email: !!info.email,
+    pastor: !!info.pastorName,
+    worships: info.worships.length > 0,
+  };
+  const infoFields = (Object.keys(INFO_LABEL) as SiteImportInfoField[]).filter((f) => available[f]);
+  const firstApply = job.status === "extracted" && !job.applied;
+
+  // 처음엔 찾은 정보와 아직 안 옮긴 글을 모두 고른 상태로 둔다. 적용한 뒤에는 비워 둔다.
+  const [infoPicked, setInfoPicked] = useState<Set<SiteImportInfoField>>(() => new Set(firstApply ? infoFields : []));
+  const [postPicked, setPostPicked] = useState<Set<string>>(
+    () => new Set(firstApply ? result.posts.filter((p) => !imported.has(p.id)).map((p) => p.id) : []),
+  );
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const toggleInfo = (f: SiteImportInfoField) =>
+    setInfoPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(f)) next.delete(f);
+      else next.add(f);
+      return next;
+    });
+  const togglePosts = (ids: string[], on: boolean) =>
+    setPostPicked((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+
+  const total = infoPicked.size + postPicked.size;
+
+  async function apply() {
+    if (total === 0 || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      onChanged(await onchurchSiteImport.apply(job.id, { info: [...infoPicked], postIds: [...postPicked] }));
+    } catch (e) {
+      setMessage(errorText(e, "적용하지 못했어요. 잠시 후 다시 시도해 주세요."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="simp-review">
+      <div className="simp-source">
+        <span>
+          <strong>{info.name ?? "기존 홈페이지"}</strong> · {result.sourceUrl}
+        </span>
+        <button type="button" className="btn btn-secondary simp-btn-sm" onClick={onRestart}>
+          새로 가져오기
+        </button>
+      </div>
+
+      {job.status === "applied" && job.applied && <AppliedSummary applied={job.applied} />}
+      {job.error && <p className="phone-msg phone-msg-error">{job.error}</p>}
+      {result.warnings.length > 0 && (
+        <ul className="simp-warnings">
+          {result.warnings.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      )}
+
+      <div className="simp-group">
+        <div className="simp-group-head">
+          <h3>교회 기본 정보</h3>
+          <span className="simp-muted">고른 항목은 지금 정보를 바꿔요. 예배 시간은 뒤에 더해요.</span>
+        </div>
+        {infoFields.length === 0 ? (
+          <p className="wppt-empty">교회 기본 정보를 찾지 못했어요.</p>
+        ) : (
+          <ul className="simp-list">
+            {infoFields.map((f) => (
+              <li key={f}>
+                <label className="simp-item">
+                  <input type="checkbox" checked={infoPicked.has(f)} onChange={() => toggleInfo(f)} />
+                  <span className="simp-item-label">{INFO_LABEL[f]}</span>
+                  <span className="simp-item-value">
+                    {f === "address" && info.address}
+                    {f === "phone" && info.phone}
+                    {f === "email" && info.email}
+                    {f === "pastor" && (
+                      <>
+                        {info.pastorName} 목사
+                        {info.pastorGreeting && <span className="simp-preview">인사말: {info.pastorGreeting.slice(0, 120)}…</span>}
+                      </>
+                    )}
+                    {f === "worships" && (
+                      <span className="simp-worships">
+                        {info.worships.map((w) => (
+                          <span key={`${w.name}-${w.time}`}>
+                            {w.name} · {w.time}
+                            {w.place ? ` · ${w.place}` : ""}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {TYPES.map((type) => {
+        const posts = result.posts.filter((p) => p.type === type);
+        if (posts.length === 0) return null;
+        const selectable = posts.filter((p) => !imported.has(p.id)).map((p) => p.id);
+        const allOn = selectable.length > 0 && selectable.every((id) => postPicked.has(id));
+        const boards = [...new Set(posts.map((p) => p.board))].join(" · ");
+        return (
+          <div className="simp-group" key={type}>
+            <div className="simp-group-head">
+              <h3>
+                {TYPE_LABEL[type]} <span className="simp-count">{posts.length}개</span>
+              </h3>
+              <span className="simp-muted">{boards} 게시판</span>
+              {selectable.length > 0 && (
+                <button type="button" className="simp-link" onClick={() => togglePosts(selectable, !allOn)}>
+                  {allOn ? "모두 빼기" : "모두 고르기"}
+                </button>
+              )}
+            </div>
+            <ul className="simp-list">
+              {posts.map((p) => (
+                <PostRow key={p.id} post={p} done={imported.has(p.id)} picked={postPicked.has(p.id)} onToggle={(on) => togglePosts([p.id], on)} />
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+
+      {message && <p className="phone-msg phone-msg-error">{message}</p>}
+      <div className="simp-apply">
+        <span>{total > 0 ? `${total}개 골랐어요` : "옮길 내용을 골라 주세요"}</span>
+        <button type="button" className="btn btn-primary" onClick={apply} disabled={total === 0 || busy}>
+          {busy ? "시작하는 중…" : "온교회에 적용하기"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function PostRow({ post, done, picked, onToggle }: { post: SiteImportPost; done: boolean; picked: boolean; onToggle: (on: boolean) => void }) {
+  return (
+    <li>
+      <label className={`simp-item ${done ? "done" : ""}`}>
+        <input type="checkbox" checked={!done && picked} disabled={done} onChange={(e) => onToggle(e.target.checked)} />
+        <span className="simp-post">
+          <span className="simp-post-title">
+            {post.title}
+            {done && <span className="simp-badge done">이미 옮김</span>}
+            {post.videoUrl && <span className="simp-badge">영상</span>}
+            {post.images.length > 0 && <span className="simp-badge">사진 {post.images.length}장</span>}
+          </span>
+          <span className="simp-post-meta">
+            {post.date ?? "날짜 없음"}
+            {post.text && <> · {post.text.replace(/\s+/g, " ").slice(0, 70)}</>}
+          </span>
+        </span>
+        <a className="simp-link" href={post.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+          원문
+        </a>
+      </label>
+    </li>
+  );
+}
+
+function AppliedSummary({ applied }: { applied: NonNullable<SiteImportJob["applied"]> }) {
+  const parts = [
+    applied.info.length > 0 ? `${applied.info.map((f) => INFO_LABEL[f]).join("·")} 바꿈` : null,
+    applied.sermons > 0 ? `설교 ${applied.sermons}개` : null,
+    applied.notices > 0 ? `교회소식 ${applied.notices}개` : null,
+    applied.galleries > 0 ? `사진 글 ${applied.galleries}개` : null,
+  ].filter(Boolean);
+  return (
+    <div className="phone-msg phone-msg-success simp-applied">
+      <strong>{parts.length > 0 ? `적용했어요: ${parts.join(", ")}` : "새로 넣은 내용은 없어요"}</strong>
+      {(applied.skipped > 0 || applied.failed > 0) && (
+        <span>
+          {applied.skipped > 0 && `이미 옮겼거나 사진을 못 가져온 글 ${applied.skipped}개는 건너뛰었어요. `}
+          {applied.failed > 0 && `${applied.failed}개는 넣지 못했어요.`}
+        </span>
+      )}
+      {applied.errors.length > 0 && (
+        <ul>
+          {applied.errors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className="simp-link" onClick={() => window.location.reload()}>
+        관리자 화면 새로 고침해서 확인하기
+      </button>
+    </div>
+  );
+}

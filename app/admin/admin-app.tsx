@@ -50,6 +50,7 @@ import { SiteTemplateEditor } from "./page-editors/site-template";
 import { HomeDesignEditor } from "./page-editors/home-design";
 import { CustomPageEditor } from "./page-editors/custom-page";
 import { WorshipPptEditor } from "./page-editors/worship-ppt";
+import { SiteImportEditor } from "./page-editors/site-import";
 import { ChurchExportPanel } from "./page-editors/church-export";
 import { QrCodesBlock } from "./page-editors/qr-codes";
 import { handoffToChurchUrl, logoutChurchUrl, markHandoff } from "@/lib/auth-handoff";
@@ -104,19 +105,20 @@ const BOARD_DESCRIPTIONS: Record<string, string> = {
   bible: "성경 통독 · QT 가이드",
 };
 
-type SectionKey = "home" | "site" | "logo" | "contact" | "directions" | "banners" | "home-order" | "bulletin" | "billing" | "members" | "saints-roster" | "visitations" | "attendance" | "finance" | "worship-ppt" | "export" | "settings" | `page:${string}` | "custom-page";
+type SectionKey = "home" | "site" | "logo" | "contact" | "directions" | "banners" | "home-order" | "bulletin" | "billing" | "members" | "saints-roster" | "visitations" | "attendance" | "finance" | "worship-ppt" | "site-import" | "export" | "settings" | `page:${string}` | "custom-page";
 
 type NavGroup = "home" | "saints";
 
 // 테스트 교회 전용 3개 영역 사이드바(디자인 · 성도관리 · 결제). 기존 교회는 NavGroup 사이드바 그대로.
 // 페이지 내용(설교·공지·앨범…)과 교회 정보는 디자인 화면의 각 줄·'교회 정보' 카드에서 들어간다.
-type AreaKey = "design" | "saints" | "finance" | "ppt" | "settings";
+type AreaKey = "design" | "saints" | "finance" | "ppt" | "import" | "settings";
 // short: 모바일 바텀 네비처럼 좁은 곳에 쓰는 이름(없으면 label).
 const AREA_META: { key: AreaKey; label: string; short?: string; icon: keyof typeof Icon }[] = [
   { key: "design", label: "홈페이지", icon: "home" },
   { key: "saints", label: "성도관리", icon: "users" },
   { key: "finance", label: "재정 관리", short: "재정", icon: "ledger" },
   { key: "ppt", label: "주보로 PPT 만들기", short: "주보 PPT", icon: "video" },
+  { key: "import", label: "기존 홈페이지 가져오기", short: "가져오기", icon: "download" },
   { key: "settings", label: "결제 · 자료", short: "결제", icon: "wallet" },
 ];
 // 영역별 하위 항목(본문 상단 탭 바). 콘텐츠 영역은 페이지 목록(initial.nav)으로 동적 구성한다.
@@ -132,6 +134,9 @@ const AREA_ITEMS: Partial<Record<AreaKey, { key: SectionKey; label: string }[]>>
   ],
   ppt: [
     { key: "worship-ppt", label: "예배 PPT 만들기" },
+  ],
+  import: [
+    { key: "site-import", label: "기존 홈페이지 가져오기" },
   ],
   // 설정 영역은 결제 정보 보기 전용. 기본 정보·연락처는 콘텐츠 영역 탭으로 옮겼다.
   settings: [
@@ -155,11 +160,12 @@ function sectionArea(key: SectionKey): AreaKey {
   if (key === "saints-roster" || key === "visitations" || key === "attendance" || key === "members") return "saints";
   if (key === "finance") return "finance";
   if (key === "worship-ppt") return "ppt";
+  if (key === "site-import") return "import";
   return "settings";
 }
 
 // 영역마다 필요한 권한(서버 /churches/me 의 permissions). 결제·자료는 교회 마스터만.
-const AREA_PERMISSION: Record<AreaKey, string> = { design: "site", saints: "saints", finance: "finance", ppt: "ppt", settings: "master" };
+const AREA_PERMISSION: Record<AreaKey, string> = { design: "site", saints: "saints", finance: "finance", ppt: "ppt", import: "master", settings: "master" };
 
 function formatYMD(iso: string): string {
   const d = new Date(iso);
@@ -375,7 +381,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
     setAreaV2(area);
     // 하위 항목은 본문 상단 탭 바에 있으므로 모바일도 바로 본문으로 들어간다.
     setMobileDetail(true);
-    const first: Record<AreaKey, SectionKey> = { design: "home-order", saints: "saints-roster", finance: "finance", ppt: "worship-ppt", settings: "billing" };
+    const first: Record<AreaKey, SectionKey> = { design: "home-order", saints: "saints-roster", finance: "finance", ppt: "worship-ppt", import: "site-import", settings: "billing" };
     setActiveSection(first[area]);
   }
 
@@ -2751,6 +2757,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
               )}
 
               {activeSection === "export" && <ChurchExportPanel />}
+              {activeSection === "site-import" && <SiteImportEditor />}
 
               {activeSection === "worship-ppt" && slug && (
                 <WorshipPptEditor key={slug} churchKey={slug} colors={siteDesign?.colors ?? { main: "#1f3a5f", point: "#3b82c4" }} />

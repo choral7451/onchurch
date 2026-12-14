@@ -2919,6 +2919,50 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 .wppt-list-head h3 { margin: 0; color: var(--ink); font-size: 15px; font-weight: 700; }
 .wppt-list-head span { color: var(--muted); font-size: 12.5px; }
 .wppt-empty { margin: 0; padding: 24px 12px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 13px; text-align: center; }
+
+/* 기존 홈페이지 가져오기 (관리자) */
+.simp { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+.simp-muted { color: var(--muted); font-size: 12.5px; }
+.simp-start { display: flex; flex-direction: column; gap: 14px; }
+.simp-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; color: var(--ink-2); cursor: pointer; }
+.simp-check input { margin-top: 3px; }
+.simp-notes { margin: 0; padding: 12px 14px 12px 30px; border-radius: 10px; background: color-mix(in oklch, var(--accent) 8%, var(--surface)); color: var(--ink-2); font-size: 12.5px; line-height: 1.6; }
+.simp-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.simp-progress { display: flex; align-items: flex-start; gap: 12px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.simp-progress > div { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: var(--ink-2); min-width: 0; }
+.simp-progress strong { color: var(--ink); font-size: 14.5px; }
+.simp-review { display: flex; flex-direction: column; gap: 18px; }
+.simp-source { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ink-2); word-break: break-all; }
+.simp-btn-sm { flex: none; font-size: 12.5px; padding: 6px 12px; }
+.simp-warnings { margin: 0; padding: 10px 12px 10px 28px; border-radius: 8px; background: oklch(0.97 0.04 85); color: oklch(0.45 0.1 70); font-size: 12.5px; line-height: 1.6; }
+.simp-applied { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.simp-applied ul { margin: 0; padding-left: 18px; }
+.simp-group { display: flex; flex-direction: column; gap: 8px; }
+.simp-group-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.simp-group-head h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); }
+.simp-count { color: var(--primary); font-weight: 600; font-size: 13px; }
+.simp-group-head .simp-link { margin-left: auto; }
+.simp-link { border: 0; background: none; padding: 0; color: var(--primary); font-size: 12.5px; font-weight: 600; cursor: pointer; text-decoration: none; flex: none; }
+.simp-link:hover { text-decoration: underline; }
+.simp-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); max-height: 420px; overflow-y: auto; }
+.simp-list > li + li { border-top: 1px solid var(--line); }
+.simp-item { display: flex; align-items: flex-start; gap: 10px; padding: 11px 14px; cursor: pointer; font-size: 13.5px; }
+.simp-item input { margin-top: 3px; flex: none; }
+.simp-item.done { cursor: default; opacity: 0.6; }
+.simp-item-label { flex: none; width: 64px; font-weight: 600; color: var(--ink-2); }
+.simp-item-value { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; color: var(--ink); word-break: break-word; }
+.simp-preview { color: var(--muted); font-size: 12.5px; }
+.simp-worships { display: flex; flex-direction: column; gap: 2px; }
+.simp-post { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.simp-post-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--ink); font-weight: 500; }
+.simp-post-meta { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simp-badge { padding: 1px 7px; border-radius: 999px; background: color-mix(in oklch, var(--primary) 10%, var(--surface)); color: var(--primary); font-size: 11px; font-weight: 600; }
+.simp-badge.done { background: var(--line); color: var(--muted); }
+.simp-apply { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in oklch, var(--surface) 96%, transparent); backdrop-filter: blur(8px); font-size: 13.5px; color: var(--ink-2); }
+@media (max-width: 760px) {
+  .simp-apply { bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .simp-item-label { width: 56px; }
+}
 .wppt-jobs { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .wppt-job { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
 .wppt-job-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line-2); background: var(--surface-2); color: var(--muted); font-size: 12.5px; }
