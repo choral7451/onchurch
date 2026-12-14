@@ -126,7 +126,16 @@ function StartForm({
   const [message, setMessage] = useState("");
 
   async function submit() {
-    if (!url.trim() || !agree || busy) return;
+    if (busy) return;
+    // 버튼을 막아 두면 눌러도 반응이 없어 보이므로, 누르면 빠진 것을 알려 준다.
+    if (!url.trim()) {
+      setMessage("기존 홈페이지 주소를 넣어 주세요.");
+      return;
+    }
+    if (!agree) {
+      setMessage("‘우리 교회 홈페이지가 맞아요’에 체크해 주세요.");
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -177,7 +186,7 @@ function StartForm({
             취소
           </button>
         )}
-        <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={!url.trim() || !agree || busy}>
+        <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={busy}>
           {busy ? "시작하는 중…" : "내용 가져오기"}
         </button>
       </div>
