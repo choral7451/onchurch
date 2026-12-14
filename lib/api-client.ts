@@ -2139,12 +2139,17 @@ export type WorshipPptChurchUsage = {
   churchName: string | null;
   slug: string | null;
   isTest: boolean;
-  createdThisMonth: number;
-  createdTotal: number;
-  analyzedThisMonth: number;
-  analyzedTotal: number;
+  // 주보 한 번 올림 = PPT 작업 하나. uploads = done + failed + working
+  uploadsThisMonth: number;
+  doneThisMonth: number;
   failedThisMonth: number;
+  working: number;
+  // 만든 PPT 파일 수(주보 하나에 예배가 여럿이면 여러 개)
+  filesThisMonth: number;
+  uploadsTotal: number;
+  doneTotal: number;
   failedTotal: number;
+  filesTotal: number;
   lastUsedAt: string;
 };
 
