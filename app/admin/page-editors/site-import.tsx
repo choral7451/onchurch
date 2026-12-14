@@ -388,6 +388,7 @@ function AppliedSummary({ applied }: { applied: NonNullable<SiteImportJob["appli
   return (
     <div className="phone-msg phone-msg-success simp-applied">
       <strong>{parts.length > 0 ? `적용했어요: ${parts.join(", ")}` : "새로 넣은 내용은 없어요"}</strong>
+      {parts.length > 0 && <span>내용이 들어간 페이지는 홈페이지 메뉴·홈 화면에 켜고 베스트 디자인으로 맞췄어요.</span>}
       {(applied.skipped > 0 || applied.failed > 0) && (
         <span>
           {applied.skipped > 0 && `이미 옮겼거나 사진을 못 가져온 글 ${applied.skipped}개는 건너뛰었어요. `}
