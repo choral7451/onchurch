@@ -93,7 +93,8 @@ export function SiteImportEditor() {
                   <span className="wppt-spinner" aria-hidden="true" />
                   <div>
                     <strong>{job.status === "extracting" ? "홈페이지 내용을 가져오는 중이에요" : "고른 내용을 온교회에 넣는 중이에요"}</strong>
-                    <span>{job.progress ?? "준비 중"} · 보통 2~5분 걸려요. 화면을 닫아도 계속돼요.</span>
+                    <span>{job.progress ?? "준비 중"}</span>
+                    <span className="simp-muted">화면을 닫아도 계속돼요. 남은 시간은 글 수를 확인한 뒤부터 보여요.</span>
                     <span className="simp-muted">{job.sourceUrl}</span>
                   </div>
                 </div>
@@ -175,7 +176,8 @@ function StartForm({
         <span>우리 교회 홈페이지가 맞고, 내용을 옮길 권한이 있어요.</span>
       </label>
       <ul className="simp-notes">
-        <li>교회 소개·예배 시간·오시는 길 페이지와 설교·교회소식·사진 게시판을 찾아요. 게시판마다 최근 글 30개까지 가져와요.</li>
+        <li>교회 소개·예배 시간·오시는 길 페이지와 설교·교회소식·사진 게시판을 찾아, 게시판 글을 처음부터 끝까지 모두 가져와요(한 번에 3,000개까지).</li>
+        <li>글 수에 따라 몇 분에서 30분 넘게 걸릴 수 있어요. 시작하면 남은 시간을 보여 드려요.</li>
         <li>가져온 내용은 바로 넣지 않아요. 목록을 확인하고 고른 것만 넣어요.</li>
         <li>네이버 카페처럼 로그인해야 보이는 곳은 가져올 수 없어요. 하루 5번까지 할 수 있어요.</li>
       </ul>
