@@ -216,7 +216,7 @@ export default async function LandingPage() {
       <section className="l3-hero" data-section="hero" data-section-index={0}>
         {/* 모바일은 넘기는 배너 대신 세로 이미지 한 장 */}
         <div className="l3-hero-m">
-          <Image src={bannerMobile} alt="온교회 — 고르고, 조합하고 우리 교회답게. 교회 홈페이지 · 성도관리 · 홈페이지 앱" priority sizes="(max-width: 760px) 100vw, 1px" placeholder="blur" />
+          <Image src={bannerMobile} alt="온교회 — 5분 만에 만드는 교회 홈페이지. 온교회에서 시작하세요" priority sizes="(max-width: 760px) 100vw, 1px" placeholder="blur" />
         </div>
         <LandingBannerGallery
           banners={[
