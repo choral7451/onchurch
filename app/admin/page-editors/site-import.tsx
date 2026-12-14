@@ -125,8 +125,7 @@ function StartForm({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit() {
     if (!url.trim() || !agree || busy) return;
     setBusy(true);
     setMessage("");
@@ -140,7 +139,8 @@ function StartForm({
   }
 
   return (
-    <form className="simp-start" onSubmit={submit}>
+    // 관리자 화면 전체가 <form>(저장) 안에 있어 여기서 <form> 을 쓰면 바깥 저장까지 실행된다. 그래서 div + 버튼으로 둔다.
+    <div className="simp-start">
       {error && <p className="phone-msg phone-msg-error">{error}</p>}
       <div className="form-row">
         <label htmlFor="simp-url">기존 홈페이지 주소</label>
@@ -151,6 +151,12 @@ function StartForm({
           autoComplete="url"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
+          onKeyDown={(e) => {
+            // 엔터가 바깥 저장 폼을 제출하지 않도록 막고, 대신 가져오기를 시작한다.
+            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            void submit();
+          }}
           placeholder="www.mychurch.or.kr"
           maxLength={300}
         />
@@ -171,11 +177,11 @@ function StartForm({
             취소
           </button>
         )}
-        <button type="submit" className="btn btn-primary" disabled={!url.trim() || !agree || busy}>
+        <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={!url.trim() || !agree || busy}>
           {busy ? "시작하는 중…" : "내용 가져오기"}
         </button>
       </div>
-    </form>
+    </div>
   );
 }
 

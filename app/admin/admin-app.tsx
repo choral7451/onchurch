@@ -23,7 +23,6 @@ import {
   saveSessionChurch,
   onchurchChurch,
   onchurchCustomPage,
-  onchurchInquiry,
   type CustomPage,
   onchurchPastor,
   onchurchUser,
@@ -162,6 +161,21 @@ function sectionArea(key: SectionKey): AreaKey {
   if (key === "worship-ppt") return "ppt";
   if (key === "site-import") return "import";
   return "settings";
+}
+
+// 새로 고침해도 보던 화면을 다시 열도록 탭(sessionStorage)에 기억하는 키와, 되살릴 수 있는 화면들.
+const SECTION_KEY = "onchurch.admin.section";
+const RESTORABLE_SECTIONS: SectionKey[] = [
+  "home", "site", "logo", "contact", "directions", "banners", "home-order", "bulletin", "billing", "members",
+  "saints-roster", "visitations", "attendance", "finance", "worship-ppt", "site-import", "export", "custom-page",
+];
+function readSavedSection(): SectionKey | null {
+  try {
+    const v = window.sessionStorage.getItem(SECTION_KEY) as SectionKey | null;
+    return v && RESTORABLE_SECTIONS.includes(v) ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 // 영역마다 필요한 권한(서버 /churches/me 의 permissions). 결제·자료는 교회 마스터만.
@@ -364,6 +378,14 @@ export function AdminApp({ initial }: { initial: Initial }) {
     if (open) selectArea("ppt");
   }
 
+  // 지금 보는 화면을 탭에 기억해 두어 새로 고침해도 같은 화면으로 돌아오게 한다.
+  // 첫 화면을 정하기 전(교회 정보를 불러오는 중)에는 기록하지 않는다 — 기억해 둔 화면을 덮어쓰지 않도록.
+  const sectionRestored = useRef(false);
+  useEffect(() => {
+    if (!sectionRestored.current) return;
+    try { window.sessionStorage.setItem(SECTION_KEY, activeSection); } catch { /* 저장 실패는 무시 */ }
+  }, [activeSection]);
+
   function openSection(key: SectionKey) {
     if (sectionArea(key) === "ppt") markPptSeen();
     setActiveSection(key);
@@ -460,16 +482,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
   const [extDraft, setExtDraft] = useState<{ youtube: string; instagram: string }>({ youtube: "", instagram: "" });
   // 테스트 교회 디자인 화면: '교회 소개' 줄의 세부 항목(비전·연혁·섬김의 사람들) 설정 모달.
   const [aboutModal, setAboutModal] = useState(false);
-  // 미답변 문의 수(사이드바 콘텐츠 항목에 표시). 테스트 교회 콘솔이 열릴 때 한 번 조회한다.
-  const [pendingInquiries, setPendingInquiries] = useState(0);
-  useEffect(() => {
-    if (!isTest) return;
-    let cancelled = false;
-    onchurchInquiry.listMine()
-      .then((list) => { if (!cancelled) setPendingInquiries(list.filter((x) => x.status === "pending").length); })
-      .catch(() => { /* 조회 실패 시 표시하지 않는다 */ });
-    return () => { cancelled = true; };
-  }, [isTest]);
   const areaMeta = AREA_META.filter((a) => canArea(a.key));
   // 홈 바로가기 커스텀 항목(제목·설명·이동 주소). 서버 저장값과 편집 중인 초안을 분리해 둔다.
   const [homeCustomLink, setHomeCustomLink] = useState<HomeCustomLink | null>(null);
@@ -641,8 +653,11 @@ export function AdminApp({ initial }: { initial: Initial }) {
           setChurchExistsOnServer(true);
         }
         if (res?.subscription) setSubscription(res.subscription);
-        // 테스트 교회는 디자인 화면, 기존 교회는 기본 정보로 시작한다.
-        setActiveSection("home-order");
+        // 테스트 교회는 디자인 화면으로 시작한다. 새로 고침 전 보던 화면이 있으면 그 화면을 다시 연다.
+        const saved = readSavedSection();
+        setActiveSection(saved ?? "home-order");
+        if (saved) setAreaV2(sectionArea(saved));
+        sectionRestored.current = true;
       } catch (err) {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 401) {
@@ -1589,7 +1604,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
                   >
                     <AreaIcon style={{ width: 18, height: 18 }} />
                     <span className="admin-sidebar-item-label">{a.label}</span>
-                    {a.key === "design" && pendingInquiries > 0 && <span className="admin-sidebar-pill incomplete" title="미답변 문의">문의 {pendingInquiries}</span>}
                     {a.key === "design" && !allRequiredFilled && <span className="admin-sidebar-pill incomplete" title="필수 설정 미완료">{requiredTotal - requiredDoneCount}</span>}
                     {(a.key === "saints" || a.key === "finance") && saintsLocked && <span className="admin-sidebar-pill optional">결제</span>}
                     {a.key === "ppt" && showPptNew && <span className="admin-sidebar-pill new">NEW</span>}
