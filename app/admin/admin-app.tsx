@@ -513,7 +513,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
   const [slugLocked, setSlugLocked] = useState(false);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [publishLoading, setPublishLoading] = useState(false);
-  const [modal, setModal] = useState<null | "required" | "payment">(null);
+  const [modal, setModal] = useState<null | "required" | "payment" | "tagline">(null);
 
   // 모달이 열려 있는 동안 배경 페이지 스크롤을 잠근다(스크롤은 모달 내부에서만).
   useEffect(() => {
@@ -1165,12 +1165,8 @@ export function AdminApp({ initial }: { initial: Initial }) {
       return;
     }
     if (taglineOver) {
-      const msg = `태그라인은 ${TAGLINE_MAX}자까지 입력할 수 있습니다. (현재 ${tagline.length}자)`;
-      setSave("error");
-      setSaveMsg(msg);
-      setPublishHint(msg);
-      setTimeout(() => setPublishHint(""), 3200);
       setActiveSection("site");
+      setModal("tagline");
       return;
     }
     if (slugCheck === "taken") {
@@ -2097,10 +2093,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
                           aria-describedby="ad-tagline-count"
                           style={taglineOver ? { borderColor: "oklch(0.6 0.2 25)", boxShadow: "0 0 0 3px oklch(0.6 0.2 25 / 0.15)" } : undefined}
                         />
-                        <span id="ad-tagline-count" className="form-hint" aria-live="polite" style={{ marginTop: 4, display: "flex", justifyContent: "space-between", gap: 8, color: taglineOver ? "oklch(0.55 0.18 28)" : undefined }}>
-                          <span>{taglineOver ? `${TAGLINE_MAX}자를 넘으면 저장되지 않습니다. ${tagline.length - TAGLINE_MAX}자를 줄여주세요.` : ""}</span>
-                          <span style={{ fontWeight: taglineOver ? 600 : undefined }}>{tagline.length}/{TAGLINE_MAX}자</span>
-                        </span>
+                        <span id="ad-tagline-count" className="form-hint" aria-live="polite" style={{ marginTop: 4, textAlign: "right", fontWeight: taglineOver ? 600 : undefined, color: taglineOver ? "oklch(0.55 0.18 28)" : undefined }}>{tagline.length}/{TAGLINE_MAX}자</span>
                       </div>
                       <div className="form-row full">
                         <label>홈페이지 언어</label>
@@ -3000,7 +2993,26 @@ export function AdminApp({ initial }: { initial: Initial }) {
           onClick={() => setModal(null)}
         >
           <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
-            {modal === "required" ? (
+            {modal === "tagline" ? (
+              <>
+                <h3 className="admin-modal-title">태그라인은 {TAGLINE_MAX}자까지 입력할 수 있습니다</h3>
+                <p className="admin-modal-body">
+                  지금 <strong>{tagline.length}자</strong>입니다. <strong>{Math.max(tagline.length - TAGLINE_MAX, 0)}자</strong>를 줄인 뒤 다시 저장해주세요.
+                </p>
+                <div className="admin-modal-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setModal(null);
+                      requestAnimationFrame(() => document.getElementById("ad-tagline")?.focus());
+                    }}
+                  >
+                    확인
+                  </button>
+                </div>
+              </>
+            ) : modal === "required" ? (
               <>
                 <h3 className="admin-modal-title">필수 정보가 부족합니다</h3>
                 <p className="admin-modal-body">
