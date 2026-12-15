@@ -78,6 +78,9 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 
 const PREVIEW_ROOTS = ["everychurch.co.kr", "onchurch.kr", "localhost"];
 
+// 태그라인 최대 글자 수. 넘으면 입력은 되지만 저장되지 않고 경고를 보여준다(잘라서 저장하지 않음).
+const TAGLINE_MAX = 25;
+
 function buildPreviewUrl(slug: string): string {
   if (typeof window === "undefined") return `/${slug}`;
   const { protocol, host } = window.location;
@@ -422,6 +425,8 @@ export function AdminApp({ initial }: { initial: Initial }) {
   const [name, setName] = useState(initial.brand.name);
   const [eng, setEng] = useState(initial.brand.eng);
   const [tagline, setTagline] = useState(initial.brand.tagline);
+  // 마지막으로 저장된 태그라인. 입력값이 글자 수를 넘은 상태에서 다른 설정이 자동 저장돼도 넘친 값이 저장되지 않게 이 값을 보낸다.
+  const [savedTagline, setSavedTagline] = useState(initial.brand.tagline);
   const [phone, setPhone] = useState(initial.brand.phone);
   const [email, setEmail] = useState(initial.brand.email);
   const [address, setAddress] = useState(initial.brand.address);
@@ -605,6 +610,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
           setName(c.name);
           setEng(c.eng ?? "");
           setTagline(c.tagline ?? "");
+          setSavedTagline(c.tagline ?? "");
           setPhone(c.phone ?? "");
           setEmail(c.email ?? "");
           setAddress(c.address ?? "");
@@ -677,6 +683,8 @@ export function AdminApp({ initial }: { initial: Initial }) {
   const [slugCheck, setSlugCheck] = useState<"idle" | "checking" | "available" | "taken">("idle");
   const trimmedSlug = slug.trim();
   // 저장된 값 기준 — 입력만 하고 저장하지 않으면 체크가 켜지지 않는다.
+  const taglineOver = tagline.length > TAGLINE_MAX;
+  const taglineForSave = (taglineOver ? savedTagline : tagline) || null;
   const siteRequiredFilled = !!savedRequired.slug.trim() && !!savedRequired.name.trim();
   const contactRequiredFilled = !!savedRequired.phone.trim() && !!savedRequired.email.trim() && !!savedRequired.address.trim();
   // 테스트 교회는 교회 소개·예배 안내를 메뉴에서 끌 수 있어 필수가 아니다(서버도 같은 규칙).
@@ -770,7 +778,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
         name,
         siteLang,
         eng: eng || null,
-        tagline: tagline || null,
+        tagline: taglineForSave,
         phone: phone || null,
         email: email || null,
         address: address || null,
@@ -812,7 +820,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
         name,
         siteLang,
         eng: eng || null,
-        tagline: tagline || null,
+        tagline: taglineForSave,
         phone: phone || null,
         email: email || null,
         address: address || null,
@@ -911,7 +919,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
           name,
           siteLang,
           eng: eng || null,
-          tagline: tagline || null,
+          tagline: taglineForSave,
           phone: phone || null,
           email: email || null,
           address: address || null,
@@ -963,7 +971,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
         name,
         siteLang,
         eng: eng || null,
-        tagline: tagline || null,
+        tagline: taglineForSave,
         phone: phone || null,
         email: email || null,
         address: address || null,
@@ -1007,7 +1015,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
         name,
         siteLang,
         eng: eng || null,
-        tagline: tagline || null,
+        tagline: taglineForSave,
         phone: phone || null,
         email: email || null,
         address: address || null,
@@ -1156,6 +1164,15 @@ export function AdminApp({ initial }: { initial: Initial }) {
       if (target !== "contact" && target !== "site") setActiveSection("site");
       return;
     }
+    if (taglineOver) {
+      const msg = `태그라인은 ${TAGLINE_MAX}자까지 입력할 수 있습니다. (현재 ${tagline.length}자)`;
+      setSave("error");
+      setSaveMsg(msg);
+      setPublishHint(msg);
+      setTimeout(() => setPublishHint(""), 3200);
+      setActiveSection("site");
+      return;
+    }
     if (slugCheck === "taken") {
       setSave("error");
       setSaveMsg("이미 사용 중인 서브도메인입니다. 다른 값을 입력해주세요.");
@@ -1174,7 +1191,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
         name,
         siteLang,
         eng: eng || null,
-        tagline: tagline || null,
+        tagline: taglineForSave,
         phone: phone || null,
         email: email || null,
         address: address || null,
@@ -1200,6 +1217,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
         address: address || "",
       });
       setSavedLogo(logoPreview || null);
+      setSavedTagline(tagline);
       setPreviewRev((n) => n + 1);
       setSave("saved");
       setSaveToast("변경사항이 저장되었습니다.");
@@ -2069,8 +2087,20 @@ export function AdminApp({ initial }: { initial: Initial }) {
                       </div>
                       <div className="form-row full">
                         <label htmlFor="ad-tagline">태그라인</label>
-                        <input id="ad-tagline" type="text" value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="은혜와 진리가 흐르는 공동체" maxLength={20} />
-                        <span className="form-hint" style={{ marginTop: 4, textAlign: "right", color: tagline.length >= 20 ? "oklch(0.55 0.18 28)" : undefined }}>{tagline.length}/20자</span>
+                        <input
+                          id="ad-tagline"
+                          type="text"
+                          value={tagline}
+                          onChange={(e) => setTagline(e.target.value)}
+                          placeholder="은혜와 진리가 흐르는 공동체"
+                          aria-invalid={taglineOver}
+                          aria-describedby="ad-tagline-count"
+                          style={taglineOver ? { borderColor: "oklch(0.6 0.2 25)", boxShadow: "0 0 0 3px oklch(0.6 0.2 25 / 0.15)" } : undefined}
+                        />
+                        <span id="ad-tagline-count" className="form-hint" aria-live="polite" style={{ marginTop: 4, display: "flex", justifyContent: "space-between", gap: 8, color: taglineOver ? "oklch(0.55 0.18 28)" : undefined }}>
+                          <span>{taglineOver ? `${TAGLINE_MAX}자를 넘으면 저장되지 않습니다. ${tagline.length - TAGLINE_MAX}자를 줄여주세요.` : ""}</span>
+                          <span style={{ fontWeight: taglineOver ? 600 : undefined }}>{tagline.length}/{TAGLINE_MAX}자</span>
+                        </span>
                       </div>
                       <div className="form-row full">
                         <label>홈페이지 언어</label>
