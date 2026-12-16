@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, onchurchMaster, type ChurchOverview } from "@/lib/api-client";
+import { ApiError, onchurchMaster, startImpersonation, type ChurchOverview } from "@/lib/api-client";
 import { TransferOwnerModal } from "./transfer-owner-modal";
 
 const PAGE_SIZE = 30;
@@ -509,6 +509,19 @@ export function ChurchesFeature() {
 
   // 소유자 이관 모달 대상 교회
   const [transferTarget, setTransferTarget] = useState<ChurchOverview | null>(null);
+  const [enteringId, setEnteringId] = useState<number | null>(null);
+
+  // 이 탭의 로그인을 교회 대표 계정으로 바꿔 관리자 페이지로 간다. 관리자 페이지 아래의 버튼으로 마스터에 돌아온다.
+  const enterAdmin = async (c: ChurchOverview) => {
+    setEnteringId(c.id);
+    try {
+      startImpersonation(await onchurchMaster.impersonateChurch(c.id), c.name);
+      window.location.href = "/admin";
+    } catch (e) {
+      setEnteringId(null);
+      window.alert(e instanceof ApiError ? e.message : "관리자 페이지에 들어가지 못했습니다.");
+    }
+  };
 
   // 이관 완료 후 해당 행의 소유자 정보만 갱신
   const handleTransferred = useCallback((churchId: number, ownerName: string, ownerPhone: string) => {
@@ -653,6 +666,14 @@ export function ChurchesFeature() {
                         >
                           홈페이지
                         </a>
+                        <button
+                          type="button"
+                          onClick={() => enterAdmin(c)}
+                          disabled={enteringId !== null}
+                          className="whitespace-nowrap rounded border border-gray-900 bg-gray-900 px-2 py-1 text-xs font-medium text-white transition hover:bg-gray-700 disabled:opacity-50"
+                        >
+                          {enteringId === c.id ? "여는 중…" : "관리자 페이지"}
+                        </button>
                         <button
                           type="button"
                           onClick={() => setTransferTarget(c)}

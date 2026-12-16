@@ -182,7 +182,57 @@ export function clearTokens() {
   });
   deleteCookie(SESSION_CHURCH_KEY);
   localStorage.removeItem(SESSION_CHURCH_KEY);
+  localStorage.removeItem(IMPERSONATION_KEY);
   emitAuthChange();
+}
+
+// 마스터가 교회 관리자 페이지에 대표 계정으로 들어갔을 때, 돌아올 마스터 로그인과 교회 이름을 둔다.
+const IMPERSONATION_KEY = "onchurch.impersonation";
+type Impersonation = { churchName: string; master: AuthTokens };
+
+/** 지금 로그인(마스터)을 맡겨 두고 교회 대표 계정으로 바꾼다. 마스터 세션은 끝내지 않는다. */
+export function startImpersonation(tokens: AuthTokens, churchName: string) {
+  if (typeof window === "undefined") return;
+  const read = (k: string) => getCookie(k) ?? localStorage.getItem(k) ?? "";
+  const master: AuthTokens = {
+    accessToken: read(TOKEN_KEYS.accessToken),
+    accessTokenExpiresIn: read(TOKEN_KEYS.accessTokenExpiresIn),
+    refreshToken: read(TOKEN_KEYS.refreshToken),
+    refreshTokenExpiresIn: read(TOKEN_KEYS.refreshTokenExpiresIn),
+  };
+  deleteCookie(SESSION_CHURCH_KEY);
+  localStorage.removeItem(SESSION_CHURCH_KEY);
+  saveTokens(tokens);
+  localStorage.setItem(IMPERSONATION_KEY, JSON.stringify({ churchName, master } satisfies Impersonation));
+}
+
+/** 마스터로 들어온 교회 이름. 아니면 null */
+export function getImpersonatedChurch(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(IMPERSONATION_KEY);
+    return raw ? (JSON.parse(raw) as Impersonation).churchName : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 교회 대표 계정 세션을 끝내고 맡겨 둔 마스터 로그인으로 돌아간다. 돌아갈 로그인이 없으면 false */
+export function endImpersonation(): boolean {
+  if (typeof window === "undefined") return false;
+  let saved: Impersonation | null = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(IMPERSONATION_KEY) ?? "null") as Impersonation | null;
+  } catch {}
+  const current = getRefreshToken();
+  if (current) void onchurchAuth.logout(current).catch(() => {});
+  localStorage.removeItem(IMPERSONATION_KEY);
+  if (!saved?.master.refreshToken) {
+    clearTokens();
+    return false;
+  }
+  saveTokens(saved.master);
+  return true;
 }
 
 /** 새로 로그인했을 때. 이전 로그인이 남긴 교회 표시를 지우고 저장한다(교회 사이트 로그인이면 그 교회로 표시). */
@@ -859,6 +909,9 @@ export const onchurchMaster = {
       auth: true,
       body: JSON.stringify({ isPublished }),
     }),
+  // 고른 교회 관리자 페이지에 들어갈 그 교회 대표 계정 로그인(마스터 전용). startImpersonation 으로 저장한다.
+  impersonateChurch: (churchId: number) =>
+    request<AuthTokens>(`/onchurch/auths/impersonate/${churchId}`, { method: "POST", auth: true }),
   // 오너 이관 대상 후보 검색(마스터 제외). 검색어가 비면 빈 목록.
   searchUsers: (keyword: string) => {
     const query = new URLSearchParams();

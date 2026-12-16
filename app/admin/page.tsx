@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SITE_DATA } from "@/lib/site-data";
 import { AccountGuard } from "@/components/shell/account-guard";
+import { ImpersonationBar } from "@/components/shell/impersonation-bar";
 import { AdminApp } from "./admin-app";
 
 export const metadata: Metadata = {
@@ -13,6 +14,7 @@ export default function AdminPage() {
     <>
       {/* AdminApp 이 요청을 보내기 전에 계정을 고정해야 하므로 먼저 둔다. */}
       <AccountGuard />
+      <ImpersonationBar />
       <AdminApp
         initial={{
           slug: "",

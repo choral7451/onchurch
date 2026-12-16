@@ -20,6 +20,7 @@ import type {
 import {
   ApiError,
   clearTokens,
+  getImpersonatedChurch,
   saveSessionChurch,
   onchurchChurch,
   onchurchCustomPage,
@@ -568,7 +569,8 @@ export function AdminApp({ initial }: { initial: Initial }) {
     (async () => {
       try {
         const profile = await onchurchUser.getMe();
-        if (!cancelled && profile.mustChangePassword) setForcePwChange(true);
+        // 마스터가 대표 계정으로 들어온 때는 대표의 비밀번호를 바꾸게 하지 않는다
+        if (!cancelled && profile.mustChangePassword && !getImpersonatedChurch()) setForcePwChange(true);
       } catch {
         /* 조회 실패 시 강제하지 않음 */
       }
