@@ -93,8 +93,8 @@ export function SmsHistoryFeature({ reloadKey = 0 }: { reloadKey?: number }) {
 
   return (
     <div>
-      <h2 className="text-xl font-bold text-gray-900">문자 발송 내역</h2>
-      <p className="mt-1 text-sm text-gray-500">누구에게 어떤 내용의 문자를 보냈는지 확인할 수 있습니다.</p>
+      <h2 className="text-xl font-bold text-gray-900">발송 내역</h2>
+      <p className="mt-1 text-sm text-gray-500">누구에게 어떤 내용의 문자·알림톡을 보냈는지 확인할 수 있습니다.</p>
 
       <input
         type="text"
@@ -123,7 +123,16 @@ export function SmsHistoryFeature({ reloadKey = 0 }: { reloadKey?: number }) {
                 className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-gray-900">{log.subject}</p>
+                  <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-gray-900">
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${
+                        log.channel === "alimtalk" ? "bg-yellow-100 text-yellow-800" : "bg-gray-100 text-gray-600"
+                      }`}
+                    >
+                      {log.channel === "alimtalk" ? "알림톡" : "문자"}
+                    </span>
+                    <span className="truncate">{log.subject}</span>
+                  </p>
                   <p className="mt-0.5 text-xs text-gray-500">
                     {formatDate(log.createdAt)} · {log.senderName} · 수신자 {log.total}명
                   </p>

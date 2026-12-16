@@ -734,6 +734,24 @@ export const onchurchMaster = {
   deleteSmsTemplate: (id: number) =>
     request<unknown>(`/onchurch/master/sms-templates/${id}`, { method: "DELETE", auth: true }),
 
+  // 알림톡: 템플릿은 제목 + CoolSMS 템플릿 ID 만 저장하고, 본문·변수·검수 상태는 서버가 CoolSMS 에서 조회해 준다.
+  sendBulkAlimtalk: (input: { templateId: number; variables: Record<string, string>; recipients: string[] }) =>
+    request<BulkSmsResult>("/onchurch/master/alimtalk", {
+      method: "POST",
+      auth: true,
+      body: JSON.stringify(input),
+    }),
+  listAlimtalkTemplates: () =>
+    request<{ items: AlimtalkTemplate[] }>("/onchurch/master/alimtalk-templates", { method: "GET", auth: true }),
+  createAlimtalkTemplate: (input: { title: string; templateId: string }) =>
+    request<AlimtalkTemplate>("/onchurch/master/alimtalk-templates", {
+      method: "POST",
+      auth: true,
+      body: JSON.stringify(input),
+    }),
+  deleteAlimtalkTemplate: (id: number) =>
+    request<unknown>(`/onchurch/master/alimtalk-templates/${id}`, { method: "DELETE", auth: true }),
+
   listChurches: (params: { keyword?: string; publishedOnly: boolean; page: number; size: number }) => {
     const query = new URLSearchParams({ page: String(params.page), size: String(params.size) });
     if (params.keyword?.trim()) query.set("keyword", params.keyword.trim());
@@ -1113,6 +1131,8 @@ export type BulkSmsResult = {
 
 export type SmsLog = {
   id: number;
+  /** 발송 수단. 예전 내역(필드 없음)은 문자. */
+  channel?: "sms" | "alimtalk";
   senderId: number;
   senderName: string;
   subject: string;
@@ -1122,6 +1142,20 @@ export type SmsLog = {
   sent: number;
   failed: number;
   excluded: number;
+  createdAt: string;
+};
+
+export type AlimtalkTemplate = {
+  id: number;
+  title: string;
+  /** CoolSMS 알림톡 템플릿 ID */
+  templateId: string;
+  /** 템플릿 본문 (CoolSMS 조회 실패 시 null) */
+  content: string | null;
+  /** 변수 목록, 예: ["#{교회명}"] */
+  variables: string[];
+  /** 카카오 검수 상태 (APPROVED 등, 조회 실패 시 null) */
+  status: string | null;
   createdAt: string;
 };
 

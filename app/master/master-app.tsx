@@ -29,7 +29,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: (typeof Icon)[keyof type
   { key: "calendar", label: "결제 달력", icon: Icon.calendar },
   { key: "ledger", label: "재무 관리", icon: Icon.wallet },
   { key: "bulk-email", label: "대량 메일 발송", icon: Icon.mail },
-  { key: "bulk-sms", label: "대량 문자 발송", icon: Icon.phone },
+  { key: "bulk-sms", label: "메시지 발송", icon: Icon.phone },
   { key: "app-version", label: "앱 버전", icon: Icon.download },
   { key: "content-import", label: "콘텐츠 가져오기", icon: Icon.download },
   { key: "bible-text", label: "성경 본문", icon: Icon.bible },
@@ -43,7 +43,7 @@ const BOTTOM_NAV: { key: SectionKey; label: string; icon: (typeof Icon)[keyof ty
   { key: "calendar", label: "결제달력", icon: Icon.calendar },
   { key: "ledger", label: "재무관리", icon: Icon.wallet },
   { key: "bulk-email", label: "메일 발송", icon: Icon.mail },
-  { key: "bulk-sms", label: "문자 발송", icon: Icon.phone },
+  { key: "bulk-sms", label: "메시지 발송", icon: Icon.phone },
   { key: "app-version", label: "앱 버전", icon: Icon.download },
 ];
 
