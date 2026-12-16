@@ -567,7 +567,8 @@ export function ChurchesFeature() {
             <table className="w-full min-w-[1580px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-500 [&>th]:whitespace-nowrap">
-                  <th className="px-4 py-3">교회이름</th>
+                  {/* 오른쪽으로 스크롤해도 어느 교회인지 보이게 교회이름 칸을 왼쪽에 고정한다 */}
+                  <th className="sticky left-0 z-10 shadow-[1px_0_0_#e5e7eb] bg-gray-50 px-4 py-3">교회이름</th>
                   <th className="px-4 py-3">상태</th>
                   <th className="px-4 py-3">마지막 접속</th>
                   <th className="px-4 py-3">운영</th>
@@ -587,7 +588,7 @@ export function ChurchesFeature() {
               <tbody>
                 {items.map((c) => (
                   <tr key={c.id} className="border-b border-gray-100 last:border-0 align-top">
-                    <td className="px-4 py-3">
+                    <td className="sticky left-0 z-10 shadow-[1px_0_0_#e5e7eb] bg-white px-4 py-3">
                       <div className="flex items-center gap-1.5">
                         <span className="whitespace-nowrap font-semibold text-gray-900">{c.name}</span>
                         {!c.isPublished && (
