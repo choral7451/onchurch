@@ -7,13 +7,13 @@ const PAGE_SIZE = 30;
 
 type LoadStatus = "loading" | "done" | "error";
 
-// 교회 소유자(연락처 보유)를 검색·선택해 휴대폰 번호 목록을 반환하는 모달.
+// 교회 소유자(연락처 보유)를 검색·선택해 휴대폰 번호와 그 교회 이름을 반환하는 모달.
 export function OwnerPicker({
   onClose,
   onConfirm,
 }: {
   onClose: () => void;
-  onConfirm: (phones: string[]) => void;
+  onConfirm: (owners: { phone: string; churchName: string }[]) => void;
 }) {
   const [keyword, setKeyword] = useState("");
   const [query, setQuery] = useState("");
@@ -26,7 +26,7 @@ export function OwnerPicker({
   const [loadingMore, setLoadingMore] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const [selected, setSelected] = useState<Set<string>>(new Set()); // 선택된 휴대폰 번호
+  const [selected, setSelected] = useState<Map<string, string>>(new Map()); // 선택된 휴대폰 번호 → 교회 이름
 
   const seqRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -95,17 +95,17 @@ export function OwnerPicker({
     return () => observer.disconnect();
   }, [loadMore]);
 
-  function toggle(phone: string) {
+  function toggle(phone: string, churchName: string) {
     setSelected((prev) => {
-      const next = new Set(prev);
+      const next = new Map(prev);
       if (next.has(phone)) next.delete(phone);
-      else next.add(phone);
+      else next.set(phone, churchName);
       return next;
     });
   }
 
   function handleConfirm() {
-    onConfirm(Array.from(selected));
+    onConfirm(Array.from(selected, ([phone, churchName]) => ({ phone, churchName })));
   }
 
   return (
@@ -166,7 +166,7 @@ export function OwnerPicker({
                     type="checkbox"
                     disabled={!hasPhone}
                     checked={checked}
-                    onChange={() => hasPhone && toggle(phone)}
+                    onChange={() => hasPhone && toggle(phone, c.name)}
                     className="h-4 w-4 rounded border-gray-300 accent-gray-900"
                   />
                   <div className="min-w-0 flex-1">

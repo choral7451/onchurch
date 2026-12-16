@@ -30,6 +30,8 @@ function parseRecipients(raw: string): string[] {
   return out;
 }
 
+const digitsOf = (phone: string) => phone.replace(/[^0-9]/g, "");
+
 type SendState = "idle" | "sending" | "done" | "error";
 type Channel = "sms" | "alimtalk";
 
@@ -62,6 +64,9 @@ export function BulkSmsFeature() {
   const [alimLoaded, setAlimLoaded] = useState(false);
   const [alimSelectedId, setAlimSelectedId] = useState("");
   const [alimVars, setAlimVars] = useState<Record<string, string>>({});
+  // 번호마다 그 교회 이름을 넣을 변수. 교회 소유자에서 고른 번호의 교회 이름을 쓴다.
+  const [alimChurchVars, setAlimChurchVars] = useState<Record<string, boolean>>({});
+  const [phoneChurch, setPhoneChurch] = useState<Record<string, string>>({});
   const [newAlimTitle, setNewAlimTitle] = useState("");
   const [newAlimTemplateId, setNewAlimTemplateId] = useState("");
   const [alimSaving, setAlimSaving] = useState(false);
@@ -110,6 +115,9 @@ export function BulkSmsFeature() {
   function handleSelectAlimtalk(idStr: string) {
     setAlimSelectedId(idStr);
     setAlimVars({});
+    // 이름에 '교회'가 들어간 변수(#{교회명} 등)는 처음부터 선택한 교회 이름으로 채운다.
+    const tpl = alimTemplates.find((t) => String(t.id) === idStr);
+    setAlimChurchVars(Object.fromEntries((tpl?.variables ?? []).filter((v) => v.includes("교회")).map((v) => [v, true])));
   }
 
   // 제목 + 템플릿 ID 저장. 서버가 CoolSMS 에 있는 템플릿인지 확인한다.
@@ -192,8 +200,9 @@ export function BulkSmsFeature() {
   }
 
   // 소유자 선택 모달에서 받은 번호들을 기존 수신자 목록에 합친다(숫자 정규화·중복 제거).
-  function handleAddOwners(phones: string[]) {
-    setRecipientsRaw((prev) => parseRecipients(`${prev}\n${phones.join("\n")}`).join("\n"));
+  function handleAddOwners(owners: { phone: string; churchName: string }[]) {
+    setRecipientsRaw((prev) => parseRecipients(`${prev}\n${owners.map((o) => o.phone).join("\n")}`).join("\n"));
+    setPhoneChurch((prev) => ({ ...prev, ...Object.fromEntries(owners.map((o) => [digitsOf(o.phone), o.churchName])) }));
     setPickerOpen(false);
   }
 
@@ -248,7 +257,8 @@ export function BulkSmsFeature() {
       setErrorMsg("카카오 검수 승인이 끝난 템플릿만 발송할 수 있습니다.");
       return;
     }
-    const missing = alimSelected.variables.filter((v) => !(alimVars[v] ?? "").trim());
+    const churchVars = alimSelected.variables.filter((v) => alimChurchVars[v]);
+    const missing = alimSelected.variables.filter((v) => !alimChurchVars[v] && !(alimVars[v] ?? "").trim());
     if (missing.length > 0) {
       setErrorMsg(`변수 값을 입력해주세요: ${missing.join(", ")}`);
       return;
@@ -257,25 +267,44 @@ export function BulkSmsFeature() {
       setErrorMsg("수신자 번호를 1명 이상 입력해주세요.");
       return;
     }
+    if (churchVars.length > 0) {
+      const unknown = recipients.filter((p) => !phoneChurch[p]);
+      if (unknown.length > 0) {
+        setErrorMsg(
+          `교회 이름을 알 수 없는 번호가 있습니다: ${unknown.join(", ")} — '교회 소유자에서 선택'으로 고른 번호만 교회 이름이 들어갑니다.`,
+        );
+        return;
+      }
+    }
+    const variables = Object.fromEntries(alimSelected.variables.filter((v) => !alimChurchVars[v]).map((v) => [v, alimVars[v].trim()]));
+    const recipientVariables =
+      churchVars.length > 0
+        ? Object.fromEntries(recipients.map((p) => [p, Object.fromEntries(churchVars.map((v) => [v, phoneChurch[p]]))]))
+        : undefined;
     if (!confirm(`${recipients.length}명에게 알림톡을 발송합니다. 진행할까요?`)) return;
 
     setState("sending");
     try {
-      const res = await onchurchMaster.sendBulkAlimtalk({ templateId: alimSelected.id, variables: alimVars, recipients });
+      const res = await onchurchMaster.sendBulkAlimtalk({ templateId: alimSelected.id, variables, recipientVariables, recipients });
       setResult(res);
       setState("done");
       setHistoryKey((k) => k + 1);
       setAlimVars({});
       setRecipientsRaw("");
+      setPhoneChurch({});
     } catch (err) {
       setState("error");
       setErrorMsg(err instanceof ApiError ? err.message : "발송 중 오류가 발생했습니다.");
     }
   }
 
-  // 변수 자리를 입력값(없으면 변수 표기 그대로)으로 채운 미리보기.
+  // 변수 자리를 입력값(없으면 변수 표기 그대로)으로 채운 미리보기. 교회 이름 변수는 첫 수신자의 교회로 보여 준다.
+  const previewChurch = recipients.map((p) => phoneChurch[p]).find(Boolean);
   const alimPreview = alimSelected?.content
-    ? alimSelected.variables.reduce((text, v) => text.split(v).join(alimVars[v]?.trim() || v), alimSelected.content)
+    ? alimSelected.variables.reduce(
+        (text, v) => text.split(v).join((alimChurchVars[v] ? previewChurch : alimVars[v]?.trim()) || v),
+        alimSelected.content,
+      )
     : null;
 
   return (
@@ -462,18 +491,35 @@ export function BulkSmsFeature() {
         {alimSelected && alimSelected.variables.length > 0 && (
           <div>
             <label className="block text-sm font-semibold text-gray-700">변수 값</label>
-            <p className="mt-1 text-xs text-gray-400">입력한 값이 모든 수신자에게 똑같이 들어갑니다.</p>
+            <p className="mt-1 text-xs text-gray-400">
+              직접 입력한 값은 모든 수신자에게 똑같이 들어가고, &lsquo;선택한 교회 이름&rsquo;은 번호마다 그 교회 이름이 들어갑니다.
+            </p>
             <div className="mt-2 space-y-2">
               {alimSelected.variables.map((v) => (
                 <div key={v} className="flex items-center gap-2">
                   <span className="w-28 shrink-0 font-mono text-xs text-gray-600">{v}</span>
-                  <input
-                    type="text"
-                    value={alimVars[v] ?? ""}
-                    onChange={(e) => setAlimVars((prev) => ({ ...prev, [v]: e.target.value }))}
-                    aria-label={`${v} 값`}
-                    className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
-                  />
+                  <select
+                    value={alimChurchVars[v] ? "church" : "input"}
+                    onChange={(e) => setAlimChurchVars((prev) => ({ ...prev, [v]: e.target.value === "church" }))}
+                    aria-label={`${v} 값 넣는 방법`}
+                    className="shrink-0 rounded-lg border border-gray-300 px-2 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                  >
+                    <option value="input">직접 입력</option>
+                    <option value="church">선택한 교회 이름</option>
+                  </select>
+                  {alimChurchVars[v] ? (
+                    <span className="min-w-0 flex-1 truncate rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                      {previewChurch ? `예: ${previewChurch}` : "교회 소유자에서 고른 번호마다 그 교회 이름"}
+                    </span>
+                  ) : (
+                    <input
+                      type="text"
+                      value={alimVars[v] ?? ""}
+                      onChange={(e) => setAlimVars((prev) => ({ ...prev, [v]: e.target.value }))}
+                      aria-label={`${v} 값`}
+                      className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none"
+                    />
+                  )}
                 </div>
               ))}
             </div>

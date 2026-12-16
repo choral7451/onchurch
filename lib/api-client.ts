@@ -785,7 +785,13 @@ export const onchurchMaster = {
     request<unknown>(`/onchurch/master/sms-templates/${id}`, { method: "DELETE", auth: true }),
 
   // 알림톡: 템플릿은 제목 + CoolSMS 템플릿 ID 만 저장하고, 본문·변수·검수 상태는 서버가 CoolSMS 에서 조회해 준다.
-  sendBulkAlimtalk: (input: { templateId: number; variables: Record<string, string>; recipients: string[] }) =>
+  // recipientVariables: 번호별 변수 값(공통 값보다 우선). 키는 휴대폰 번호.
+  sendBulkAlimtalk: (input: {
+    templateId: number;
+    variables: Record<string, string>;
+    recipientVariables?: Record<string, Record<string, string>>;
+    recipients: string[];
+  }) =>
     request<BulkSmsResult>("/onchurch/master/alimtalk", {
       method: "POST",
       auth: true,
