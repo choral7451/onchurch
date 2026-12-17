@@ -51,7 +51,7 @@ const EMPTY_PASTOR: PastorWriteInput = {
 
 const EMPTY_VISION: VisionWriteInput = { ko: "", en: "", description: "", sortOrder: 0 };
 const EMPTY_HISTORY: HistoryWriteInput = { year: "", title: "", description: "", sortOrder: 0 };
-const EMPTY_STAFF: StaffWriteInput = { name: "", role: "", area: "", photoUrl: "", phone: "", email: "", sortOrder: 0 };
+const EMPTY_STAFF: StaffWriteInput = { name: "", groupName: "", role: "", area: "", photoUrl: "", phone: "", email: "", sortOrder: 0 };
 
 type Status = "idle" | "loading" | "saving" | "deleting";
 
@@ -597,9 +597,11 @@ function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleV
   }
 
   function startNew() { setEditing(0); setDraft({ ...EMPTY_STAFF, sortOrder: items.length }); }
+  // 이미 쓰인 그룹 이름(등장 순서) — 입력 시 자동완성 후보
+  const groupNames = Array.from(new Set(items.map((it) => it.groupName?.trim()).filter((g): g is string => !!g)));
   function startEdit(it: StaffMember) {
     setEditing(it.id);
-    setDraft({ name: it.name, role: it.role ?? "", area: it.area ?? "", photoUrl: it.photoUrl ?? "", phone: it.phone ?? "", email: it.email ?? "", sortOrder: it.sortOrder });
+    setDraft({ name: it.name, groupName: it.groupName ?? "", role: it.role ?? "", area: it.area ?? "", photoUrl: it.photoUrl ?? "", phone: it.phone ?? "", email: it.email ?? "", sortOrder: it.sortOrder });
   }
   function cancel() { setEditing(null); setDraft(EMPTY_STAFF); setErrMsg(""); }
 
@@ -609,6 +611,7 @@ function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleV
     try {
       const payload: StaffWriteInput = {
         name: draft.name.trim(),
+        groupName: (draft.groupName ?? "").trim() || null,
         role: (draft.role ?? "").trim() || null,
         area: (draft.area ?? "").trim() || null,
         photoUrl: (draft.photoUrl ?? "").trim() || null,
@@ -637,6 +640,7 @@ function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleV
       await applyReorder(items, fromIndex, toIndex, (it, next) =>
         onchurchStaff.update(it.id, {
           name: it.name,
+          groupName: it.groupName ?? null,
           role: it.role ?? null,
           area: it.area ?? null,
           photoUrl: it.photoUrl ?? null,
@@ -654,7 +658,8 @@ function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleV
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <SectionVisibilityToggle label="섬김의 사람들" visible={visible} onToggle={onToggleVisible} />
       {errMsg && <div className="phone-msg phone-msg-error">{errMsg}</div>}
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <span style={{ color: "var(--muted)", fontSize: 13 }}>그룹을 지정하면 홈페이지에서 그룹별로 묶어 보여줍니다. 그룹 순서는 목록 순서를 따릅니다.</span>
         <button type="button" className="btn btn-primary" onClick={startNew} disabled={editing !== null}>+ 섬김의 사람들 추가</button>
       </div>
       {editing !== null && (
@@ -663,6 +668,18 @@ function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleV
             <div className="form-row">
               <label>이름 <RequiredMark /></label>
               <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="홍길동" required />
+            </div>
+            <div className="form-row">
+              <label>그룹</label>
+              <input
+                value={draft.groupName ?? ""}
+                onChange={(e) => setDraft({ ...draft, groupName: e.target.value })}
+                placeholder="교역자, 장로, 찬양팀 등 (비우면 그룹 없음)"
+                list="staff-group-names"
+              />
+              <datalist id="staff-group-names">
+                {groupNames.map((g) => <option key={g} value={g} />)}
+              </datalist>
             </div>
             <div className="form-row">
               <label>직책</label>
@@ -709,6 +726,9 @@ function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleV
             <DragHandle disabled={dragDisabled} />
             <div style={{ flex: 1 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
+                {it.groupName && (
+                  <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: "var(--surface-2)", border: "1px solid var(--line)", color: "var(--primary-deep)" }}>{it.groupName}</span>
+                )}
                 <strong>{it.name}</strong>
                 {it.role && <span style={{ color: "var(--muted)", fontSize: 12 }}>· {it.role}</span>}
               </div>

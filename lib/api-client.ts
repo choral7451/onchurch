@@ -1945,6 +1945,7 @@ export type HistoryWriteInput = {
 export type StaffMember = {
   id: number;
   name: string;
+  groupName?: string | null;
   role: string | null;
   area: string | null;
   photoUrl: string | null;
@@ -1955,6 +1956,7 @@ export type StaffMember = {
 
 export type StaffWriteInput = {
   name: string;
+  groupName?: string | null;
   role?: string | null;
   area?: string | null;
   photoUrl?: string | null;

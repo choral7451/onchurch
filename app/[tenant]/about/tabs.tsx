@@ -30,6 +30,7 @@ type HistoryItem = {
 type StaffMember = {
   id: number;
   name: string;
+  groupName?: string | null;
   role: string | null;
   area: string | null;
   photoUrl: string | null;
@@ -147,25 +148,55 @@ export function AboutTabs({ pastor, vision, history, staff, enabledPages, lang =
         staff.length === 0 ? (
           <div style={{ padding: "60px 0", textAlign: "center", color: "var(--muted)" }}>{pick(lang, { ko: "아직 섬김의 사람들 정보가 등록되지 않았습니다.", en: "No team members yet." })}</div>
         ) : (
-          <div className="staff-grid">
-            {staff.map((s) => (
-              <div key={s.id} className="card card-hover staff-card">
-                <div
-                  className="staff-photo"
-                  style={s.photoUrl ? { background: `center/cover no-repeat url("${s.photoUrl}")` } : undefined}
-                >
-                  {!s.photoUrl && <span className="staff-photo-label">PHOTO</span>}
+          <div className="staff-groups">
+            {groupStaff(staff, pick(lang, { ko: "기타", en: "Others" })).map((g) => (
+              <section key={g.name ?? "__none"} className="staff-group">
+                {g.name && (
+                  <h3 className="staff-group-title">
+                    {g.name}
+                    <span className="staff-group-count">{g.members.length}</span>
+                  </h3>
+                )}
+                <div className="staff-grid">
+                  {g.members.map((s) => (
+                    <div key={s.id} className="card card-hover staff-card">
+                      <div
+                        className="staff-photo"
+                        style={s.photoUrl ? { background: `center/cover no-repeat url("${s.photoUrl}")` } : undefined}
+                      >
+                        {!s.photoUrl && <span className="staff-photo-label">PHOTO</span>}
+                      </div>
+                      <div className="staff-name">{s.name}</div>
+                      {s.role && <div className="staff-role">{s.role}</div>}
+                      {s.area && <div className="staff-area">{s.area}</div>}
+                      {s.phone && <div className="staff-contact">{s.phone}</div>}
+                      {s.email && <div className="staff-contact">{s.email}</div>}
+                    </div>
+                  ))}
                 </div>
-                <div className="staff-name">{s.name}</div>
-                {s.role && <div className="staff-role">{s.role}</div>}
-                {s.area && <div className="staff-area">{s.area}</div>}
-                {s.phone && <div className="staff-contact">{s.phone}</div>}
-                {s.email && <div className="staff-contact">{s.email}</div>}
-              </div>
+              </section>
             ))}
           </div>
         )
       )}
     </>
   );
+}
+
+// 그룹 이름별로 묶는다. 그룹 순서는 정렬 순서상 처음 등장한 순서를 따른다.
+// 그룹이 하나도 없으면 제목 없는 단일 묶음 하나가 되어 기존처럼 보인다.
+// 그룹이 있는 교회에서 그룹 없는 사람은 맨 뒤 '기타' 묶음으로 보낸다.
+function groupStaff(staff: StaffMember[], otherLabel: string): { name: string | null; members: StaffMember[] }[] {
+  const named = new Map<string, StaffMember[]>();
+  const none: StaffMember[] = [];
+  for (const s of staff) {
+    const key = s.groupName?.trim();
+    if (!key) { none.push(s); continue; }
+    const list = named.get(key);
+    if (list) list.push(s); else named.set(key, [s]);
+  }
+  if (named.size === 0) return [{ name: null, members: none }];
+  const groups: { name: string | null; members: StaffMember[] }[] = [...named].map(([name, members]) => ({ name, members }));
+  if (none.length > 0) groups.push({ name: otherLabel, members: none });
+  return groups;
 }

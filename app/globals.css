@@ -2414,6 +2414,9 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 .history-desc { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
 
 .staff-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.staff-groups { display: flex; flex-direction: column; gap: 40px; }
+.staff-group-title { display: flex; align-items: baseline; gap: 8px; margin: 0 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-family: var(--font-display); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--primary-deep); }
+.staff-group-count { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--muted); }
 .staff-card { text-align: center; padding: 24px; min-width: 0; }
 .staff-photo { width: 96px; height: 96px; margin: 0 auto 16px; border-radius: 50%; background: repeating-linear-gradient(45deg, oklch(0.94 0.01 245) 0 6px, oklch(0.92 0.012 245) 6px 12px); display: grid; place-items: center; border: 1px solid var(--line); }
 .staff-photo-label { font-family: var(--font-mono); font-size: 10px; color: var(--muted); letter-spacing: 0.1em; }

@@ -59,6 +59,7 @@ type HistoryItem = {
 type StaffMember = {
   id: number;
   name: string;
+  groupName?: string | null;
   role: string | null;
   area: string | null;
   photoUrl: string | null;
