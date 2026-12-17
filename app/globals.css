@@ -84,6 +84,12 @@
 .brand-logo { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; flex-shrink: 0; display: block; }
 /* 공개 사이트 네비 로고는 모서리를 둥글리지 않고 직각 그대로 노출(관리자 헤더는 기존 유지) */
 .nav .brand-logo { border-radius: 0; }
+/* 로고+교회 이름 한 장 이미지(가로형): 높이 고정, 너비는 비율대로, 메뉴를 밀어내지 않게 최대 너비 제한 */
+.brand-has-image { min-width: 0; flex-shrink: 1; }
+.brand-image { display: block; height: 40px; width: auto; max-width: 240px; object-fit: contain; object-position: left center; }
+@media (max-width: 720px) {
+  .brand-image { height: 32px; max-width: 180px; }
+}
 .brand-mark::after { content: ""; position: absolute; inset: 8px; border: 1.5px solid oklch(1 0 0 / 0.7); border-radius: 50%; border-bottom: none; border-right: none; transform: rotate(45deg); }
 .brand-text { display: flex; flex-direction: column; gap: 2px; line-height: 1; }
 .brand-name { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
@@ -1827,6 +1833,18 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 
 /* 색상 · 섹션 화면의 작은 로고 카드: 현재 로고 한 줄 + 교단 로고 아이콘 줄 */
 .admin-logo-mini-current { display: flex; align-items: center; gap: 12px; }
+/* 관리자: 로고+교회 이름 한 장 이미지 업로드 */
+.admin-brand-image { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+.admin-brand-image-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.admin-brand-image-head strong { font-size: 14px; }
+.admin-brand-image-head small { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.admin-brand-image-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.admin-brand-image-preview { flex: 1 1 220px; min-height: 64px; max-width: 320px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; display: flex; align-items: center; }
+.admin-brand-image-preview img { display: block; height: 40px; width: auto; max-width: 100%; object-fit: contain; }
+.admin-brand-image-preview.empty { border-style: dashed; justify-content: center; color: var(--muted); font-size: 12.5px; }
+.admin-brand-image-actions { display: flex; gap: 8px; }
+.admin-brand-image-actions label { cursor: pointer; }
+.admin-brand-image-actions label.disabled { opacity: 0.6; pointer-events: none; }
 .admin-logo-mini-thumb { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; flex-shrink: 0; overflow: hidden; }
 .admin-logo-mini-thumb img { width: 100%; height: 100%; object-fit: contain; }
 .admin-logo-mini-thumb b { font-size: 17px; color: var(--muted); }

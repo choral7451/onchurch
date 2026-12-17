@@ -8,6 +8,8 @@ export type Brand = {
   representative: string;
   businessNo: string;
   logoUrl: string | null;
+  // 로고+교회 이름이 한 장에 담긴 가로형 이미지. 있으면 상단 메뉴에서 로고·이름 텍스트 대신 이 이미지만 보인다.
+  brandImageUrl: string | null;
 };
 
 export type NavItem = {

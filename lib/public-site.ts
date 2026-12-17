@@ -21,6 +21,7 @@ export type PublicChurch = {
   representative: string | null;
   businessNo: string | null;
   logoUrl: string | null;
+  brandImageUrl?: string | null;
   youtubeUrl: string | null;
   instagramUrl: string | null;
   naverVerification: string | null;
@@ -107,6 +108,7 @@ export function brandFromChurch(church: PublicChurch): Brand {
     representative: church.representative ?? "",
     businessNo: church.businessNo ?? "",
     logoUrl: church.logoUrl ?? null,
+    brandImageUrl: church.brandImageUrl ?? null,
   };
 }
 

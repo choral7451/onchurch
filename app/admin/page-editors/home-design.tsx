@@ -54,6 +54,8 @@ type Props = {
   extraDirty?: number;
   onRevertExtra?: () => void;
   previewLogo?: string | null;
+  // 로고+교회 이름 한 장 이미지(가로형). 미리보기 상단 메뉴에 즉시 반영한다.
+  previewBrandImage?: string | null;
   // 상세 설정이 있는 섹션(예: 빠른 이동). 해당 줄에 '설정' 버튼을 보여주고 누르면 알려준다.
   settingsKeys?: HomeSectionKey[];
   onSectionSettings?: (key: HomeSectionKey) => void;
@@ -69,7 +71,7 @@ function toDesign(d: Draft): SiteDesign | null {
   return normalizeSiteDesign({ colors: d.colors, sections: d.sections });
 }
 
-export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, pages, menuOnly, saving, onApply, afterSlot, refreshKey = 0, extraDirty = 0, onRevertExtra, previewLogo = null, settingsKeys, onSectionSettings, previewSite }: Props) {
+export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, pages, menuOnly, saving, onApply, afterSlot, refreshKey = 0, extraDirty = 0, onRevertExtra, previewLogo = null, previewBrandImage = null, settingsKeys, onSectionSettings, previewSite }: Props) {
   const savedKey = JSON.stringify([saved, savedOrder]);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(saved, savedOrder));
   // 서버 값이 바뀌면(적용 완료·재조회) 초안을 그 값으로 다시 맞춘다(렌더 중 파생 상태 갱신 패턴).
@@ -153,7 +155,7 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
       if (loadedRef.current && win) {
         let origin = window.location.origin;
         try { origin = new URL(previewUrl, window.location.href).origin; } catch { /* 상대 주소면 현재 출처 */ }
-        win.postMessage({ type: "onchurch:design-preview", design: q, refresh: sentRefreshKey.current !== refreshKey, logo: previewLogo, focus: focusRef.current }, origin);
+        win.postMessage({ type: "onchurch:design-preview", design: q, refresh: sentRefreshKey.current !== refreshKey, logo: previewLogo, brandImage: previewBrandImage, focus: focusRef.current }, origin);
         focusRef.current = null;
       } else {
         setPreviewSrc(`${previewUrl}${previewUrl.includes("?") ? "&" : "?"}design=${q}`);
@@ -161,7 +163,7 @@ export function HomeDesignEditor({ previewUrl, siteTemplate, saved, savedOrder, 
       sentRefreshKey.current = refreshKey;
     }, loadedRef.current ? 120 : 350);
     return () => window.clearTimeout(t);
-  }, [draft, previewUrl, refreshKey, previewLogo, loadedTick, previewSiteKey]);
+  }, [draft, previewUrl, refreshKey, previewLogo, previewBrandImage, loadedTick, previewSiteKey]);
 
   const { getItemProps } = useDragSort(visible.length, (from, to) => {
     if (from === to) return;

@@ -26,6 +26,7 @@ export function Nav({ tenant, brand, nav, pathPrefix, enabledPages, lang = "ko" 
   const router = useRouter();
   // 관리자 디자인 미리보기에서 저장 전 로고를 미리 보여주기 위한 값(undefined 면 실제 로고).
   const [previewLogo, setPreviewLogo] = useState<string | null | undefined>(undefined);
+  const [previewBrandImage, setPreviewBrandImage] = useState<string | null | undefined>(undefined);
   // 관리자 디자인 미리보기의 메뉴 초안(켜진 페이지·자유 페이지 공개). null 이면 실제 값.
   const [previewSite, setPreviewSite] = useState<DesignPreviewSite | null>(null);
   const [open, setOpen] = useState(false);
@@ -75,9 +76,10 @@ export function Nav({ tenant, brand, nav, pathPrefix, enabledPages, lang = "ko" 
     // 쿼리만 바꿔 서버 컴포넌트를 다시 그리고, 메뉴처럼 레이아웃 데이터가 바뀐 경우에는 refresh 까지 한다.
     const onMessage = (e: MessageEvent) => {
       if (e.source !== window.parent) return;
-      const d = e.data as { type?: unknown; design?: unknown; refresh?: unknown; logo?: unknown; focus?: unknown } | null;
+      const d = e.data as { type?: unknown; design?: unknown; refresh?: unknown; logo?: unknown; brandImage?: unknown; focus?: unknown } | null;
       if (!d || d.type !== "onchurch:design-preview" || typeof d.design !== "string") return;
       if ("logo" in d) setPreviewLogo(typeof d.logo === "string" && /^https?:\/\//.test(d.logo) ? d.logo : null);
+      if ("brandImage" in d) setPreviewBrandImage(typeof d.brandImage === "string" && /^https?:\/\//.test(d.brandImage) ? d.brandImage : null);
       setPreviewSite(decodeDesignPreview(decodeURIComponent(d.design))?.site ?? null);
       router.replace(`${window.location.pathname}?design=${d.design}`, { scroll: false });
       if (d.refresh) router.refresh();
@@ -158,6 +160,7 @@ export function Nav({ tenant, brand, nav, pathPrefix, enabledPages, lang = "ko" 
   }
 
   const logoUrl = previewLogo !== undefined ? previewLogo : brand.logoUrl;
+  const brandImageUrl = previewBrandImage !== undefined ? previewBrandImage : brand.brandImageUrl;
 
   return (
     <>
@@ -165,7 +168,8 @@ export function Nav({ tenant, brand, nav, pathPrefix, enabledPages, lang = "ko" 
       <div className="nav-inner">
         <Link
           href={link("/")}
-          className="brand"
+          className={`brand ${brandImageUrl ? "brand-has-image" : ""}`}
+          aria-label={brandImageUrl ? brand.name : undefined}
           onClick={() => {
             // 이미 루트 페이지에 있으면 네비게이션이 일어나지 않아 스크롤이 그대로 멈춤 → 맨 위로 올림
             if (isActive("/")) {
@@ -173,14 +177,22 @@ export function Nav({ tenant, brand, nav, pathPrefix, enabledPages, lang = "ko" 
             }
           }}
         >
-          {logoUrl && (
+          {brandImageUrl ? (
+            // 로고+교회 이름이 한 장에 담긴 이미지 — 이름 텍스트를 따로 붙이지 않는다.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={logoUrl} alt="" className="brand-logo" />
+            <img src={brandImageUrl} alt={brand.name} className="brand-image" />
+          ) : (
+            <>
+              {logoUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logoUrl} alt="" className="brand-logo" />
+              )}
+              <div className="brand-text">
+                <div className="brand-name">{brand.name}</div>
+                <div className="brand-eng">{brand.eng}</div>
+              </div>
+            </>
           )}
-          <div className="brand-text">
-            <div className="brand-name">{brand.name}</div>
-            <div className="brand-eng">{brand.eng}</div>
-          </div>
         </Link>
         <div className="nav-links">
           {visibleNav.map((item) => (
