@@ -21,6 +21,7 @@ import { DragHandle } from "@/components/admin/drag-handle";
 import { useDragSort } from "@/lib/use-drag-sort";
 import { applyReorder } from "@/lib/admin-reorder";
 import { MissingHint } from "@/components/admin/missing-hint";
+import { normalizeAboutTabOrder, type AboutTabKey } from "@/lib/about-tabs";
 
 type SectionKey = "pastor" | "vision" | "history" | "staff";
 
@@ -36,6 +37,9 @@ type AboutEditorProps = {
   visibility: AboutVisibility;
   onToggleVisibility: (key: keyof AboutVisibility, on: boolean) => void;
   onChanged?: () => void;
+  // 홈페이지 교회 소개 탭 순서. 없으면 순서 변경 UI 를 숨긴다.
+  tabOrder?: AboutTabKey[];
+  onReorderTabs?: (next: AboutTabKey[]) => void;
   // 테스트 교회: 교회 소개를 메뉴에서 끌 수 있어 '필수' 표시를 하지 않는다.
   optional?: boolean;
 };
@@ -55,8 +59,22 @@ const EMPTY_STAFF: StaffWriteInput = { name: "", groupName: "", role: "", area: 
 
 type Status = "idle" | "loading" | "saving" | "deleting";
 
-export function AboutEditor({ visibility, onToggleVisibility, onChanged, optional = false }: AboutEditorProps) {
+// 관리자 화면의 'pastor' 칩 = 홈페이지의 'greeting'(담임목사 인사) 탭.
+const toSectionKey = (k: AboutTabKey): SectionKey => (k === "greeting" ? "pastor" : k);
+
+export function AboutEditor({ visibility, onToggleVisibility, onChanged, tabOrder, onReorderTabs, optional = false }: AboutEditorProps) {
   const [section, setSection] = useState<SectionKey>("pastor");
+  const order = normalizeAboutTabOrder(tabOrder);
+  const sectionsInOrder = order.map(toSectionKey);
+  const canReorder = !!onReorderTabs;
+  function moveTab(from: number, to: number) {
+    if (!onReorderTabs || to < 0 || to >= order.length || from === to) return;
+    const next = order.slice();
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    onReorderTabs(next);
+  }
+  const { getItemProps: getTabDragProps } = useDragSort(order.length, moveTab);
 
   const subLabel: Record<SectionKey, string> = {
     pastor: "담임목사",
@@ -75,16 +93,21 @@ export function AboutEditor({ visibility, onToggleVisibility, onChanged, optiona
 
       <div className="admin-section-body" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         <div className="chips">
-          {(["pastor", "vision", "history", "staff"] as const).map((s) => {
+          {sectionsInOrder.map((s, idx) => {
             const isPastor = s === "pastor";
             const isOn = isPastor ? true : visibility[s as keyof AboutVisibility];
+            const isActive = section === s;
             return (
               <div
                 key={s}
-                className={`chip ${section === s ? "active" : ""}`}
+                className={`chip ${isActive ? "active" : ""}`}
                 onClick={() => setSection(s)}
-                style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+                style={{ display: "inline-flex", alignItems: "center", gap: 8, ...(canReorder ? { cursor: "grab" } : {}) }}
+                {...(canReorder ? getTabDragProps(idx) : {})}
               >
+                {canReorder && isActive && idx > 0 && (
+                  <button type="button" className="about-tab-move" aria-label={`${subLabel[s]} 탭을 앞으로`} title="앞으로" onClick={(e) => { e.stopPropagation(); moveTab(idx, idx - 1); }}>‹</button>
+                )}
                 <span>{subLabel[s]}</span>
                 {isPastor ? (
                   !optional && <span className="required-mark" aria-hidden="true">*</span>
@@ -93,10 +116,18 @@ export function AboutEditor({ visibility, onToggleVisibility, onChanged, optiona
                     {isOn ? "공개" : "비공개"}
                   </span>
                 )}
+                {canReorder && isActive && idx < order.length - 1 && (
+                  <button type="button" className="about-tab-move" aria-label={`${subLabel[s]} 탭을 뒤로`} title="뒤로" onClick={(e) => { e.stopPropagation(); moveTab(idx, idx + 1); }}>›</button>
+                )}
               </div>
             );
           })}
         </div>
+        {canReorder && (
+          <p style={{ margin: "-6px 0 0", color: "var(--muted)", fontSize: 12.5 }}>
+            이 순서대로 홈페이지 교회 소개 탭이 보입니다. 끌어서 옮기거나, 선택한 탭의 ‹ › 로 바꿀 수 있어요. 맨 앞 탭이 처음 열립니다.
+          </p>
+        )}
 
         <OptionalContext.Provider value={optional}>
           {section === "pastor" && <PastorEditor onChanged={onChanged} />}

@@ -30,6 +30,7 @@ export type PublicChurch = {
   liveStartedAt: string | null;
   enabledPages: string[];
   homeSectionOrder: string[];
+  aboutTabOrder?: string[];
   homeQuickLinks: string[];
   homeCustomLink: HomeCustomLink | null;
   siteLang: Lang;

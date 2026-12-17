@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { fetchPublicChurch } from "@/lib/public-site";
 import { fetchPublicPastor, buildChurchMetadata } from "@/lib/seo";
 import { normalizeLang, pick } from "@/lib/i18n";
+import { normalizeAboutTabOrder, type AboutTabKey } from "@/lib/about-tabs";
 import { AboutTabs } from "./tabs";
 
 export async function generateMetadata({ params }: { params: Promise<{ tenant: string }> }): Promise<Metadata> {
@@ -105,6 +106,7 @@ async function AboutContent({ tenant }: { tenant: string }) {
       history={data.histories}
       staff={data.staffs}
       enabledPages={church?.enabledPages ?? []}
+      tabOrder={church?.aboutTabOrder ?? []}
       lang={normalizeLang(church?.siteLang)}
     />
   );
@@ -135,10 +137,15 @@ export default async function AboutPage({ params }: { params: Promise<{ tenant: 
   const enabled = church?.enabledPages ?? [];
   const isOn = (key: string) => enabled.length === 0 || enabled.includes(key);
 
-  const sections: { ko: string; en: string }[] = [{ ko: "담임목사 인사", en: "Pastor's Greeting" }];
-  if (isOn("about-vision")) sections.push({ ko: "비전", en: "Vision" });
-  if (isOn("about-history")) sections.push({ ko: "연혁", en: "History" });
-  if (isOn("about-staff")) sections.push({ ko: "섬김의 사람들", en: "Our Team" });
+  const sectionLabels: Record<AboutTabKey, { ko: string; en: string }> = {
+    greeting: { ko: "담임목사 인사", en: "Pastor's Greeting" },
+    vision: { ko: "비전", en: "Vision" },
+    history: { ko: "연혁", en: "History" },
+    staff: { ko: "섬김의 사람들", en: "Our Team" },
+  };
+  const sections = normalizeAboutTabOrder(church?.aboutTabOrder)
+    .filter((k) => k === "greeting" || isOn(`about-${k}`))
+    .map((k) => sectionLabels[k]);
   const koList = sections.map((s) => s.ko).join(" · ");
   const enList = sections.map((s) => s.en).join(" · ");
   const koLast = sections[sections.length - 1].ko;

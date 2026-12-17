@@ -57,6 +57,7 @@ import { logout } from "@/lib/logout";
 import { QUICK_LINK_DEFS, DEFAULT_QUICK_LINK_KEYS, isCustomLinkReady, type HomeCustomLink } from "@/lib/quick-links";
 // import { BulletinEditor } from "./page-editors/bulletin"; // 주보 만들기 - 임시 숨김
 import { MODERN_HOME_SECTION_KEYS, normalizeHomeSectionOrder, type HomeSectionKey } from "@/lib/home-sections";
+import { normalizeAboutTabOrder, type AboutTabKey } from "@/lib/about-tabs";
 import { DEFAULT_TEMPLATE_ID, resolveTemplateId } from "@/components/templates/meta";
 import { normalizeSiteDesign, type DesignPreviewSite, type SiteDesign } from "@/lib/site-design";
 import { type Lang, normalizeLang } from "@/lib/i18n";
@@ -474,6 +475,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
   // 교회가 직접 꾸미는 자유 페이지. 한 교회에 하나이며, 없으면 아직 저장하지 않은 상태다.
   const [customPage, setCustomPage] = useState<CustomPage | null>(null);
   const [homeSectionOrder, setHomeSectionOrder] = useState<HomeSectionKey[]>(() => normalizeHomeSectionOrder([]));
+  const [aboutTabOrder, setAboutTabOrder] = useState<AboutTabKey[]>(() => normalizeAboutTabOrder([]));
   const [homeQuickLinks, setHomeQuickLinks] = useState<string[]>([]);
   const [quickLimitMsg, setQuickLimitMsg] = useState("");
   // 테스트 교회 디자인 화면: 섹션 목록의 '빠른 이동' 설정을 모달로 연다.
@@ -650,6 +652,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
           setSiteTemplate(template);
           // 디자인 화면은 두 템플릿 섹션의 합집합(모던 목록)으로 순서를 다루므로 테스트 교회는 그 기준으로 정규화한다.
           setHomeSectionOrder(normalizeHomeSectionOrder(c.homeSectionOrder ?? [], "modern"));
+          setAboutTabOrder(normalizeAboutTabOrder(c.aboutTabOrder));
           setSiteDesign(normalizeSiteDesign(c.siteDesign));
           setIsPublished(c.isPublished);
           setChurchExistsOnServer(true);
@@ -990,6 +993,44 @@ export function AdminApp({ initial }: { initial: Initial }) {
         homeSectionOrder: nextOrder,
       });
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearTokens();
+        router.push("/login");
+      }
+    }
+  }
+
+  // 교회 소개 탭 순서. homeSectionOrder 와 같은 방식으로 교회 정보 저장(upsert)에 실어 보낸다.
+  async function persistAboutTabOrder(nextOrder: AboutTabKey[]) {
+    const prevOrder = aboutTabOrder;
+    setAboutTabOrder(nextOrder);
+    if (!churchExistsOnServer || !slug.trim() || !name.trim()) return;
+    const enabledPages = Object.entries(boards).filter(([, on]) => on).map(([id]) => id);
+    try {
+      await onchurchChurch.upsertMine({
+        slug,
+        name,
+        siteLang,
+        eng: eng || null,
+        tagline: taglineForSave,
+        phone: phone || null,
+        email: email || null,
+        address: address || null,
+        representative: null,
+        businessNo: null,
+        logoUrl: logoPreview || null,
+        youtubeUrl: youtubeUrl?.trim() || null,
+        instagramUrl: instagramUrl?.trim() || null,
+        liveUrl: liveUrl?.trim() || null,
+        isLive,
+        enabledPages,
+        homeQuickLinks,
+        homeCustomLink,
+        homeSectionOrder,
+        aboutTabOrder: nextOrder,
+      });
+    } catch (err) {
+      setAboutTabOrder(prevOrder);
       if (err instanceof ApiError && err.status === 401) {
         clearTokens();
         router.push("/login");
@@ -2882,6 +2923,8 @@ export function AdminApp({ initial }: { initial: Initial }) {
                         staff: boards["about-staff"] ?? true,
                       }}
                       onToggleVisibility={setAboutSubSection}
+                      tabOrder={aboutTabOrder}
+                      onReorderTabs={(next) => void persistAboutTabOrder(next)}
                       onChanged={refreshRequiredStatus}
                       optional={isTest}
                     />

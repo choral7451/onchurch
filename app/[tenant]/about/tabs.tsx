@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { type Lang, pick } from "@/lib/i18n";
+import { normalizeAboutTabOrder } from "@/lib/about-tabs";
 
 type Pastor = {
   id: number;
@@ -53,18 +54,21 @@ type Props = {
   history: HistoryItem[];
   staff: StaffMember[];
   enabledPages?: string[];
+  tabOrder?: string[];
   lang?: Lang;
 };
 
-export function AboutTabs({ pastor, vision, history, staff, enabledPages, lang = "ko" }: Props) {
+export function AboutTabs({ pastor, vision, history, staff, enabledPages, tabOrder, lang = "ko" }: Props) {
   const enabled = enabledPages ?? [];
   const isOn = (key: string) => enabled.length === 0 || enabled.includes(key);
+  const order = normalizeAboutTabOrder(tabOrder);
   const visibleTabs = TABS.filter((t) => {
     if (t.id === "greeting") return true;
     return isOn(`about-${t.id}`);
-  });
-  const [tab, setTab] = useState<TabId>("greeting");
-  const activeTab = visibleTabs.some((t) => t.id === tab) ? tab : "greeting";
+  }).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  // 처음 열리는 탭은 관리자가 정한 순서의 첫 탭.
+  const [tab, setTab] = useState<TabId>(visibleTabs[0]?.id ?? "greeting");
+  const activeTab = visibleTabs.some((t) => t.id === tab) ? tab : (visibleTabs[0]?.id ?? "greeting");
 
   return (
     <>

@@ -32,6 +32,7 @@ export type Church = {
   liveStartedAt: string | null;
   enabledPages: string[];
   homeSectionOrder: string[];
+  aboutTabOrder?: string[];
   homeQuickLinks: string[];
   homeCustomLink: HomeCustomLink | null;
   siteLang: Lang;
@@ -71,6 +72,8 @@ export type UpsertChurchInput = {
   isLive?: boolean;
   enabledPages: string[];
   homeSectionOrder?: string[];
+  // 보낼 때만 저장되고, 빼면 서버의 기존 순서가 유지된다.
+  aboutTabOrder?: string[];
   homeQuickLinks?: string[];
   homeCustomLink?: HomeCustomLink | null;
   siteLang?: Lang;
@@ -1558,6 +1561,7 @@ export const onchurchChurch = {
         isLive: input.isLive ?? false,
         enabledPages: input.enabledPages,
         homeSectionOrder: input.homeSectionOrder ?? [],
+        ...(input.aboutTabOrder ? { aboutTabOrder: input.aboutTabOrder } : {}),
         homeQuickLinks: input.homeQuickLinks ?? [],
         homeCustomLink: input.homeCustomLink ?? null,
         siteLang: input.siteLang ?? "ko",
