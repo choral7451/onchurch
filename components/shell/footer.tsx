@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import { brandLogoClassName } from "@/lib/brand-logo";
 import { type Brand, type NavItem, isCustomNavId } from "@/lib/types";
 import { type Lang, pick, SHELL } from "@/lib/i18n";
 import { AppDownloadLinks } from "@/components/shell/app-download";
@@ -38,7 +39,7 @@ export function Footer({ brand, nav, footerNav, pathPrefix, enabledPages, lang =
             <div className="footer-brand-head">
               {brand.logoUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={brand.logoUrl} alt="" className="brand-logo" />
+                <img src={brand.logoUrl} alt="" className={brandLogoClassName(brand.logoUrl)} />
               )}
               <div>
                 <div className="footer-brand-name">{brand.name}</div>

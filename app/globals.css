@@ -90,6 +90,8 @@
 .nav .brand-text { gap: 4px; }
 .nav .brand-name { font-size: 22px; }
 .nav .brand-eng { font-size: 11.5px; }
+/* 통합 교단 로고는 이미지 여백이 커서 그림만 1.4배 키우고 가운데로 맞춘다(칸 크기는 그대로) */
+.brand-logo-pck { object-fit: contain; transform: scale(1.4) translate(1%, 4%); }
 .brand-mark::after { content: ""; position: absolute; inset: 8px; border: 1.5px solid oklch(1 0 0 / 0.7); border-radius: 50%; border-bottom: none; border-right: none; transform: rotate(45deg); }
 .brand-text { display: flex; flex-direction: column; gap: 2px; line-height: 1; }
 .brand-name { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }

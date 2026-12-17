@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 import { type Brand, type NavItem, isCustomNavId } from "@/lib/types";
 import { type Lang, pick, SHELL } from "@/lib/i18n";
 import { AUTH_CHANGE_EVENT, isLoggedInForChurch, onchurchChurch } from "@/lib/api-client";
+import { brandLogoClassName } from "@/lib/brand-logo";
 import { handoffToAdminUrl, logoutAdminUrl, markHandoff } from "@/lib/auth-handoff";
 import { logout as signOut } from "@/lib/logout";
 import { buildAdminUrl } from "@/lib/site-host";
@@ -175,7 +176,7 @@ export function Nav({ tenant, brand, nav, pathPrefix, enabledPages, lang = "ko" 
         >
           {logoUrl && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={logoUrl} alt="" className="brand-logo" />
+            <img src={logoUrl} alt="" className={brandLogoClassName(logoUrl)} />
           )}
           <div className="brand-text">
             <div className="brand-name">{brand.name}</div>
