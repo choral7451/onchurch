@@ -92,6 +92,9 @@
 .nav .brand-eng { font-size: 11.5px; }
 /* 통합 교단 로고는 이미지 여백이 커서 그림만 1.4배 키우고 가운데로 맞춘다(칸 크기는 그대로) */
 .brand-logo-pck { object-fit: contain; transform: scale(1.4) translate(1%, 4%); }
+/* 키운 그림도 칸 너비의 62%뿐이라 오른쪽에 빈 곳이 남는다 → 그만큼 글씨를 당겨 간격을 줄인다 */
+.nav .brand-logo-pck { margin-right: -8px; }
+.footer .brand-logo-pck { margin-right: -6px; }
 .brand-mark::after { content: ""; position: absolute; inset: 8px; border: 1.5px solid oklch(1 0 0 / 0.7); border-radius: 50%; border-bottom: none; border-right: none; transform: rotate(45deg); }
 .brand-text { display: flex; flex-direction: column; gap: 2px; line-height: 1; }
 .brand-name { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
@@ -2169,6 +2172,7 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
   .brand-eng { font-size: 9px; letter-spacing: 0.14em; }
   .nav .brand { gap: 10px; }
   .nav .brand-logo { width: 38px; height: 38px; }
+  .nav .brand-logo-pck { margin-right: -6px; }
   .nav .brand-text { gap: 3px; }
   .nav .brand-name { font-size: 18px; }
   .nav .brand-eng { font-size: 10px; }
