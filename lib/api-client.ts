@@ -23,8 +23,6 @@ export type Church = {
   representative: string | null;
   businessNo: string | null;
   logoUrl: string | null;
-  // 로고+교회 이름 가로형 이미지(상단 메뉴용). 없으면 null.
-  brandImageUrl?: string | null;
   youtubeUrl: string | null;
   instagramUrl: string | null;
   naverVerification: string | null;
@@ -67,8 +65,6 @@ export type UpsertChurchInput = {
   representative?: string | null;
   businessNo?: string | null;
   logoUrl?: string | null;
-  // 생략하면 서버가 기존 값을 유지한다. null 이면 제거.
-  brandImageUrl?: string | null;
   youtubeUrl?: string | null;
   instagramUrl?: string | null;
   liveUrl?: string | null;
@@ -1556,7 +1552,6 @@ export const onchurchChurch = {
         representative: input.representative ?? null,
         businessNo: input.businessNo ?? null,
         logoUrl: input.logoUrl ?? null,
-        ...(input.brandImageUrl !== undefined ? { brandImageUrl: input.brandImageUrl } : {}),
         youtubeUrl: input.youtubeUrl ?? null,
         instagramUrl: input.instagramUrl ?? null,
         liveUrl: input.liveUrl ?? null,

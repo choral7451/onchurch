@@ -443,11 +443,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
   const [logoUploading, setLogoUploading] = useState(false);
   const [logoErr, setLogoErr] = useState<string>("");
   const fileRef = useRef<HTMLInputElement>(null);
-  // 로고+교회 이름이 한 장에 담긴 가로형 이미지. 있으면 공개 사이트 상단 메뉴에서 로고·이름 텍스트 대신 이것만 보인다.
-  const [brandImage, setBrandImage] = useState<string | null>(null);
-  const [savedBrandImage, setSavedBrandImage] = useState<string | null>(null);
-  const [brandUploading, setBrandUploading] = useState(false);
-  const [brandErr, setBrandErr] = useState<string>("");
 
   const ABOUT_SUB_KEYS = ["about-vision", "about-history", "about-staff"] as const;
 
@@ -631,8 +626,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
           });
           if (c.logoUrl) setLogoPreview(c.logoUrl);
           setSavedLogo(c.logoUrl ?? null);
-          setBrandImage(c.brandImageUrl ?? null);
-          setSavedBrandImage(c.brandImageUrl ?? null);
           setYoutubeUrl(c.youtubeUrl ?? null);
           setInstagramUrl(c.instagramUrl ?? null);
           setHomeQuickLinks(c.homeQuickLinks ?? []);
@@ -770,33 +763,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
       setLogoUploading(false);
       if (fileRef.current) fileRef.current.value = "";
     }
-  }
-
-  async function onBrandFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const input = e.currentTarget;
-    const file = input.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setBrandErr("이미지 파일만 업로드할 수 있습니다.");
-      input.value = "";
-      return;
-    }
-    setBrandErr("");
-    setBrandUploading(true);
-    try {
-      const [uploaded] = await uploadImages([file]);
-      if (uploaded?.url) setBrandImage(uploaded.url);
-    } catch (err) {
-      setBrandErr(err instanceof ApiError ? err.message : "이미지 업로드에 실패했습니다.");
-    } finally {
-      setBrandUploading(false);
-      input.value = "";
-    }
-  }
-
-  function clearBrandImage() {
-    setBrandImage(null);
-    setBrandErr("");
   }
 
   function clearLogo() {
@@ -962,7 +928,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
           representative: null,
           businessNo: null,
           logoUrl: logoPreview || null,
-          brandImageUrl: brandImage || null,
           youtubeUrl: dQuick.youtube?.trim() || null,
           instagramUrl: dQuick.instagram?.trim() || null,
           liveUrl: liveUrl?.trim() || null,
@@ -974,7 +939,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
         });
         setHomeSectionOrder(nextOrder);
         setSavedLogo(logoPreview || null);
-        setSavedBrandImage(brandImage || null);
         setBoards(dBoards);
         setHomeQuickLinks(dQuick.keys);
         setHomeCustomLink(dQuick.custom);
@@ -1112,7 +1076,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
     : 0;
   const quickDirty = quickDraft && JSON.stringify(quickDraft) !== JSON.stringify(savedQuick) ? 1 : 0;
   const customDirty = customActiveDraft !== null && customActiveDraft !== !!customPage?.isActive ? 1 : 0;
-  const logoDirty = (logoPreview || null) !== savedLogo || (brandImage || null) !== savedBrandImage ? 1 : 0;
+  const logoDirty = (logoPreview || null) !== savedLogo ? 1 : 0;
 
   // 빠른 이동 변경. 테스트 교회(디자인 화면 모달)는 초안에 모으고, 기존 교회는 바로 저장한다.
   function setQuick(
@@ -1155,8 +1119,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
   function revertDesignExtras() {
     setLogoPreview(savedLogo);
     setLogoErr("");
-    setBrandImage(savedBrandImage);
-    setBrandErr("");
     setBoardsDraft(null);
     setQuickDraft(null);
     setCustomActiveDraft(null);
@@ -1238,7 +1200,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
         representative: null,
         businessNo: null,
         logoUrl: logoPreview || null,
-        brandImageUrl: brandImage || null,
         youtubeUrl: youtubeUrl?.trim() || null,
         instagramUrl: instagramUrl?.trim() || null,
         liveUrl: liveUrl?.trim() || null,
@@ -1258,7 +1219,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
         address: address || "",
       });
       setSavedLogo(logoPreview || null);
-      setSavedBrandImage(brandImage || null);
       setSavedTagline(tagline);
       setPreviewRev((n) => n + 1);
       setSave("saved");
@@ -1359,42 +1319,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
 
   const activePage = activeSection.startsWith("page:") ? activeSection.slice(5) : null;
   const activePageItem = activePage ? initial.nav.find((n) => n.id === activePage) : null;
-
-  // 로고+교회 이름 한 장 이미지(가로형). 로고 화면과 디자인 화면의 로고 칸에 함께 쓴다.
-  const brandImageBlock = (
-    <div className="admin-brand-image">
-      <div className="admin-brand-image-head">
-        <strong>로고+교회 이름 한 장 이미지</strong>
-        <small>
-          올리면 홈페이지 왼쪽 위에 로고와 교회 이름 대신 이 이미지만 보입니다.
-          가로형 투명 배경 PNG/SVG 권장 (예: 600×120).
-        </small>
-      </div>
-      <div className="admin-brand-image-row">
-        <div className={`admin-brand-image-preview ${brandImage ? "" : "empty"}`}>
-          {brandImage ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={brandImage} alt={`${name || "교회"} 로고 이미지 미리보기`} />
-          ) : (
-            <span>없음 · 로고와 교회 이름으로 표시</span>
-          )}
-        </div>
-        <div className="admin-brand-image-actions">
-          <label className={`btn btn-secondary ${brandUploading ? "disabled" : ""}`}>
-            <input type="file" accept="image/*" onChange={(e) => void onBrandFileChange(e)} disabled={brandUploading} hidden />
-            <Icon.image style={{ width: 14, height: 14 }} />
-            {brandUploading ? "올리는 중…" : brandImage ? "이미지 변경" : "이미지 올리기"}
-          </label>
-          {brandImage && !brandUploading && (
-            <button type="button" className="btn btn-secondary logo-remove-btn" onClick={clearBrandImage}>
-              제거
-            </button>
-          )}
-        </div>
-      </div>
-      {brandErr && <p className="form-hint" style={{ margin: "8px 0 0", color: "oklch(0.55 0.18 28)" }}>{brandErr}</p>}
-    </div>
-  );
 
   // 메인 교회 폼(기본정보·연락처·로고)을 편집하는 섹션에만 개별로 넣는 저장 버튼.
   const sectionSaveBar = (
@@ -2215,7 +2139,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
                   <div className="admin-section-head">
                     <div className="admin-section-eyebrow">LOGO</div>
                     <h2>로고 이미지</h2>
-                    <p>네비게이션과 풋터에 표시됩니다. 정사각형 PNG/SVG 권장 (256×256 이상). 로고와 교회 이름이 한 장에 담긴 이미지가 있다면 아래에 따로 올릴 수 있습니다.</p>
+                    <p>네비게이션과 풋터에 표시됩니다. 정사각형 PNG/SVG 권장 (256×256 이상).</p>
                   </div>
                   <div className="admin-section-body">
                     <div className="logo-row">
@@ -2275,7 +2199,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
                         })}
                       </div>
                     </div>
-                    {brandImageBlock}
                     {sectionSaveBar}
                   </div>
                 </section>
@@ -2418,7 +2341,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
                   onRevertExtra={revertDesignExtras}
                   previewSite={{ pages: Object.entries(dBoards).filter(([, on]) => on).map(([id]) => id), quick: dQuick, custom: dCustomActive }}
                   previewLogo={logoPreview || null}
-                  previewBrandImage={brandImage || null}
                   onSectionSettings={(key) => {
                     if (key === "quick") { setExtDraft({ youtube: dQuick.youtube ?? "", instagram: dQuick.instagram ?? "" }); setQuickModal(true); return; }
                     if (key === "pastor") { setAboutModal(true); return; }
@@ -2528,7 +2450,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
                           );
                         })()}
                         {logoErr && <p className="form-hint" style={{ margin: "8px 0 0", color: "oklch(0.55 0.18 28)" }}>{logoErr}</p>}
-                        {brandImageBlock}
                       </div>
                     </section>
                     </>

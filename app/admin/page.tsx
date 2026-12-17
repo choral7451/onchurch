@@ -28,7 +28,6 @@ export default function AdminPage() {
             representative: "",
             businessNo: "",
             logoUrl: null,
-            brandImageUrl: null,
           },
           nav: SITE_DATA.nav.filter((n) => n.id !== "home"),
           notices: SITE_DATA.notices,
