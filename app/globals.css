@@ -1749,6 +1749,14 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 .admin-sub-toggles small { font-size: 12.5px; color: var(--muted); }
 .admin-sub-toggles li.off strong { color: var(--muted); }
 .admin-sub-toggles .toggle { border: 0; padding: 0; cursor: pointer; }
+.admin-sub-toggles li[data-dragging] { opacity: 0.4; }
+.admin-sub-toggles li[data-drag-over] { box-shadow: inset 0 3px 0 0 var(--accent); }
+.admin-sub-toggles li { cursor: grab; background: var(--surface); }
+.admin-sub-move { display: inline-flex; gap: 2px; flex-shrink: 0; }
+.admin-sub-toggle-placeholder { width: 40px; flex-shrink: 0; }
+.admin-sub-move button { width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font-size: 14px; cursor: pointer; }
+.admin-sub-move button:hover:not(:disabled) { background: var(--surface-2); }
+.admin-sub-move button:disabled { opacity: 0.25; cursor: default; }
 .admin-quick-modal-close { position: absolute; top: 16px; right: 16px; }
 .admin-design-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-shrink: 0; }
 .admin-design-seg button { padding: 6px 12px; font-size: 12.5px; color: var(--muted); background: var(--surface); border: 0; cursor: pointer; font: inherit; }
@@ -3645,6 +3653,3 @@ button.admin-design-row-head:hover .admin-design-row-link { text-decoration: und
 /* 화면에는 안 보이고 검색엔진·화면 읽기 프로그램에만 읽히는 글 */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-/* 관리자: 교회 소개 탭 순서 이동 버튼(선택된 칩 안) */
-.about-tab-move { width: 20px; height: 20px; margin: 0 -4px; border-radius: 50%; display: inline-grid; place-items: center; background: rgba(255, 255, 255, 0.18); color: inherit; font-size: 14px; line-height: 1; border: 0; cursor: pointer; }
-.about-tab-move:hover { background: rgba(255, 255, 255, 0.32); }
