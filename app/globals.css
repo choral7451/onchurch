@@ -1211,6 +1211,34 @@ body:has(.demo-cta-sticky) .onair-bar { bottom: calc(88px + env(safe-area-inset-
 .admin-banner-card[data-dragging] { opacity: 0.4; }
 .admin-banner-card[data-drag-over] { box-shadow: inset 0 3px 0 0 var(--accent); border-color: var(--accent); }
 .admin-banner-card[draggable="true"] { transition: box-shadow 0.15s ease, opacity 0.15s ease, border-color 0.15s ease; }
+/* 관리자: 섬김의 사람들 그룹 편집 */
+.staff-admin-toolbar { display: flex; justify-content: flex-end; }
+.staff-admin-inline { display: flex; gap: 8px; align-items: center; flex: 1; flex-wrap: wrap; }
+.staff-admin-inline input { flex: 1 1 200px; min-width: 0; }
+.staff-admin-group { display: flex; flex-direction: column; gap: 8px; }
+.staff-admin-group + .staff-admin-group { margin-top: 12px; }
+.staff-admin-group-head { display: flex; align-items: center; gap: 8px; min-height: 36px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.staff-admin-group-name { font-size: 15px; color: var(--ink); }
+.staff-admin-group-count { font-size: 12.5px; color: var(--muted); }
+.staff-admin-group-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+.staff-admin-group-actions .btn, .staff-admin-row .btn { padding: 6px 10px; font-size: 13px; }
+.staff-admin-icon { width: 30px; height: 30px; border-radius: var(--r-sm, 6px); display: grid; place-items: center; color: var(--ink-2); font-size: 14px; }
+.staff-admin-icon:hover:not(:disabled) { background: var(--surface-2); }
+.staff-admin-icon:disabled { opacity: 0.3; cursor: default; }
+.staff-admin-list { display: flex; flex-direction: column; gap: 6px; }
+.staff-admin-row { padding: 10px 12px; }
+.staff-admin-avatar { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; background: var(--surface-2) center/cover no-repeat; border: 1px solid var(--line); display: grid; place-items: center; font-weight: 600; color: var(--muted); }
+.staff-admin-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; background: none; border: 0; padding: 4px 0; cursor: pointer; color: inherit; font: inherit; }
+.staff-admin-main:disabled { cursor: default; }
+.staff-admin-main:hover:not(:disabled) .staff-admin-name { color: var(--accent); }
+.staff-admin-name { font-weight: 600; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.staff-admin-role { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.staff-admin-area { font-size: 13px; color: var(--muted); }
+.staff-admin-add { align-self: stretch; padding: 10px; border: 1px dashed var(--line); border-radius: var(--r-md); background: none; color: var(--muted); font: inherit; font-size: 13.5px; cursor: pointer; }
+.staff-admin-add:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.staff-admin-add:disabled { opacity: 0.5; cursor: default; }
+.staff-admin-empty { margin: 0; padding: 8px 0; color: var(--muted); font-size: 13.5px; }
+.staff-admin-hint { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
 
 /* 성도 상세: 정보 항목을 2열 그리드로 정렬해 넓은 화면에서 균형을 맞춘다. */
 .saint-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; }

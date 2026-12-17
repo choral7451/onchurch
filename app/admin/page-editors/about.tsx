@@ -578,169 +578,386 @@ function HistoryEditor({ visible, onToggleVisible }: { visible: boolean; onToggl
   );
 }
 
+// 섬김의 사람들: 그룹별로 묶어서 편집한다.
+// - 그룹 순서·그룹 안 순서는 모두 하나의 sortOrder 로 저장(그룹을 차례로 이어 붙인 순서).
+// - 다른 그룹의 행 위로 끌어다 놓으면 그 그룹으로 옮겨진다.
+// - 그룹은 사람이 한 명이라도 있어야 존재한다(별도 테이블 없음).
+type StaffGroup = { name: string | null; members: StaffMember[] };
+type StaffForm = { mode: "new"; group: string | null } | { mode: "edit"; id: number } | null;
+
+function groupStaffForAdmin(items: StaffMember[]): StaffGroup[] {
+  const named = new Map<string, StaffMember[]>();
+  const none: StaffMember[] = [];
+  for (const s of [...items].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)) {
+    const key = s.groupName?.trim();
+    if (!key) { none.push(s); continue; }
+    const list = named.get(key);
+    if (list) list.push(s); else named.set(key, [s]);
+  }
+  const groups: StaffGroup[] = [...named].map(([name, members]) => ({ name, members }));
+  if (none.length > 0 || groups.length === 0) groups.push({ name: null, members: none });
+  return groups;
+}
+
+function staffToInput(it: StaffMember, patch: Partial<StaffWriteInput> = {}): StaffWriteInput {
+  return {
+    name: it.name,
+    groupName: it.groupName ?? null,
+    role: it.role ?? null,
+    area: it.area ?? null,
+    photoUrl: it.photoUrl ?? null,
+    phone: it.phone ?? null,
+    email: it.email ?? null,
+    sortOrder: it.sortOrder,
+    ...patch,
+  };
+}
+
 function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleVisible: (on: boolean) => void }) {
   const [items, setItems] = useState<StaffMember[]>([]);
-  const [editing, setEditing] = useState<number | null>(null);
-  const [draft, setDraft] = useState<StaffWriteInput>(EMPTY_STAFF);
+  const [form, setForm] = useState<StaffForm>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [errMsg, setErrMsg] = useState<string>("");
-  const dragDisabled = editing !== null || status === "saving" || status === "deleting";
-  const { getItemProps } = useDragSort(items.length, (f, t) => void move(f, t));
+  const [renaming, setRenaming] = useState<{ from: string; to: string } | null>(null);
+  const [creatingGroup, setCreatingGroup] = useState<string | null>(null);
+
+  const groups = groupStaffForAdmin(items);
+  const ordered = groups.flatMap((g) => g.members);
+  const groupNames = groups.map((g) => g.name).filter((n): n is string => !!n);
+  const hasGroups = groupNames.length > 0;
+  const busy = status === "saving" || status === "deleting";
+  const dragDisabled = form !== null || renaming !== null || busy;
+  const { getItemProps } = useDragSort(ordered.length, (f, t) => void moveTo(f, t));
 
   useEffect(() => { void load(); }, []);
 
   async function load() {
-    setStatus("loading"); setErrMsg("");
+    setStatus((s) => (s === "loading" ? s : "loading"));
     try { setItems(await onchurchStaff.listMine()); }
     catch (err) { setErrMsg(err instanceof ApiError ? err.message : "섬김의 사람들 목록을 불러오지 못했습니다."); }
     finally { setStatus("idle"); }
   }
 
-  function startNew() { setEditing(0); setDraft({ ...EMPTY_STAFF, sortOrder: items.length }); }
-  // 이미 쓰인 그룹 이름(등장 순서) — 입력 시 자동완성 후보
-  const groupNames = Array.from(new Set(items.map((it) => it.groupName?.trim()).filter((g): g is string => !!g)));
-  function startEdit(it: StaffMember) {
-    setEditing(it.id);
-    setDraft({ name: it.name, groupName: it.groupName ?? "", role: it.role ?? "", area: it.area ?? "", photoUrl: it.photoUrl ?? "", phone: it.phone ?? "", email: it.email ?? "", sortOrder: it.sortOrder });
-  }
-  function cancel() { setEditing(null); setDraft(EMPTY_STAFF); setErrMsg(""); }
-
-  async function save() {
-    if (!draft.name.trim()) { setErrMsg("이름은 필수입니다."); return; }
+  // 새 순서(그룹 포함)를 화면에 먼저 반영하고, 바뀐 행만 서버에 저장한다.
+  async function persist(next: StaffMember[]) {
+    const normalized = next.map((it, i) => ({ ...it, sortOrder: i }));
+    const before = new Map(items.map((it) => [it.id, it]));
+    setItems(normalized);
     setStatus("saving"); setErrMsg("");
     try {
-      const payload: StaffWriteInput = {
-        name: draft.name.trim(),
-        groupName: (draft.groupName ?? "").trim() || null,
-        role: (draft.role ?? "").trim() || null,
-        area: (draft.area ?? "").trim() || null,
-        photoUrl: (draft.photoUrl ?? "").trim() || null,
-        phone: (draft.phone ?? "").trim() || null,
-        email: (draft.email ?? "").trim() || null,
-        sortOrder: Number(draft.sortOrder) || 0,
-      };
-      if (editing === 0 || editing === null) await onchurchStaff.create(payload);
-      else await onchurchStaff.update(editing, payload);
-      cancel(); await load();
-    } catch (err) { setErrMsg(err instanceof ApiError ? err.message : "저장에 실패했습니다."); }
-    finally { setStatus("idle"); }
-  }
-
-  async function remove(id: number) {
-    if (!confirm("이 섬김의 사람들 항목을 삭제할까요?")) return;
-    setStatus("deleting"); setErrMsg("");
-    try { await onchurchStaff.remove(id); await load(); }
-    catch (err) { setErrMsg(err instanceof ApiError ? err.message : "삭제에 실패했습니다."); }
-    finally { setStatus("idle"); }
-  }
-
-  async function move(fromIndex: number, toIndex: number) {
-    setStatus("saving"); setErrMsg("");
-    try {
-      await applyReorder(items, fromIndex, toIndex, (it, next) =>
-        onchurchStaff.update(it.id, {
-          name: it.name,
-          groupName: it.groupName ?? null,
-          role: it.role ?? null,
-          area: it.area ?? null,
-          photoUrl: it.photoUrl ?? null,
-          phone: it.phone ?? null,
-          email: it.email ?? null,
-          sortOrder: next,
-        }),
+      await Promise.all(
+        normalized
+          .filter((it) => {
+            const b = before.get(it.id);
+            return !b || b.sortOrder !== it.sortOrder || (b.groupName ?? null) !== (it.groupName ?? null);
+          })
+          .map((it) => onchurchStaff.update(it.id, staffToInput(it))),
       );
+    } catch (err) {
+      setErrMsg(err instanceof ApiError ? err.message : "변경 내용을 저장하지 못했습니다.");
+    } finally {
+      setStatus("idle");
       await load();
-    } catch (err) { setErrMsg(err instanceof ApiError ? err.message : "순서 변경에 실패했습니다."); }
-    finally { setStatus("idle"); }
+    }
   }
+
+  function moveTo(fromIndex: number, toIndex: number) {
+    const target = ordered[toIndex];
+    const next = ordered.slice();
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, { ...moved, groupName: target.groupName ?? null });
+    return persist(next);
+  }
+
+  function moveGroup(index: number, dir: -1 | 1) {
+    const named = groups.filter((g) => g.name !== null);
+    const j = index + dir;
+    if (j < 0 || j >= named.length) return;
+    [named[index], named[j]] = [named[j], named[index]];
+    const rest = groups.filter((g) => g.name === null);
+    return persist([...named, ...rest].flatMap((g) => g.members));
+  }
+
+  function renameGroup() {
+    if (!renaming) return;
+    const to = renaming.to.trim();
+    setRenaming(null);
+    if (!to || to === renaming.from) return;
+    return persist(ordered.map((it) => (it.groupName?.trim() === renaming.from ? { ...it, groupName: to } : it)));
+  }
+
+  function ungroup(name: string) {
+    if (!confirm(`'${name}' 그룹을 해제할까요? 사람은 삭제되지 않고 '그룹 없음'으로 옮겨집니다.`)) return;
+    const moved = ordered.filter((it) => it.groupName?.trim() === name).map((it) => ({ ...it, groupName: null }));
+    return persist([...ordered.filter((it) => it.groupName?.trim() !== name), ...moved]);
+  }
+
+  // 그룹 끝(또는 맨 끝)에 새 사람이 들어갈 sortOrder 를 만든다. 저장 후 persist 로 다시 0..n 정규화.
+  async function saveForm(draft: StaffWriteInput) {
+    if (!form) return;
+    setStatus("saving"); setErrMsg("");
+    try {
+      if (form.mode === "edit") {
+        const groupChanged = (items.find((it) => it.id === form.id)?.groupName ?? null) !== (draft.groupName ?? null);
+        const saved = await onchurchStaff.update(form.id, draft);
+        setForm(null);
+        if (groupChanged) {
+          // 다른 그룹으로 옮겼으면 그 그룹의 끝으로 보낸다.
+          const rest = ordered.filter((it) => it.id !== form.id);
+          const lastIdx = rest.map((it) => it.groupName ?? null).lastIndexOf(saved.groupName ?? null);
+          rest.splice(lastIdx + 1, 0, saved);
+          await persist(rest);
+        } else {
+          await load();
+        }
+      } else {
+        const created = await onchurchStaff.create({ ...draft, sortOrder: ordered.length });
+        setForm(null);
+        const lastIdx = ordered.map((it) => it.groupName ?? null).lastIndexOf(created.groupName ?? null);
+        const next = ordered.slice();
+        next.splice(lastIdx < 0 ? next.length : lastIdx + 1, 0, created);
+        await persist(next);
+      }
+    } catch (err) {
+      setErrMsg(err instanceof ApiError ? err.message : "저장에 실패했습니다.");
+      setStatus("idle");
+    }
+  }
+
+  async function remove(it: StaffMember) {
+    if (!confirm(`${it.name} 님을 삭제할까요?`)) return;
+    setStatus("deleting"); setErrMsg("");
+    try { await onchurchStaff.remove(it.id); await load(); }
+    catch (err) { setErrMsg(err instanceof ApiError ? err.message : "삭제에 실패했습니다."); setStatus("idle"); }
+  }
+
+  function startCreateGroup() {
+    const name = (creatingGroup ?? "").trim();
+    if (!name) return;
+    setCreatingGroup(null);
+    setForm({ mode: "new", group: name });
+  }
+
+  const formFor = (group: string | null) => (
+    <StaffFormCard
+      key="staff-form"
+      initial={form?.mode === "edit" ? staffToInput(items.find((it) => it.id === form.id)!) : { ...EMPTY_STAFF, groupName: group }}
+      groupNames={groupNames}
+      saving={status === "saving"}
+      isNew={form?.mode !== "edit"}
+      onCancel={() => { setForm(null); setErrMsg(""); }}
+      onSave={saveForm}
+    />
+  );
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <SectionVisibilityToggle label="섬김의 사람들" visible={visible} onToggle={onToggleVisible} />
       {errMsg && <div className="phone-msg phone-msg-error">{errMsg}</div>}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <span style={{ color: "var(--muted)", fontSize: 13 }}>그룹을 지정하면 홈페이지에서 그룹별로 묶어 보여줍니다. 그룹 순서는 목록 순서를 따릅니다.</span>
-        <button type="button" className="btn btn-primary" onClick={startNew} disabled={editing !== null}>+ 섬김의 사람들 추가</button>
+
+      <div className="staff-admin-toolbar">
+        {creatingGroup !== null ? (
+          <form
+            className="staff-admin-inline"
+            onSubmit={(e) => { e.preventDefault(); startCreateGroup(); }}
+          >
+            <input
+              autoFocus
+              value={creatingGroup}
+              onChange={(e) => setCreatingGroup(e.target.value)}
+              placeholder="그룹 이름 (예: 교역자, 장로, 찬양팀)"
+              maxLength={80}
+            />
+            <button type="submit" className="btn btn-primary" disabled={!creatingGroup.trim()}>만들고 사람 추가</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setCreatingGroup(null)}>취소</button>
+          </form>
+        ) : (
+          <>
+            <button type="button" className="btn btn-ghost" onClick={() => setCreatingGroup("")} disabled={form !== null || busy}>+ 그룹 만들기</button>
+          </>
+        )}
       </div>
-      {editing !== null && (
-        <div className="admin-banner-card editing">
-          <div className="form-grid">
-            <div className="form-row">
-              <label>이름 <RequiredMark /></label>
-              <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="홍길동" required />
+
+      {status === "loading" && items.length === 0 && <p style={{ color: "var(--muted)" }}>불러오는 중...</p>}
+
+      {groups.map((g) => {
+        const namedIndex = g.name ? groupNames.indexOf(g.name) : -1;
+        const isRenaming = renaming && g.name && renaming.from === g.name;
+        const addingHere = form?.mode === "new" && (form.group ?? null) === g.name;
+        // 새 그룹 만들기 직후(아직 사람이 없는 그룹)는 아래 별도 블록에서 폼을 보여준다.
+        return (
+          <section key={g.name ?? "__none"} className="staff-admin-group">
+            {hasGroups && (
+              <header className="staff-admin-group-head">
+                {isRenaming ? (
+                  <form className="staff-admin-inline" onSubmit={(e) => { e.preventDefault(); void renameGroup(); }}>
+                    <input autoFocus value={renaming.to} maxLength={80} onChange={(e) => setRenaming({ ...renaming, to: e.target.value })} />
+                    <button type="submit" className="btn btn-primary">저장</button>
+                    <button type="button" className="btn btn-ghost" onClick={() => setRenaming(null)}>취소</button>
+                  </form>
+                ) : (
+                  <>
+                    <strong className="staff-admin-group-name">{g.name ?? "그룹 없음"}</strong>
+                    <span className="staff-admin-group-count">{g.members.length}명</span>
+                    <div className="staff-admin-group-actions">
+                      {g.name && (
+                        <>
+                          <button type="button" className="staff-admin-icon" title="그룹을 위로" aria-label="그룹을 위로" onClick={() => void moveGroup(namedIndex, -1)} disabled={dragDisabled || namedIndex === 0}>↑</button>
+                          <button type="button" className="staff-admin-icon" title="그룹을 아래로" aria-label="그룹을 아래로" onClick={() => void moveGroup(namedIndex, 1)} disabled={dragDisabled || namedIndex === groupNames.length - 1}>↓</button>
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRenaming({ from: g.name!, to: g.name! })} disabled={dragDisabled}>이름 변경</button>
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void ungroup(g.name!)} disabled={dragDisabled}>그룹 해제</button>
+                        </>
+                      )}
+                    </div>
+                  </>
+                )}
+              </header>
+            )}
+
+            <div className="staff-admin-list">
+              {g.members.length === 0 && !addingHere && (
+                <p className="staff-admin-empty">등록된 사람이 없습니다. 아래 버튼으로 추가하세요.</p>
+              )}
+              {g.members.map((it) => {
+                if (form?.mode === "edit" && form.id === it.id) return formFor(g.name);
+                const idx = ordered.indexOf(it);
+                return (
+                  <div key={it.id} className="admin-banner-card staff-admin-row" {...(dragDisabled ? {} : getItemProps(idx))}>
+                    <DragHandle disabled={dragDisabled} title="끌어서 순서·그룹 변경" />
+                    <div
+                      className="staff-admin-avatar"
+                      style={it.photoUrl ? { backgroundImage: `url("${it.photoUrl}")` } : undefined}
+                      aria-hidden="true"
+                    >
+                      {!it.photoUrl && it.name.slice(0, 1)}
+                    </div>
+                    <button type="button" className="staff-admin-main" onClick={() => setForm({ mode: "edit", id: it.id })} disabled={form !== null || busy}>
+                      <span className="staff-admin-name">
+                        {it.name}
+                        {it.role && <span className="staff-admin-role">{it.role}</span>}
+                      </span>
+                      {it.area && <span className="staff-admin-area">{it.area}</span>}
+                    </button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => void remove(it)} disabled={form !== null || busy}>삭제</button>
+                  </div>
+                );
+              })}
+              {addingHere && formFor(g.name)}
+              {!addingHere && (
+                <button type="button" className="staff-admin-add" onClick={() => setForm({ mode: "new", group: g.name })} disabled={form !== null || busy}>
+                  + {g.name ? `${g.name}에 추가` : hasGroups ? "그룹 없이 추가" : "사람 추가"}
+                </button>
+              )}
             </div>
-            <div className="form-row">
-              <label>그룹</label>
-              <input
-                value={draft.groupName ?? ""}
-                onChange={(e) => setDraft({ ...draft, groupName: e.target.value })}
-                placeholder="교역자, 장로, 찬양팀 등 (비우면 그룹 없음)"
-                list="staff-group-names"
-              />
-              <datalist id="staff-group-names">
-                {groupNames.map((g) => <option key={g} value={g} />)}
-              </datalist>
-            </div>
-            <div className="form-row">
-              <label>직책</label>
-              <input value={draft.role ?? ""} onChange={(e) => setDraft({ ...draft, role: e.target.value })} placeholder="부목사" />
-            </div>
-            <div className="form-row">
-              <label>담당 사역</label>
-              <input value={draft.area ?? ""} onChange={(e) => setDraft({ ...draft, area: e.target.value })} placeholder="청년부" />
-            </div>
+          </section>
+        );
+      })}
+
+      {form?.mode === "new" && form.group && !groupNames.includes(form.group) && (
+        <section className="staff-admin-group">
+          <header className="staff-admin-group-head">
+            <strong className="staff-admin-group-name">{form.group}</strong>
+            <span className="staff-admin-group-count">새 그룹</span>
+          </header>
+          {formFor(form.group)}
+        </section>
+      )}
+
+      {hasGroups && ordered.length > 1 && (
+        <p className="staff-admin-hint">행을 끌어 순서를 바꾸고, 다른 그룹 위에 놓으면 그 그룹으로 옮겨집니다. 이름을 누르면 수정할 수 있습니다.</p>
+      )}
+    </div>
+  );
+}
+
+function StaffFormCard({
+  initial,
+  groupNames,
+  saving,
+  isNew,
+  onCancel,
+  onSave,
+}: {
+  initial: StaffWriteInput;
+  groupNames: string[];
+  saving: boolean;
+  isNew: boolean;
+  onCancel: () => void;
+  onSave: (draft: StaffWriteInput) => void | Promise<void>;
+}) {
+  const [draft, setDraft] = useState<StaffWriteInput>(initial);
+  const [showContact, setShowContact] = useState(!!(initial.phone || initial.email));
+  const groupOptions = initial.groupName && !groupNames.includes(initial.groupName) ? [...groupNames, initial.groupName] : groupNames;
+  const set = (patch: Partial<StaffWriteInput>) => setDraft((d) => ({ ...d, ...patch }));
+
+  function submit() {
+    if (!draft.name.trim()) return;
+    const t = (v: string | null | undefined) => (v ?? "").trim() || null;
+    void onSave({
+      name: draft.name.trim(),
+      groupName: t(draft.groupName),
+      role: t(draft.role),
+      area: t(draft.area),
+      photoUrl: t(draft.photoUrl),
+      phone: t(draft.phone),
+      email: t(draft.email),
+      sortOrder: Number(draft.sortOrder) || 0,
+    });
+  }
+
+  return (
+    <form
+      className="admin-banner-card editing"
+      onSubmit={(e) => { e.preventDefault(); submit(); }}
+      onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}
+    >
+      <div className="form-grid">
+        <div className="form-row">
+          <label>이름 <RequiredMark /></label>
+          <input autoFocus value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="홍길동" required />
+        </div>
+        <div className="form-row">
+          <label>직책</label>
+          <input value={draft.role ?? ""} onChange={(e) => set({ role: e.target.value })} placeholder="부목사" />
+        </div>
+        <div className="form-row">
+          <label>담당 사역</label>
+          <input value={draft.area ?? ""} onChange={(e) => set({ area: e.target.value })} placeholder="청년부" />
+        </div>
+        {groupOptions.length > 0 && (
+          <div className="form-row">
+            <label>그룹</label>
+            <select value={draft.groupName ?? ""} onChange={(e) => set({ groupName: e.target.value || null })}>
+              {groupOptions.map((g) => <option key={g} value={g}>{g}</option>)}
+              <option value="">그룹 없음</option>
+            </select>
+          </div>
+        )}
+        <PhotoUploadField label="사진" value={draft.photoUrl ?? null} onChange={(url) => set({ photoUrl: url ?? "" })} />
+        {showContact ? (
+          <>
             <div className="form-row">
               <label>연락처</label>
-              <input value={draft.phone ?? ""} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} placeholder="010-1234-5678" />
+              <input value={draft.phone ?? ""} onChange={(e) => set({ phone: e.target.value })} placeholder="010-1234-5678" />
             </div>
             <div className="form-row">
               <label>이메일</label>
-              <input type="email" value={draft.email ?? ""} onChange={(e) => setDraft({ ...draft, email: e.target.value })} placeholder="name@church.org" />
+              <input type="email" value={draft.email ?? ""} onChange={(e) => set({ email: e.target.value })} placeholder="name@church.org" />
             </div>
-            <PhotoUploadField
-              label="사진"
-              value={draft.photoUrl ?? null}
-              onChange={(url) => setDraft({ ...draft, photoUrl: url ?? "" })}
-            />
+          </>
+        ) : (
+          <div className="form-row full">
+            <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setShowContact(true)}>+ 연락처·이메일 입력</button>
           </div>
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12 }}>
-            <button type="button" className="btn btn-ghost" onClick={cancel} disabled={status === "saving"}>취소</button>
-            <MissingHint fields={[["이름", !draft.name.trim()]]} />
-            <button type="button" className="btn btn-primary" onClick={save} disabled={status === "saving" || !draft.name.trim()}>
-              {status === "saving" ? "저장 중..." : "저장"}
-            </button>
-          </div>
-        </div>
-      )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {status === "loading" && <p style={{ color: "var(--muted)" }}>불러오는 중...</p>}
-        {status !== "loading" && items.length === 0 && editing === null && (
-          <p style={{ color: "var(--muted)" }}>등록된 섬김의 사람들이 없습니다.</p>
         )}
-        {items.map((it, idx) => (
-          <div
-            key={it.id}
-            className="admin-banner-card"
-            {...(dragDisabled ? {} : getItemProps(idx))}
-          >
-            <DragHandle disabled={dragDisabled} />
-            <div style={{ flex: 1 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
-                {it.groupName && (
-                  <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: "var(--surface-2)", border: "1px solid var(--line)", color: "var(--primary-deep)" }}>{it.groupName}</span>
-                )}
-                <strong>{it.name}</strong>
-                {it.role && <span style={{ color: "var(--muted)", fontSize: 12 }}>· {it.role}</span>}
-              </div>
-              {it.area && <div style={{ color: "var(--muted)", fontSize: 13 }}>{it.area}</div>}
-            </div>
-            <div style={{ display: "flex", gap: 6, alignSelf: "flex-start" }}>
-              <button type="button" className="btn btn-ghost" onClick={() => startEdit(it)} disabled={editing !== null}>편집</button>
-              <button type="button" className="btn btn-ghost" onClick={() => remove(it.id)} disabled={status === "deleting"}>삭제</button>
-            </div>
-          </div>
-        ))}
       </div>
-    </div>
+      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12 }}>
+        <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={saving}>취소</button>
+        <MissingHint fields={[["이름", !draft.name.trim()]]} />
+        <button type="submit" className="btn btn-primary" disabled={saving || !draft.name.trim()}>
+          {saving ? "저장 중..." : isNew ? "추가" : "저장"}
+        </button>
+      </div>
+    </form>
   );
 }
