@@ -613,6 +613,17 @@ function staffToInput(it: StaffMember, patch: Partial<StaffWriteInput> = {}): St
   };
 }
 
+// 관리자 화면 전체가 <form onSubmit={onSave}> 안에 있어 여기서는 <form> 을 쓰면 안 된다
+// (중첩 form 의 submit 이 바깥 onSave 까지 올라가 사이트 전체 저장이 실행됨).
+// 대신 div 에서 Enter/Esc 를 직접 처리하고, Enter 의 기본 동작(바깥 form 암묵 제출)을 막는다.
+function enterEscHandler(onEnter: () => void, onEsc: () => void) {
+  return (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.nativeEvent.isComposing) return; // 한글 조합 중 Enter 는 무시
+    if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); onEnter(); }
+    else if (e.key === "Escape") { e.preventDefault(); onEsc(); }
+  };
+}
+
 function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleVisible: (on: boolean) => void }) {
   const [items, setItems] = useState<StaffMember[]>([]);
   const [form, setForm] = useState<StaffForm>(null);
@@ -679,7 +690,7 @@ function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleV
   }
 
   function renameGroup() {
-    if (!renaming) return;
+    if (!renaming || busy) return;
     const to = renaming.to.trim();
     setRenaming(null);
     if (!to || to === renaming.from) return;
@@ -705,7 +716,7 @@ function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleV
           // 다른 그룹으로 옮겼으면 그 그룹의 끝으로 보낸다.
           const rest = ordered.filter((it) => it.id !== form.id);
           const lastIdx = rest.map((it) => it.groupName ?? null).lastIndexOf(saved.groupName ?? null);
-          rest.splice(lastIdx + 1, 0, saved);
+          rest.splice(lastIdx < 0 ? rest.length : lastIdx + 1, 0, saved);
           await persist(rest);
         } else {
           await load();
@@ -757,9 +768,9 @@ function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleV
 
       <div className="staff-admin-toolbar">
         {creatingGroup !== null ? (
-          <form
+          <div
             className="staff-admin-inline"
-            onSubmit={(e) => { e.preventDefault(); startCreateGroup(); }}
+            onKeyDown={enterEscHandler(startCreateGroup, () => setCreatingGroup(null))}
           >
             <input
               autoFocus
@@ -768,9 +779,9 @@ function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleV
               placeholder="그룹 이름 (예: 교역자, 장로, 찬양팀)"
               maxLength={80}
             />
-            <button type="submit" className="btn btn-primary" disabled={!creatingGroup.trim()}>만들고 사람 추가</button>
+            <button type="button" className="btn btn-primary" onClick={startCreateGroup} disabled={!creatingGroup.trim()}>만들고 사람 추가</button>
             <button type="button" className="btn btn-ghost" onClick={() => setCreatingGroup(null)}>취소</button>
-          </form>
+          </div>
         ) : (
           <>
             <button type="button" className="btn btn-ghost" onClick={() => setCreatingGroup("")} disabled={form !== null || busy}>+ 그룹 만들기</button>
@@ -780,7 +791,7 @@ function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleV
 
       {status === "loading" && items.length === 0 && <p style={{ color: "var(--muted)" }}>불러오는 중...</p>}
 
-      {groups.map((g) => {
+      {!(status === "loading" && items.length === 0) && groups.map((g) => {
         const namedIndex = g.name ? groupNames.indexOf(g.name) : -1;
         const isRenaming = renaming && g.name && renaming.from === g.name;
         const addingHere = form?.mode === "new" && (form.group ?? null) === g.name;
@@ -790,11 +801,11 @@ function StaffEditor({ visible, onToggleVisible }: { visible: boolean; onToggleV
             {hasGroups && (
               <header className="staff-admin-group-head">
                 {isRenaming ? (
-                  <form className="staff-admin-inline" onSubmit={(e) => { e.preventDefault(); void renameGroup(); }}>
+                  <div className="staff-admin-inline" onKeyDown={enterEscHandler(() => void renameGroup(), () => setRenaming(null))}>
                     <input autoFocus value={renaming.to} maxLength={80} onChange={(e) => setRenaming({ ...renaming, to: e.target.value })} />
-                    <button type="submit" className="btn btn-primary">저장</button>
+                    <button type="button" className="btn btn-primary" onClick={() => void renameGroup()}>저장</button>
                     <button type="button" className="btn btn-ghost" onClick={() => setRenaming(null)}>취소</button>
-                  </form>
+                  </div>
                 ) : (
                   <>
                     <strong className="staff-admin-group-name">{g.name ?? "그룹 없음"}</strong>
@@ -891,7 +902,7 @@ function StaffFormCard({
   const set = (patch: Partial<StaffWriteInput>) => setDraft((d) => ({ ...d, ...patch }));
 
   function submit() {
-    if (!draft.name.trim()) return;
+    if (saving || !draft.name.trim()) return;
     const t = (v: string | null | undefined) => (v ?? "").trim() || null;
     void onSave({
       name: draft.name.trim(),
@@ -906,15 +917,11 @@ function StaffFormCard({
   }
 
   return (
-    <form
-      className="admin-banner-card editing"
-      onSubmit={(e) => { e.preventDefault(); submit(); }}
-      onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}
-    >
+    <div className="admin-banner-card editing" onKeyDown={enterEscHandler(submit, onCancel)}>
       <div className="form-grid">
         <div className="form-row">
           <label>이름 <RequiredMark /></label>
-          <input autoFocus value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="홍길동" required />
+          <input autoFocus value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="홍길동" />
         </div>
         <div className="form-row">
           <label>직책</label>
@@ -954,10 +961,10 @@ function StaffFormCard({
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12 }}>
         <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={saving}>취소</button>
         <MissingHint fields={[["이름", !draft.name.trim()]]} />
-        <button type="submit" className="btn btn-primary" disabled={saving || !draft.name.trim()}>
+        <button type="button" className="btn btn-primary" onClick={submit} disabled={saving || !draft.name.trim()}>
           {saving ? "저장 중..." : isNew ? "추가" : "저장"}
         </button>
       </div>
-    </form>
+    </div>
   );
 }
