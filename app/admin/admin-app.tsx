@@ -486,8 +486,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
   const [extDraft, setExtDraft] = useState<{ youtube: string; instagram: string }>({ youtube: "", instagram: "" });
   // 테스트 교회 디자인 화면: '교회 소개' 줄의 세부 항목(비전·연혁·섬김의 사람들) 설정 모달.
   const [aboutModal, setAboutModal] = useState(false);
-  // 세부 항목 창에서 바꾼 교회 소개 탭 순서(초안). '홈페이지에 적용' 때 함께 저장한다.
-  const [aboutTabOrderDraft, setAboutTabOrderDraft] = useState<AboutTabKey[] | null>(null);
   const areaMeta = AREA_META.filter((a) => canArea(a.key));
   // 홈 바로가기 커스텀 항목(제목·설명·이동 주소). 서버 저장값과 편집 중인 초안을 분리해 둔다.
   const [homeCustomLink, setHomeCustomLink] = useState<HomeCustomLink | null>(null);
@@ -922,7 +920,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
       setSiteDesign(normalizeSiteDesign(church.siteDesign));
       // 순서·로고·메뉴 켜기/끄기·빠른 이동 초안은 교회 정보 저장 한 번으로 함께 저장한다.
       const orderChanged = nextOrder.join() !== homeSectionOrder.join();
-      if (orderChanged || logoDirty || menuDirty || quickDirty || aboutOrderDirty) {
+      if (orderChanged || logoDirty || menuDirty || quickDirty) {
         await onchurchChurch.upsertMine({
           slug,
           name,
@@ -943,11 +941,8 @@ export function AdminApp({ initial }: { initial: Initial }) {
           homeQuickLinks: dQuick.keys,
           homeCustomLink: dQuick.custom,
           homeSectionOrder: nextOrder,
-          ...(aboutOrderDirty ? { aboutTabOrder: dAboutTabOrder } : {}),
         });
         setHomeSectionOrder(nextOrder);
-        setAboutTabOrder(dAboutTabOrder);
-        setAboutTabOrderDraft(null);
         setSavedLogo(logoPreview || null);
         setBoards(dBoards);
         setHomeQuickLinks(dQuick.keys);
@@ -1087,16 +1082,56 @@ export function AdminApp({ initial }: { initial: Initial }) {
   const quickDirty = quickDraft && JSON.stringify(quickDraft) !== JSON.stringify(savedQuick) ? 1 : 0;
   const customDirty = customActiveDraft !== null && customActiveDraft !== !!customPage?.isActive ? 1 : 0;
   const logoDirty = (logoPreview || null) !== savedLogo ? 1 : 0;
-  const dAboutTabOrder = aboutTabOrderDraft ?? aboutTabOrder;
-  const aboutOrderDirty = aboutTabOrderDraft && aboutTabOrderDraft.join() !== aboutTabOrder.join() ? 1 : 0;
-  function moveAboutTabDraft(from: number, to: number) {
-    if (to < 0 || to >= dAboutTabOrder.length || from === to) return;
-    const next = dAboutTabOrder.slice();
+  // 교회 소개 탭 순서: 세부 항목 창에서 옮기면 바로 저장한다(다른 디자인 초안과 별개).
+  // 저장된 값만 함께 보내므로 아직 적용하지 않은 다른 초안은 같이 저장되지 않는다.
+  const [aboutTabSaving, setAboutTabSaving] = useState(false);
+  const [aboutTabErr, setAboutTabErr] = useState("");
+  async function moveAboutTab(from: number, to: number) {
+    if (aboutTabSaving || to < 0 || to >= aboutTabOrder.length || from === to) return;
+    const prevOrder = aboutTabOrder;
+    const next = aboutTabOrder.slice();
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
-    setAboutTabOrderDraft(next);
+    setAboutTabOrder(next);
+    setAboutTabErr("");
+    if (!churchExistsOnServer || !slug.trim() || !name.trim()) return;
+    setAboutTabSaving(true);
+    try {
+      await onchurchChurch.upsertMine({
+        slug,
+        name,
+        siteLang,
+        eng: eng || null,
+        tagline: taglineForSave,
+        phone: phone || null,
+        email: email || null,
+        address: address || null,
+        representative: null,
+        businessNo: null,
+        logoUrl: savedLogo,
+        youtubeUrl: youtubeUrl?.trim() || null,
+        instagramUrl: instagramUrl?.trim() || null,
+        liveUrl: liveUrl?.trim() || null,
+        isLive,
+        enabledPages: Object.entries(boards).filter(([, on]) => on).map(([id]) => id),
+        homeQuickLinks,
+        homeCustomLink,
+        homeSectionOrder,
+        aboutTabOrder: next,
+      });
+      setPreviewRev((n) => n + 1);
+    } catch (err) {
+      setAboutTabOrder(prevOrder);
+      setAboutTabErr(err instanceof ApiError ? err.message : "순서를 저장하지 못했습니다.");
+      if (err instanceof ApiError && err.status === 401) {
+        clearTokens();
+        router.push("/login");
+      }
+    } finally {
+      setAboutTabSaving(false);
+    }
   }
-  const { getItemProps: getAboutTabDragProps } = useDragSort(dAboutTabOrder.length, moveAboutTabDraft);
+  const { getItemProps: getAboutTabDragProps } = useDragSort(aboutTabOrder.length, (f, t) => void moveAboutTab(f, t));
 
   // 빠른 이동 변경. 테스트 교회(디자인 화면 모달)는 초안에 모으고, 기존 교회는 바로 저장한다.
   function setQuick(
@@ -1142,7 +1177,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
     setBoardsDraft(null);
     setQuickDraft(null);
     setCustomActiveDraft(null);
-    setAboutTabOrderDraft(null);
   }
 
   function toggleBoard(id: string) {
@@ -2358,7 +2392,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
                   saving={designSaving}
                   onApply={applySiteDesign}
                   refreshKey={previewRev}
-                  extraDirty={logoDirty + menuDirty + quickDirty + customDirty + aboutOrderDirty}
+                  extraDirty={logoDirty + menuDirty + quickDirty + customDirty}
                   onRevertExtra={revertDesignExtras}
                   previewSite={{ pages: Object.entries(dBoards).filter(([, on]) => on).map(([id]) => id), quick: dQuick, custom: dCustomActive }}
                   previewLogo={logoPreview || null}
@@ -2483,9 +2517,10 @@ export function AdminApp({ initial }: { initial: Initial }) {
                   <div className="admin-modal admin-quick-modal" onClick={(e) => e.stopPropagation()}>
                     <button type="button" className="admin-color-modal-close admin-quick-modal-close" aria-label="닫기" onClick={() => setAboutModal(false)}>×</button>
                     <h3 className="admin-modal-title" id="about-sub-title" style={{ marginBottom: 4 }}>교회 소개 세부 항목</h3>
-                    <p className="form-hint" style={{ margin: "0 0 14px" }}>교회 소개 페이지에 보여줄 항목과 탭 순서를 정합니다. 왼쪽 손잡이를 끌어 옮기고, 맨 위 항목이 처음 열립니다.</p>
+                    <p className="form-hint" style={{ margin: "0 0 14px" }}>교회 소개 페이지에 보여줄 항목과 탭 순서를 정합니다. 왼쪽 손잡이를 끌어 옮기면 순서가 바로 저장되고, 맨 위 항목이 처음 열립니다.</p>
+                    {aboutTabErr && <div className="phone-msg phone-msg-error" style={{ marginBottom: 10 }}>{aboutTabErr}</div>}
                     <ul className="admin-sub-toggles">
-                      {dAboutTabOrder.map((key, idx) => {
+                      {aboutTabOrder.map((key, idx) => {
                         const it = ({
                           greeting: { label: "담임목사 인사", desc: "항상 표시됩니다" },
                           vision: { label: "비전", desc: "교회의 비전과 핵심 가치" },
