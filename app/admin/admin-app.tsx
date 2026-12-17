@@ -2483,7 +2483,7 @@ export function AdminApp({ initial }: { initial: Initial }) {
                   <div className="admin-modal admin-quick-modal" onClick={(e) => e.stopPropagation()}>
                     <button type="button" className="admin-color-modal-close admin-quick-modal-close" aria-label="닫기" onClick={() => setAboutModal(false)}>×</button>
                     <h3 className="admin-modal-title" id="about-sub-title" style={{ marginBottom: 4 }}>교회 소개 세부 항목</h3>
-                    <p className="form-hint" style={{ margin: "0 0 14px" }}>교회 소개 페이지에 보여줄 항목과 탭 순서를 정합니다. 끌거나 ↑↓ 로 옮기고, 맨 위 항목이 처음 열립니다.</p>
+                    <p className="form-hint" style={{ margin: "0 0 14px" }}>교회 소개 페이지에 보여줄 항목과 탭 순서를 정합니다. 왼쪽 손잡이를 끌어 옮기고, 맨 위 항목이 처음 열립니다.</p>
                     <ul className="admin-sub-toggles">
                       {dAboutTabOrder.map((key, idx) => {
                         const it = ({
@@ -2500,10 +2500,6 @@ export function AdminApp({ initial }: { initial: Initial }) {
                               <strong>{it.label}</strong>
                               <small>{it.desc}</small>
                             </div>
-                            <span className="admin-sub-move">
-                              <button type="button" aria-label={`${it.label} 위로`} onClick={() => moveAboutTabDraft(idx, idx - 1)} disabled={idx === 0}>↑</button>
-                              <button type="button" aria-label={`${it.label} 아래로`} onClick={() => moveAboutTabDraft(idx, idx + 1)} disabled={idx === dAboutTabOrder.length - 1}>↓</button>
-                            </span>
                             {key !== "greeting" && (
                               <button type="button" className={`toggle ${on ? "on" : ""}`} onClick={() => setAboutSubDraft(key, !on)} aria-label={`${it.label} 표시`} aria-pressed={on} />
                             )}
