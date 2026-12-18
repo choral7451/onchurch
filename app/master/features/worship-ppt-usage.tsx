@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ApiError, onchurchMasterWorshipPpt, type WorshipPptChurchUsage, type WorshipPptFailure } from "@/lib/api-client";
+import { Fragment, useEffect, useState } from "react";
+import { ApiError, onchurchMasterWorshipPpt, type WorshipPptChurchUsage, type WorshipPptFailure, type WorshipPptJob } from "@/lib/api-client";
 
 // 일반 교회의 월 주보 올림 한도(서버 OnchurchExtractWorshipOrderUseCase 와 같다)
 const MONTHLY_LIMIT = 10;
@@ -20,11 +20,100 @@ function Stat({ label, value, unit, tone }: { label: string; value: number; unit
   );
 }
 
+type MasterJob = WorshipPptJob & { deleted: boolean; hasBulletin: boolean };
+
+const STATUS: Record<WorshipPptJob["status"], { label: string; cls: string }> = {
+  done: { label: "완성", cls: "bg-green-50 text-green-700" },
+  failed: { label: "실패", cls: "bg-red-50 text-red-600" },
+  pending: { label: "만드는 중", cls: "bg-blue-50 text-blue-600" },
+  processing: { label: "만드는 중", cls: "bg-blue-50 text-blue-600" },
+};
+
+// 서버가 준 5분짜리 주소로 내려받는다(파일 이름은 서버가 정한다).
+function openDownload(url: string): void {
+  const link = document.createElement("a");
+  link.href = url;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+// 한 교회가 만든 PPT 목록. 표에서 교회를 누르면 그 아래에 펼쳐진다.
+function ChurchJobs({ churchId }: { churchId: number }) {
+  const [jobs, setJobs] = useState<MasterJob[] | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    onchurchMasterWorshipPpt
+      .listChurchJobs(churchId)
+      .then((res) => { if (!cancelled) setJobs(res.items); })
+      .catch((e) => { if (!cancelled) setError(e instanceof ApiError ? e.message : "PPT 목록을 불러오지 못했습니다."); });
+    return () => { cancelled = true; };
+  }, [churchId]);
+
+  async function download(get: () => Promise<{ url: string }>) {
+    setError("");
+    try {
+      openDownload((await get()).url);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "내려받지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    }
+  }
+
+  if (!jobs && !error) return <p className="text-sm text-gray-500">불러오는 중…</p>;
+  return (
+    <div>
+      {error && <div role="alert" className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
+      {jobs?.length === 0 && <p className="text-sm text-gray-500">만든 PPT가 없습니다.</p>}
+      {jobs && jobs.length > 0 && (
+        <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white">
+          {jobs.map((job) => (
+            <li key={job.id} className="px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs tabular-nums text-gray-400">{time(job.createdAt)}</span>
+                <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${STATUS[job.status].cls}`}>{STATUS[job.status].label}</span>
+                {job.deleted && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-500">교회가 삭제함</span>}
+                <span className="min-w-0 truncate text-sm text-gray-600" title={job.bulletinName}>주보: {job.bulletinName}</span>
+                {job.hasBulletin && (
+                  <button type="button" onClick={() => download(() => onchurchMasterWorshipPpt.bulletinUrl(job.id))} className="text-xs font-medium text-blue-600 hover:underline">
+                    주보 원본 받기
+                  </button>
+                )}
+              </div>
+              {job.status === "failed" && job.error && <p className="mt-1 text-xs text-red-600">{job.error}</p>}
+              {job.status === "done" && job.files.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {job.files.map((file, index) =>
+                    job.deleted ? (
+                      <span key={index} className="rounded-md border border-gray-200 px-2.5 py-1 text-xs text-gray-400">{file.name} · {file.slides}장</span>
+                    ) : (
+                      <button
+                        key={index}
+                        type="button"
+                        onClick={() => download(() => onchurchMasterWorshipPpt.downloadUrl(job.id, index))}
+                        className="rounded-md border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-800 hover:bg-gray-50"
+                      >
+                        ↓ {file.name} · {file.slides}장
+                      </button>
+                    ),
+                  )}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // 교회별 주보 → PPT 사용 현황. 주보 한 번 올림 = PPT 만들기 한 번.
 export function WorshipPptUsageFeature() {
   const [items, setItems] = useState<WorshipPptChurchUsage[] | null>(null);
   const [failures, setFailures] = useState<WorshipPptFailure[]>([]);
   const [error, setError] = useState("");
+  const [openChurch, setOpenChurch] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,7 +140,7 @@ export function WorshipPptUsageFeature() {
   return (
     <div className="max-w-4xl">
       <h2 className="text-xl font-bold text-gray-900">PPT 사용 현황</h2>
-      <p className="mt-1 text-sm text-gray-500">주보를 올려 PPT를 만든 횟수입니다. 일반 교회는 한 달에 {MONTHLY_LIMIT}번까지 만들 수 있어요.</p>
+      <p className="mt-1 text-sm text-gray-500">주보를 올려 PPT를 만든 횟수입니다. 일반 교회는 한 달에 {MONTHLY_LIMIT}번까지 만들 수 있어요. 교회를 누르면 만든 PPT를 볼 수 있습니다.</p>
 
       {error && <div role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
       {!error && !items && <p className="mt-4 text-sm text-gray-500">불러오는 중…</p>}
@@ -78,11 +167,17 @@ export function WorshipPptUsageFeature() {
               <tbody>
                 {items.map((c) => {
                   const full = !c.isTest && c.uploadsThisMonth >= MONTHLY_LIMIT;
+                  const open = openChurch === c.churchId;
                   return (
-                    <tr key={c.churchId} className="border-b border-gray-100 last:border-0 [&>td]:px-5 [&>td]:py-3.5">
+                    <Fragment key={c.churchId}>
+                    <tr
+                      onClick={() => setOpenChurch(open ? null : c.churchId)}
+                      className={`cursor-pointer border-b border-gray-100 hover:bg-gray-50 [&>td]:px-5 [&>td]:py-3.5 ${open ? "bg-gray-50" : ""}`}
+                    >
                       <td>
                         <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-gray-900">{c.churchName ?? `삭제된 교회 (#${c.churchId})`}</span>
+                          <span aria-hidden className="text-xs text-gray-400">{open ? "▾" : "▸"}</span>
+                          <button type="button" aria-expanded={open} className="font-semibold text-gray-900">{c.churchName ?? `삭제된 교회 (#${c.churchId})`}</button>
                           {c.isTest && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-500">테스트</span>}
                           {c.working > 0 && <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-600">만드는 중</span>}
                         </div>
@@ -99,6 +194,14 @@ export function WorshipPptUsageFeature() {
                       </td>
                       <td className="whitespace-nowrap text-right text-gray-500">{time(c.lastUsedAt)}</td>
                     </tr>
+                    {open && (
+                      <tr className="border-b border-gray-100 bg-gray-50">
+                        <td colSpan={4} className="px-5 pb-4 pt-1">
+                          <ChurchJobs churchId={c.churchId} />
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })}
               </tbody>

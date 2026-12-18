@@ -2264,6 +2264,13 @@ export type WorshipPptFailure = {
 // 마스터: 교회별 예배 PPT 사용 횟수
 export const onchurchMasterWorshipPpt = {
   listUsage: () => request<{ items: WorshipPptChurchUsage[]; failures?: WorshipPptFailure[] }>("/onchurch/master/worship-ppt-usage", { auth: true, cache: "no-store" }),
+  // 한 교회가 만든 PPT(최근 100개). deleted: 교회가 목록에서 지움(파일 없음), hasBulletin: 주보 원본이 남아 있음
+  listChurchJobs: (churchId: number) =>
+    request<{ items: (WorshipPptJob & { deleted: boolean; hasBulletin: boolean })[] }>(`/onchurch/master/worship-ppt-usage/churches/${churchId}/jobs`, { auth: true, cache: "no-store" }),
+  // 5분 동안 쓸 수 있는 내려받기 주소
+  downloadUrl: (jobId: number, index: number) =>
+    request<{ url: string; name: string }>(`/onchurch/master/worship-ppt-jobs/${jobId}/files/${index}`, { auth: true, cache: "no-store" }),
+  bulletinUrl: (jobId: number) => request<{ url: string; name: string }>(`/onchurch/master/worship-ppt-jobs/${jobId}/bulletin`, { auth: true, cache: "no-store" }),
 };
 
 // 마스터: 예배 PPT 성경 본문 등록·삭제
