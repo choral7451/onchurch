@@ -276,7 +276,7 @@ export function ReceiptFeature() {
           <div style={{ textAlign: "center", fontSize: 34, fontWeight: 800, letterSpacing: "0.5em", paddingLeft: "0.5em" }}>영수증</div>
           <div style={{ textAlign: "center", fontSize: 13, color: "#666666", marginTop: 8 }}>RECEIPT</div>
 
-          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 48, fontSize: 13, color: "#444444" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 48, fontSize: 13, color: "#444444", whiteSpace: "nowrap" }}>
             <span>No. {receiptNo}</span>
             <span>발행일 {koDate(issuedAt)}</span>
           </div>
@@ -298,9 +298,10 @@ export function ReceiptFeature() {
               justifyContent: "space-between",
             }}
           >
-            <span style={{ fontSize: 15, fontWeight: 700 }}>합계 금액</span>
-            <span style={{ fontSize: 15 }}>
-              <span style={{ color: "#555555", marginRight: 14 }}>금 {toKoreanAmount(amountNum)}원정</span>
+            {/* PDF는 SVG로 다시 그려서 글자 폭이 화면과 미세하게 달라진다 → 줄바꿈 금지 */}
+            <span style={{ fontSize: 15, fontWeight: 700, whiteSpace: "nowrap" }}>합계 금액</span>
+            <span style={{ display: "flex", alignItems: "baseline", gap: 14, fontSize: 15, whiteSpace: "nowrap" }}>
+              <span style={{ color: "#555555" }}>금 {toKoreanAmount(amountNum)}원정</span>
               <span style={{ fontSize: 24, fontWeight: 800 }}>₩{won(amountNum)}</span>
             </span>
           </div>
@@ -316,8 +317,8 @@ export function ReceiptFeature() {
             <tbody>
               <tr>
                 <Td>{item}</Td>
-                <Td>{period || "—"}</Td>
-                <Td align="right">{won(amountNum)}원</Td>
+                <Td nowrap>{period || "—"}</Td>
+                <Td align="right" nowrap>{won(amountNum)}원</Td>
               </tr>
             </tbody>
           </table>
@@ -368,6 +369,6 @@ function Th({ children, align = "left" }: { children: ReactNode; align?: "left" 
   );
 }
 
-function Td({ children, align = "left" }: { children: ReactNode; align?: "left" | "right" }) {
-  return <td style={{ textAlign: align, border: cellBorder, padding: "10px 14px" }}>{children}</td>;
+function Td({ children, align = "left", nowrap }: { children: ReactNode; align?: "left" | "right"; nowrap?: boolean }) {
+  return <td style={{ textAlign: align, border: cellBorder, padding: "10px 14px", whiteSpace: nowrap ? "nowrap" : undefined }}>{children}</td>;
 }
