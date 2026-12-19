@@ -17,9 +17,10 @@ import { ContentImportFeature } from "./features/content-import";
 import { BibleTextFeature } from "./features/bible-text";
 import { WorshipPptUsageFeature } from "./features/worship-ppt-usage";
 import { SalesLeadsFeature } from "./features/sales-leads";
+import { ReceiptFeature } from "./features/receipt";
 
 // 사이드바 메뉴 + 렌더링할 화면. 새 기능은 여기 한 줄과 render()의 case만 추가하면 된다.
-type SectionKey = "dashboard" | "landing-stats" | "churches" | "calendar" | "ledger" | "bulk-email" | "bulk-sms" | "app-version" | "content-import" | "sales-leads" | "bible-text" | "worship-ppt-usage";
+type SectionKey = "dashboard" | "landing-stats" | "churches" | "calendar" | "ledger" | "bulk-email" | "bulk-sms" | "app-version" | "content-import" | "sales-leads" | "bible-text" | "worship-ppt-usage" | "receipt";
 
 const SECTIONS: { key: SectionKey; label: string; icon: (typeof Icon)[keyof typeof Icon] }[] = [
   { key: "dashboard", label: "대시보드", icon: Icon.building },
@@ -28,6 +29,7 @@ const SECTIONS: { key: SectionKey; label: string; icon: (typeof Icon)[keyof type
   { key: "sales-leads", label: "영업 대상", icon: Icon.phone },
   { key: "calendar", label: "결제 달력", icon: Icon.calendar },
   { key: "ledger", label: "재무 관리", icon: Icon.wallet },
+  { key: "receipt", label: "영수증 발행", icon: Icon.ledger },
   { key: "bulk-email", label: "대량 메일 발송", icon: Icon.mail },
   { key: "bulk-sms", label: "메시지 발송", icon: Icon.phone },
   { key: "app-version", label: "앱 버전", icon: Icon.download },
@@ -186,6 +188,7 @@ export function MasterApp() {
           {section === "sales-leads" && <SalesLeadsFeature />}
           {section === "bible-text" && <BibleTextFeature />}
           {section === "worship-ppt-usage" && <WorshipPptUsageFeature />}
+          {section === "receipt" && <ReceiptFeature />}
         </div>
       </main>
 
