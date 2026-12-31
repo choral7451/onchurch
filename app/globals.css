@@ -550,6 +550,17 @@ body:has(.demo-cta-sticky) .onair-bar { bottom: calc(88px + env(safe-area-inset-
 .notice-modal-meta .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--muted-2); }
 .notice-modal-content { font-size: 14.5px; color: var(--ink-2); line-height: 1.8; white-space: pre-wrap; margin: 0; }
 .notice-modal-content.empty { color: var(--muted); font-style: italic; }
+/* 교회 소식 상세: 창을 넓히고 이미지는 눌러서 전체 화면으로 */
+.notice-view-modal { max-width: 860px; }
+.notice-view-images { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.notice-view-imgbtn { display: block; width: 100%; padding: 0; border: none; background: none; cursor: zoom-in; }
+.notice-view-imgbtn img { display: block; width: 100%; border-radius: 8px; }
+.notice-zoom { padding: 0; z-index: 1200; }
+.notice-zoom-scroll { max-width: 100vw; max-height: 100dvh; overflow: auto; overscroll-behavior: contain; }
+.notice-zoom-scroll img { display: block; max-width: 100vw; max-height: 100dvh; object-fit: contain; cursor: zoom-in; }
+.notice-zoom-scroll.zoomed { width: 100vw; height: 100dvh; }
+.notice-zoom-scroll.zoomed img { width: max(160vw, 1400px); max-width: none; max-height: none; cursor: zoom-out; }
+.notice-zoom-count { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: oklch(0 0 0 / 0.55); color: white; font-size: 13px; font-family: var(--font-mono); }
 /* 본문 속 주소 링크(components/linked-text.tsx) — 긴 주소가 화면 밖으로 넘치지 않게 줄바꿈한다 */
 .linked-text-link { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; word-break: break-all; }
 
@@ -601,6 +612,11 @@ body:has(.demo-cta-sticky) .onair-bar { bottom: calc(88px + env(safe-area-inset-
   .notice-modal { max-height: calc(100dvh - 24px); }
   .notice-modal-body { padding: 24px 22px 22px; }
   .notice-modal-title { font-size: 19px; }
+  /* 휴대폰: 소식 상세를 화면 전체로 띄우고 이미지를 화면 끝까지 채운다 */
+  .notice-view { padding: 0; }
+  .notice-view-modal { height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .notice-view-images { margin-left: -22px; margin-right: -22px; gap: 6px; }
+  .notice-view-imgbtn img { border-radius: 0; }
 }
 
 /* Chips */

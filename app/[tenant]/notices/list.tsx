@@ -36,12 +36,12 @@ export function NoticesList({ slug, initialNotices, totalCount, pageSize, catego
     ko: {
       searchPlaceholder: "검색...", noResults: "검색 결과가 없습니다.", empty: "등록된 공지가 없습니다.",
       colNo: "번호", colCat: "분류", colTitle: "제목", colAuthor: "작성자", colDate: "작성일",
-      loading: "불러오는 중...", general: "일반", pinned: "고정", close: "닫기", noContent: "내용이 없습니다.",
+      loading: "불러오는 중...", general: "일반", pinned: "고정", close: "닫기", zoom: "이미지 크게 보기", prev: "이전", next: "다음", noContent: "내용이 없습니다.",
     },
     en: {
       searchPlaceholder: "Search...", noResults: "No results found.", empty: "No notices yet.",
       colNo: "No.", colCat: "Category", colTitle: "Title", colAuthor: "Author", colDate: "Date",
-      loading: "Loading...", general: "General", pinned: "Pinned", close: "Close", noContent: "No content.",
+      loading: "Loading...", general: "General", pinned: "Pinned", close: "Close", zoom: "View image larger", prev: "Previous", next: "Next", noContent: "No content.",
     },
   });
   const [items, setItems] = useState<Notice[]>(initialNotices);
@@ -53,6 +53,9 @@ export function NoticesList({ slug, initialNotices, totalCount, pageSize, catego
   // 카테고리/검색 전환 중 표시 — 즉시 스켈레톤으로 바꿔 '바로 넘어간 것처럼' 보이게 한다.
   const [switching, setSwitching] = useState(false);
   const [active, setActive] = useState<Notice | null>(null);
+  // 크게 보기: 열린 글의 이미지 중 전체 화면으로 띄운 것의 순서, 그리고 한 번 더 눌러 확대했는지.
+  const [zoomIndex, setZoomIndex] = useState<number | null>(null);
+  const [zoomed, setZoomed] = useState(false);
 
   const hasMore = items.length < total;
 
@@ -130,14 +133,28 @@ export function NoticesList({ slug, initialNotices, totalCount, pageSize, catego
 
   useEffect(() => {
     if (!active) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setActive(null); };
+    const count = active.imageUrls?.length ?? 0;
+    const onKey = (e: KeyboardEvent) => {
+      if (zoomIndex === null) {
+        if (e.key === "Escape") setActive(null);
+      } else if (e.key === "Escape") setZoomIndex(null);
+      else if (e.key === "ArrowLeft") moveZoom(-1, count);
+      else if (e.key === "ArrowRight") moveZoom(1, count);
+    };
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKey);
     };
-  }, [active]);
+  }, [active, zoomIndex]);
+
+  function moveZoom(step: number, count: number) {
+    setZoomed(false);
+    setZoomIndex((i) => (i === null || count === 0 ? i : (i + step + count) % count));
+  }
+  const zoomUrl = active && zoomIndex !== null ? active.imageUrls?.[zoomIndex] ?? null : null;
+  const zoomCount = active?.imageUrls?.length ?? 0;
 
   return (
     <>
@@ -228,13 +245,13 @@ export function NoticesList({ slug, initialNotices, totalCount, pageSize, catego
 
       {active && (
         <div
-          className="notice-modal-backdrop"
+          className="notice-modal-backdrop notice-view"
           role="dialog"
           aria-modal="true"
           aria-label={active.title}
           onClick={() => setActive(null)}
         >
-          <div className="notice-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="notice-modal notice-view-modal" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
               className="notice-modal-close"
@@ -262,10 +279,18 @@ export function NoticesList({ slug, initialNotices, totalCount, pageSize, catego
                 )
               )}
               {active.imageUrls?.length > 0 && (
-                <div className="notice-modal-images" style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
-                  {active.imageUrls.map((url) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img key={url} src={url} alt="" style={{ width: "100%", borderRadius: 8 }} />
+                <div className="notice-view-images">
+                  {active.imageUrls.map((url, i) => (
+                    <button
+                      key={url}
+                      type="button"
+                      className="notice-view-imgbtn"
+                      aria-label={t.zoom}
+                      onClick={() => { setZoomed(false); setZoomIndex(i); }}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={url} alt="" />
+                    </button>
                   ))}
                 </div>
               )}
@@ -289,6 +314,36 @@ export function NoticesList({ slug, initialNotices, totalCount, pageSize, catego
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {zoomUrl && (
+        <div
+          className="gallery-lightbox-backdrop notice-zoom"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.zoom}
+          onClick={() => setZoomIndex(null)}
+        >
+          {/* 한 번 누르면 확대(밀어서 구석구석 보기), 다시 누르면 화면에 맞춤 */}
+          <div className={`notice-zoom-scroll ${zoomed ? "zoomed" : ""}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={zoomUrl} alt="" onClick={(e) => { e.stopPropagation(); setZoomed((z) => !z); }} />
+          </div>
+          <button type="button" className="gallery-lightbox-close" aria-label={t.close} onClick={(e) => { e.stopPropagation(); setZoomIndex(null); }}>
+            ×
+          </button>
+          {zoomCount > 1 && (
+            <>
+              <button type="button" className="gallery-lightbox-nav prev" aria-label={t.prev} onClick={(e) => { e.stopPropagation(); moveZoom(-1, zoomCount); }}>
+                ‹
+              </button>
+              <button type="button" className="gallery-lightbox-nav next" aria-label={t.next} onClick={(e) => { e.stopPropagation(); moveZoom(1, zoomCount); }}>
+                ›
+              </button>
+              <div className="notice-zoom-count">{(zoomIndex ?? 0) + 1} / {zoomCount}</div>
+            </>
+          )}
         </div>
       )}
     </>
