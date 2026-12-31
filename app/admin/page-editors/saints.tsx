@@ -17,11 +17,11 @@ import {
 import { Pager, PageSizeSelect } from "@/components/admin-pager";
 import { MissingHint } from "@/components/admin/missing-hint";
 import { SmAvatar, SmDetailList, SmDrawer, SmSearch } from "./sm-ui";
+import { SaintsExcelImport } from "./saints-excel";
+import { FAITH_LEVELS, POSITIONS, formatPhone, isValidDate, isValidEmail, isValidPhone } from "./saints-fields";
 
 type Status = "idle" | "loading" | "saving" | "deleting";
 
-const POSITIONS = ["목사", "부목사", "강도사", "전도사", "장로", "권사", "안수집사", "집사", "성도"];
-const FAITH_LEVELS = ["등록", "학습", "세례", "입교", "유아세례", "어린이세례"];
 const RELATION_TYPES = ["배우자", "부모", "자녀", "형제자매", "조부모", "손자녀", "친척", "기타"];
 
 const GENDER_LABEL: Record<SaintGender, string> = { male: "남", female: "여" };
@@ -40,48 +40,12 @@ const EMPTY_SAINT: ChurchSaintWriteInput = {
   tagIds: [],
 };
 
-// 한국 전화번호 형식으로 자동 정리(숫자만 추출 후 하이픈 삽입).
-function formatPhone(v: string): string {
-  const d = v.replace(/[^0-9]/g, "").slice(0, 11);
-  if (d.startsWith("02")) {
-    if (d.length <= 2) return d;
-    if (d.length <= 5) return `${d.slice(0, 2)}-${d.slice(2)}`;
-    if (d.length <= 9) return `${d.slice(0, 2)}-${d.slice(2, 5)}-${d.slice(5)}`;
-    return `${d.slice(0, 2)}-${d.slice(2, 6)}-${d.slice(6, 10)}`;
-  }
-  if (d.length <= 3) return d;
-  if (d.length <= 7) return `${d.slice(0, 3)}-${d.slice(3)}`;
-  return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7, 11)}`;
-}
-
-function isValidPhone(v: string): boolean {
-  if (!v.trim()) return true; // 선택 항목
-  return /^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(v.trim());
-}
-
-function isValidEmail(v: string): boolean {
-  if (!v.trim()) return true; // 선택 항목
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
-}
-
 // 숫자만 입력하면 YYYY-MM-DD 형태로 하이픈을 자동 삽입한다.
 function formatDateInput(v: string): string {
   const d = v.replace(/[^0-9]/g, "").slice(0, 8);
   if (d.length <= 4) return d;
   if (d.length <= 6) return `${d.slice(0, 4)}-${d.slice(4)}`;
   return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
-}
-
-function isValidDate(v: string): boolean {
-  if (!v.trim()) return true; // 선택 항목
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim());
-  if (!m) return false;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return false;
-  const dt = new Date(year, month - 1, day);
-  return dt.getFullYear() === year && dt.getMonth() === month - 1 && dt.getDate() === day;
 }
 
 function PhotoUploadField({
@@ -609,6 +573,7 @@ export function SaintsEditor({
   const [query, setQuery] = useState("");
   const [posFilter, setPosFilter] = useState("");
   const [showTags, setShowTags] = useState(false);
+  const [showExcel, setShowExcel] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -813,6 +778,9 @@ export function SaintsEditor({
             <button type="button" className="btn btn-ghost" onClick={() => setShowTags((v) => !v)} aria-expanded={showTags}>
               태그 관리
             </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setShowExcel((v) => !v)} aria-expanded={showExcel}>
+              엑셀로 올리기
+            </button>
             <button type="button" className="btn btn-primary" onClick={startNew}>
               + 성도 추가
             </button>
@@ -820,6 +788,7 @@ export function SaintsEditor({
         </div>
 
         {showTags && <TagManager tags={tags} onChanged={reloadTags} />}
+        {showExcel && <SaintsExcelImport saints={saints} tags={tags} onDone={load} />}
 
         {status === "loading" ? (
           <p className="sm-loading">불러오는 중...</p>
@@ -827,7 +796,7 @@ export function SaintsEditor({
           <div className="sm-empty">
             아직 등록된 성도가 없습니다.
             <br />
-            홈페이지 회원 탭에서 가입한 회원을 바로 옮겨 올 수도 있습니다.
+            쓰시던 명부가 있으면 위의 ‘엑셀로 올리기’로 한 번에 등록할 수 있고, 홈페이지 회원 탭에서 가입한 회원을 옮겨 올 수도 있습니다.
             <div><button type="button" className="btn btn-primary" onClick={startNew}>+ 첫 성도 등록하기</button></div>
           </div>
         ) : filtered.length === 0 ? (

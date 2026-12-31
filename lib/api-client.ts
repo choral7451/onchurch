@@ -1335,6 +1335,8 @@ export const onchurchChurchSaint = {
     ),
   create: (input: ChurchSaintWriteInput) =>
     request<ChurchSaint>("/onchurch/saints/me", { method: "POST", auth: true, body: JSON.stringify(input) }),
+  bulkCreate: (saints: ChurchSaintWriteInput[]) =>
+    request<{ createdCount: number }>("/onchurch/saints/me/bulk", { method: "POST", auth: true, body: JSON.stringify({ saints }) }),
   update: (id: number, input: ChurchSaintWriteInput) =>
     request<ChurchSaint>(`/onchurch/saints/me/${id}`, { method: "PUT", auth: true, body: JSON.stringify(input) }),
   remove: (id: number) =>
