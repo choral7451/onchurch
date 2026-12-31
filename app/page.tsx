@@ -165,7 +165,7 @@ const FAQ: { q: string; a: string }[] = [
 /** 테스트 계정이 운영하는 교회(ownerIsTest) — 랜딩의 교회 목록·교회 수에서 뺀다. 목록 API에는 이 값이 없어 주소로 거른다. */
 const TEST_CHURCH_SLUGS = ["onchurch", "yeheungchurch"];
 // 랜딩에서 눌러서 둘러보는 예시 교회. 이 순서대로 보여주고, 비공개 등으로 빠지면 목록 앞쪽 교회로 채운다.
-const EXAMPLE_CHURCH_SLUGS = ["cheonseong", "nonhyeon", "epfgtv", "eumch"];
+const EXAMPLE_CHURCH_SLUGS = ["cheonseong", "epfgtv", "eumch", "1150"];
 
 function churchUrl(slug: string): string {
   // ?from=landing → 데모로 넘어온 방문자에게만 교회 사이트에서 무료체험 스티키를 띄우기 위한 표시.
