@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { Cell, Workbook } from "exceljs";
+import type { Cell, DataValidation, Workbook } from "exceljs";
 import {
   ApiError,
   onchurchChurchSaint,
@@ -29,6 +29,8 @@ const COLUMNS: { key: ColumnKey; header: string; width: number; aliases: string[
 ];
 
 const MAX_ROWS = 2000;
+const SAMPLE_NOTE = "← 예시입니다. 이 줄은 지우지 마세요. (등록되지 않습니다) 아래 줄부터 적어 주세요.";
+const exampleOf = (key: ColumnKey) => COLUMNS.find((c) => c.key === key)?.example ?? "";
 
 const GENDER_BY_TEXT: Record<string, SaintGender> = {
   남: "male", 남자: "male", 남성: "male", m: "male", male: "male",
@@ -52,28 +54,45 @@ async function newWorkbook(): Promise<Workbook> {
 
 async function downloadTemplate() {
   const wb = await newWorkbook();
-  const ws = wb.addWorksheet("성도 명부", { views: [{ state: "frozen", ySplit: 1 }] });
+  // 제목 줄과 예시 줄은 스크롤해도 위에 고정된다.
+  const ws = wb.addWorksheet("성도 명부", { views: [{ state: "frozen", ySplit: 2 }] });
   // 모든 열을 '텍스트' 서식으로 두어 010 의 앞자리 0 이나 날짜가 엑셀에서 바뀌지 않게 한다.
-  ws.columns = COLUMNS.map((c) => ({ header: c.header, key: c.key, width: c.width, style: { numFmt: "@" } }));
+  ws.columns = COLUMNS.map((c) => ({ header: c.header, key: c.key, width: c.width, style: { numFmt: "@", protection: { locked: false } } }));
+  // 쓰던 명부를 넓게 붙여 넣어도 막히지 않게 옆 열도 풀어 둔다.
+  for (let col = COLUMNS.length + 1; col <= 26; col++) ws.getColumn(col).protection = { locked: false };
+
   const head = ws.getRow(1);
-  head.font = { bold: true };
-  head.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEF7" } };
+  const sample = ws.addRow(COLUMNS.map((c) => c.example));
+  ws.getColumn(COLUMNS.length + 1).width = 52;
+  sample.getCell(COLUMNS.length + 1).value = SAMPLE_NOTE;
+  COLUMNS.forEach((c, i) => {
+    const h = head.getCell(i + 1);
+    h.font = { bold: true };
+    h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEF7" } };
+    h.protection = { locked: true };
+    if (c.guide) h.note = c.guide;
+  });
+  for (let col = 1; col <= COLUMNS.length + 1; col++) {
+    const cell = sample.getCell(col);
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2A8" } };
+    cell.protection = { locked: true };
+  }
+  sample.getCell(COLUMNS.length + 1).font = { bold: true, color: { argb: "FFB45309" } };
+
   const lists: Partial<Record<ColumnKey, string[]>> = { gender: ["남", "여"], position: POSITIONS, faithLevel: FAITH_LEVELS };
   COLUMNS.forEach((c, i) => {
     const options = lists[c.key];
     if (!options) return;
-    for (let r = 2; r <= 1001; r++) {
-      ws.getCell(r, i + 1).dataValidation = { type: "list", allowBlank: true, formulae: [`"${options.join(",")}"`] };
-    }
+    // 칸마다 넣으면 라이브러리가 범위를 겹쳐 기록하므로, 열 범위 하나로 넣는다.
+    const letter = ws.getColumn(i + 1).letter;
+    (ws as unknown as { dataValidations: { add: (range: string, v: DataValidation) => void } }).dataValidations.add(`${letter}3:${letter}1002`, {
+      type: "list",
+      allowBlank: true,
+      formulae: [`"${options.join(",")}"`],
+    });
   });
-
-  const guide = wb.addWorksheet("작성 안내");
-  guide.columns = [{ width: 14 }, { width: 60 }, { width: 24 }];
-  guide.addRow(["항목", "작성 방법", "예시"]).font = { bold: true };
-  for (const c of COLUMNS) guide.addRow([c.header, c.guide, c.example]);
-  guide.addRow([]);
-  guide.addRow(["", "‘성도 명부’ 시트의 둘째 줄부터 한 줄에 한 명씩 적어 주세요. 이름 말고는 비워 두어도 됩니다."]);
-  guide.addRow(["", "이름과 연락처가 모두 같은 성도가 이미 명부에 있으면 다시 등록하지 않습니다."]);
+  // 시트 보호: 제목 줄과 예시 줄만 잠가 지우거나 고칠 수 없게 한다(비밀번호 없음).
+  await ws.protect("", { selectLockedCells: true, selectUnlockedCells: true, formatCells: true, formatColumns: true, formatRows: true });
 
   const buf = await wb.xlsx.writeBuffer();
   const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
@@ -143,6 +162,8 @@ async function parseFile(file: File, saints: ChurchSaint[]): Promise<Parsed> {
       return col ? cellText(row.getCell(col)) : "";
     };
     if (COLUMNS.every((c) => !get(c.key))) return;
+    // 양식의 노란 예시 줄은 등록하지 않는다.
+    if (get("name") === exampleOf("name") && get("phone") === exampleOf("phone")) return;
 
     const problems: string[] = [];
     const name = get("name");
@@ -249,7 +270,7 @@ export function SaintsExcelImport({
       if (result.rows.length > MAX_ROWS) {
         setErrMsg(`한 번에 ${MAX_ROWS.toLocaleString()}명까지 올릴 수 있습니다. 파일을 나누어 올려 주세요.`);
       } else if (result.rows.length === 0 && result.duplicates === 0 && result.errors.length === 0) {
-        setErrMsg("파일에 적힌 성도가 없습니다. 둘째 줄부터 한 줄에 한 명씩 적어 주세요.");
+        setErrMsg("파일에 적힌 성도가 없습니다. 노란 예시 줄 아래부터 한 줄에 한 명씩 적어 주세요.");
       } else {
         setParsed(result);
       }
@@ -293,7 +314,7 @@ export function SaintsExcelImport({
   return (
     <div className="sm-panel">
       <h4>엑셀로 한 번에 등록</h4>
-      <p>양식을 내려받아 성도 정보를 채운 뒤 올려 주세요. 이름만 꼭 적고 나머지는 비워 두어도 됩니다.</p>
+      <p>양식을 내려받아 노란 예시 줄 아래부터 성도 정보를 채운 뒤 올려 주세요. 이름만 꼭 적고 나머지는 비워 두어도 됩니다.</p>
       {errMsg && <div className="phone-msg phone-msg-error" style={{ marginBottom: 10 }}>{errMsg}</div>}
       {doneMsg && <div className="phone-msg phone-msg-success" style={{ marginBottom: 10 }}>{doneMsg}</div>}
 
